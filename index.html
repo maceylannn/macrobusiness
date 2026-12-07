@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MacroBusiness">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<title>MacroBusiness</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="ust">
+  <img class="ust-logo" src="img/logo_siyah.png" alt="macrocenter">
+  <div class="ust-sag" id="ust-sag"></div>
+</header>
+
+<main id="gorunum" class="gorunum"></main>
+
+<nav class="sekmeler" id="sekmeler">
+  <span class="sekme-isaret" id="sekme-isaret"></span>
+  <button data-yol="ciro"><svg viewBox="0 0 24 24"><path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/></svg><span>Ciro</span></button>
+  <button data-yol="kampanya"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/></svg><span>Kampanya</span></button>
+  <button data-yol="hatirlat"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><span>Hatırlat</span></button>
+  <button data-yol="notlar"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6"/></svg><span>Notlar</span></button>
+  <button data-yol="afis"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18"/><path d="M8 7h8M8 10h5M12 14v4M14.5 15h-3.2a1.2 1.2 0 0 0 0 2.4h1.4a1.2 1.2 0 0 1 0 2.4H9.5"/></svg><span>Afiş</span></button>
+</nav>
+
+<div class="perde" id="perde"></div>
+<section class="sayfa-alt" id="sayfa-alt" role="dialog" aria-modal="true"></section>
+<div class="bildirim" id="bildirim"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

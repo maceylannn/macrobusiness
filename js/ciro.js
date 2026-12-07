@@ -1,0 +1,274 @@
+// Ciro ekranı: günlük değerleri girme, canlı hesaplar, WhatsApp çıktısı
+import { db, kaydet } from './store.js';
+import { eylemTasi } from './util.js';
+import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml, altSayfa, altKapat, bildir, kopyala, IKON, onay } from './util.js';
+import { mesajUret, kampanyaHesap, sepetHesap } from './rapor.js';
+import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
+import { sablonAyarlari } from './ayarlar.js';
+
+let tarih = bugun();
+let rapor;
+
+function yeniRapor(t) {
+  const d = db();
+  const r = { tarih: t, kat: {}, one: {}, kamp: [], piy: {}, ek: {}, urun: {}, delist: {} };
+  r.kamp = d.kampanyalar.filter(c => kampanyaDurum(c, t) === 'aktif').map(c => ({ id: c.id }));
+  if (d.sablon.stokTasi) {
+    const once = Object.keys(d.raporlar).filter(x => x < t).sort().pop();
+    const o = once && d.raporlar[once];
+    if (o) {
+      for (const a of ['one', 'urun']) for (const [k, v] of Object.entries(o[a] || {})) if (v?.stok !== undefined && v.stok !== '') r[a][k] = { stok: v.stok };
+      for (const [k, v] of Object.entries(o.piy || {})) if (v?.stok !== undefined && v.stok !== '') r.piy[k] = { stok: v.stok };
+      if (o.delist) r.delist = { kalanAdet: o.delist.kalanAdet, kalanTutar: o.delist.kalanTutar };
+      for (const g of r.kamp) { const og = (o.kamp || []).find(x => x.id === g.id); if (og?.stok !== undefined) g.stok = og.stok; }
+    }
+  }
+  return r;
+}
+
+function raporAl(t) {
+  const d = db();
+  const r = d.raporlar[t];
+  if (!r) return yeniRapor(t);
+  // sonradan tanımlanan aktif kampanyaları da ekle (elle çıkarılanlar hariç)
+  for (const c of d.kampanyalar)
+    if (kampanyaDurum(c, t) === 'aktif' && !r.kamp.find(x => x.id === c.id) && !(r.cikarilan || []).includes(c.id)) r.kamp.push({ id: c.id });
+  return r;
+}
+function degisti() {
+  db().raporlar[tarih] = rapor;
+  kaydet();
+  hesaplariGuncelle();
+}
+
+// ---- yol ile değer ata: "kat.ID", "one.ID.satis", "kamp.ID.ciro" ----
+function ata(yol, deger) {
+  const p = yol.split('.');
+  if (p[0] === 'kamp') {
+    const g = rapor.kamp.find(x => x.id === p[1]); if (g) g[p[2]] = deger; return;
+  }
+  let o = rapor;
+  for (let j = 0; j < p.length - 1; j++) { o[p[j]] ??= {}; o = o[p[j]]; }
+  o[p.at(-1)] = deger;
+}
+function oku(yol) {
+  const p = yol.split('.');
+  if (p[0] === 'kamp') return rapor.kamp.find(x => x.id === p[1])?.[p[2]];
+  return p.reduce((o, k) => o?.[k], rapor);
+}
+
+const alan = (yol, etiket, birim = '', ek = '') =>
+  `<label class="alan ${ek}"><span>${esc(etiket)}</span><input data-k="${yol}" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${esc(girdi(oku(yol)))}" placeholder="0">${birim ? `<i class="birim">${birim}</i>` : ''}</label>`;
+
+export function goster(g) {
+  const d = db(), s = d.sablon;
+  rapor = raporAl(tarih);
+  $('#ust-sag').innerHTML = `
+    <button class="ikon-btn" id="c-gecmis" aria-label="Geçmiş">${IKON.gecmis}</button>
+    <button class="ikon-btn" id="c-ayar" aria-label="Şablon ayarları">${IKON.ayar}</button>`;
+  $('#c-gecmis').onclick = gecmis;
+  $('#c-ayar').onclick = () => sablonAyarlari(() => goster(temizle(g)));
+
+  const bolumHtml = {
+    ozet: () => `
+      <div class="izgara">${alan('hedef', 'Hedef Ciro', '₺')}${alan('net', 'Net Ciro', '₺')}</div>`,
+    musteri: () => `
+      <div class="izgara" style="margin-top:10px">${alan('musteri', 'Müşteri Sayısı')}
+        <label class="alan ${s.sepetOtomatik && !rapor.sepetElle ? 'oto' : ''}" id="sepet-alan"><span>Ort. Sepet ${s.sepetOtomatik ? `· <u id="sepet-mod">${rapor.sepetElle ? 'elle' : 'otomatik'}</u>` : ''}</span>
+          <input data-k="sepet" inputmode="decimal" autocomplete="off" placeholder="0" ${s.sepetOtomatik && !rapor.sepetElle ? 'readonly' : ''}><i class="birim">₺</i></label></div>`,
+    kategoriler: () => bolumKutu('Kategoriler', 'Kategori ciroları', `<div class="izgara">${s.kategoriler.map(c => alan('kat.' + c.id, c.ad, '₺')).join('')}</div>`),
+    oneCikan: () => s.oneCikan.length ? bolumKutu('Öne Çıkan', '', s.oneCikan.map(u => urunKutu('one', u)).join('')) : '',
+    kampanyalar: () => bolumKutu('Kampanyalar', `<span class="yildiz">★</span> etki & sepet`, `<div id="kamp-liste">${rapor.kamp.map(kampKart).join('')}</div>
+      <button class="ekle-btn" id="kamp-ekle">${IKON.arti} Kampanya ekle</button>`),
+    piyango: () => s.piyango.biletler.length ? bolumKutu('Milli Piyango', `<span id="piy-toplam">${para(0)}</span>`, s.piyango.biletler.map(b => `
+      <div class="satir-urun"><p class="ad">${esc(b.ad)} <small>${para(b.fiyat)} · <span data-piy="${b.id}">${para(0)}</span></small></p>
+      <div class="izgara">${alan(`piy.${b.id}.adet`, 'Satış', 'Adet')}${alan(`piy.${b.id}.stok`, 'Stok', 'Adet')}</div></div>`).join('')) : '',
+    ekCiro: () => s.ekCiro.length ? bolumKutu('Ek Ciro', 'ciroya etki', `<div class="izgara">${s.ekCiro.map(e => `<div>${alan('ek.' + e.id, e.ad + ' Ciro', '₺')}${e.etki ? `<p class="ipucu" style="margin:6px 2px 0">Etki: <b data-ek="${e.id}">—</b></p>` : ''}</div>`).join('')}</div>`) : '',
+    urunTakip: () => s.urunGruplari.filter(x => x.urunler.length).map(gr => bolumKutu(gr.ad, 'ürün takibi', gr.urunler.map(u => urunKutu('urun', u)).join(''))).join(''),
+    delist: () => bolumKutu('Delist', '', `<div class="izgara">${alan('delist.satisAdet', 'Satış', 'Adet')}${alan('delist.satisTutar', 'Satış Tutarı', '₺')}${alan('delist.kalanAdet', 'Kalan Stok', 'Adet')}${alan('delist.kalanTutar', 'Kalan Tutar', '₺')}</div>`),
+    kapanis: () => bolumKutu('Kapanış', '', `<label class="alan"><span>Mesaj sonu</span><textarea data-kapanis rows="2">${esc(rapor.kapanis ?? s.kapanis)}</textarea></label>`),
+    gerceklesen: () => '',
+  };
+
+  g.innerHTML = `
+    <div class="sayfa-baslik"><div><div class="etiket">Günlük rapor</div><h1>Ciro</h1></div>
+      <label class="link-btn" style="position:relative">${IKON.takvim}<span id="tarih-yazi">${tarihYazi(tarih, true)}</span>
+        <input type="date" id="tarih" value="${tarih}" style="position:absolute;inset:0;opacity:0"></label></div>
+    <div class="olcer">
+      <div class="ust-satir"><div><div class="etiket">Gerçekleşen</div><div class="yuzde" id="o-yuzde">—</div></div><div class="fark" id="o-fark"></div></div>
+      <div class="cubuk"><i id="o-cubuk" style="width:0"></i></div>
+      <div class="alt-satir"><span id="o-net">Net —</span><span id="o-hedef">Hedef —</span></div>
+    </div>
+    ${s.bolumler.filter(b => !s.gizli?.includes(b)).map(b => bolumHtml[b]?.() || '').join('')}
+    <div class="eylem-bar">
+      <button class="btn ikincil" id="c-onizle">${IKON.goz} Önizle</button>
+      <button class="btn wa" id="c-wa">${IKON.wa} WhatsApp</button>
+    </div>`;
+
+  // olaylar
+  g.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.k) { ata(t.dataset.k, t.value.trim() === '' ? undefined : t.value.trim()); degisti(); }
+    else if (t.hasAttribute('data-kapanis')) { rapor.kapanis = t.value; degisti(); }
+  });
+  // "ileri" tuşu bir sonraki alana geçsin
+  g.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault();
+    const hepsi = $$('input[data-k]:not([readonly])', g), i = hepsi.indexOf(e.target);
+    if (hepsi[i + 1]) { hepsi[i + 1].focus(); hepsi[i + 1].scrollIntoView({ block: 'center', behavior: 'smooth' }); } else e.target.blur();
+  });
+  $('#tarih').onchange = e => { if (e.target.value) { tarih = e.target.value; goster(temizle(g)); } };
+  const sm = $('#sepet-mod');
+  if (sm) sm.parentElement.parentElement.onclick = ev => {
+    if (ev.target.id !== 'sepet-mod') return;
+    ev.preventDefault();
+    rapor.sepetElle = !rapor.sepetElle;
+    if (!rapor.sepetElle) delete rapor.sepet; else rapor.sepet = Math.round(sepetHesap({ ...rapor, sepetElle: false }, s)) || undefined;
+    degisti(); goster(temizle(g));
+  };
+  $('#kamp-ekle') && ($('#kamp-ekle').onclick = kampanyaSec);
+  $('#kamp-liste')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-kamp-cikar]');
+    if (b) { rapor.kamp = rapor.kamp.filter(x => x.id !== b.dataset.kampCikar); (rapor.cikarilan ??= []).push(b.dataset.kampCikar); degisti(); b.closest('.kamp-kart').remove(); }
+    const d2 = e.target.closest('[data-kamp-duzen]');
+    if (d2) { const c = db().kampanyalar.find(x => x.id === d2.dataset.kampDuzen); kampanyaDuzenle(c, () => goster(temizle(g))); }
+  });
+  eylemTasi(g);
+  $('#c-onizle').onclick = onizle;
+  $('#c-wa').onclick = () => whatsapp(mesajUret(rapor, s, db().kampanyalar));
+  hesaplariGuncelle();
+}
+
+function temizle(g) { const y = g.cloneNode(false); g.replaceWith(y); return y; }
+
+function bolumKutu(baslik, sag, icerik) {
+  return `<section class="bolum"><div class="bolum-baslik"><h2>${esc(baslik)}</h2><span class="etiket">${sag}</span></div>${icerik}</section>`;
+}
+function urunKutu(a, u) {
+  return `<div class="satir-urun"><p class="ad">${esc(u.ad)}</p>
+    <div class="izgara ${u.stok ? 'uc' : ''}">${alan(`${a}.${u.id}.satis`, 'Satış', u.birim, 'kucuk-alan')}${alan(`${a}.${u.id}.ciro`, 'Ciro', '₺', 'kucuk-alan')}${u.stok ? alan(`${a}.${u.id}.stok`, 'Stok', u.birim, 'kucuk-alan') : ''}</div></div>`;
+}
+function kampKart(gk) {
+  const c = db().kampanyalar.find(x => x.id === gk.id);
+  if (!c) return '';
+  const elle = c.metrik !== 'yok' && c.adetKaynak === 'elle';
+  const alanlar = [alan(`kamp.${c.id}.ciro`, 'Kampanya Ciro', '₺')];
+  if (elle) alanlar.push(alan(`kamp.${c.id}.adet`, 'Satış Adedi', 'Adet'));
+  if (c.stokTakip) alanlar.push(alan(`kamp.${c.id}.stok`, 'Kalan Stok', 'Adet'));
+  return `<div class="kamp-kart" data-kamp="${c.id}">
+    <div class="ust-k"><b>${esc(c.ad)}</b><span class="yatay" style="flex:none;gap:2px">
+      <button class="ikon-btn" data-kamp-duzen="${c.id}" aria-label="Düzenle">${IKON.ayar}</button>
+      <button class="ikon-btn" data-kamp-cikar="${c.id}" aria-label="Bu rapordan çıkar">${IKON.sil}</button></span></div>
+    <div class="izgara ${alanlar.length > 2 ? 'uc' : ''}">${alanlar.join('')}</div>
+    <div class="etki" data-etki="${c.id}"></div></div>`;
+}
+
+function hesaplariGuncelle() {
+  const s = db().sablon, r = rapor;
+  const hedef = sayi(r.hedef) || 0, net = sayi(r.net) || 0;
+  const p = hedef > 0 ? (net / hedef) * 100 : null;
+  $('#o-yuzde').textContent = p === null ? '—' : '%' + yuzde(p);
+  $('#o-fark').textContent = p === null ? '' : `${p >= 100 ? '+' : '-'}%${yuzde(Math.abs(p - 100))}`;
+  $('#o-cubuk').style.width = p === null ? '0' : Math.min(100, p) + '%';
+  $('#o-net').textContent = 'Net ' + (net ? para(net) : '—');
+  $('#o-hedef').textContent = 'Hedef ' + (hedef ? para(hedef) : '—');
+  const si = $('#sepet-alan input');
+  if (si && s.sepetOtomatik && !r.sepetElle) { const v = sepetHesap(r, s); si.value = v ? miktar(Math.round(v)) : ''; }
+  else if (si && document.activeElement !== si) si.value = girdi(r.sepet);
+  for (const gk of r.kamp) {
+    const c = db().kampanyalar.find(x => x.id === gk.id), el = $(`[data-etki="${gk.id}"]`);
+    if (!c || !el) continue;
+    const h = kampanyaHesap(c, gk, r), parca = [];
+    if (c.etki !== false) parca.push(`Ciroya etki <b>${h.etki === null ? '—' : '≈%' + yuzde(h.etki)}</b>`);
+    if (c.metrik !== 'yok' && h.adet !== null) {
+      parca.push(`Satış <b>${miktar(Math.round(h.adet * 100) / 100)} ad.</b>`);
+      if (h.sepetBasina !== null) parca.push(`Sepet başına <b>${miktar(Math.round(h.sepetBasina * 1000) / 1000)}</b>`, `Oran <b>≈%${yuzde(h.oran)}</b>`);
+    } else if (c.metrik !== 'yok' && c.adetKaynak !== 'elle' && !(sayi(c.birimFiyat) > 0)) parca.push('Sepet hesabı için kampanyaya birim fiyat girin');
+    el.innerHTML = parca.map(x => `<span>${x}</span>`).join('');
+  }
+  let top = 0;
+  for (const b of s.piyango.biletler) {
+    const c = (sayi(r.piy?.[b.id]?.adet) || 0) * (sayi(b.fiyat) || 0); top += c;
+    const el = $(`[data-piy="${b.id}"]`); if (el) el.textContent = para(c);
+  }
+  const pt = $('#piy-toplam'); if (pt) pt.textContent = para(top);
+  for (const e of s.ekCiro) {
+    const el = $(`[data-ek="${e.id}"]`);
+    if (el) el.textContent = net > 0 && sayi(r.ek?.[e.id]) !== null ? '≈%' + yuzde(sayi(r.ek[e.id]) / net * 100) : '—';
+  }
+}
+
+/* ---------- Önizleme & gönderim ---------- */
+function onizle() {
+  const t = mesajUret(rapor, db().sablon, db().kampanyalar);
+  altSayfa({
+    baslik: 'Önizleme',
+    govde: `<div class="wa-onizleme"><div class="wa-balon">${waHtml(t)}</div></div>
+      <p class="ipucu">Kalın yazılar WhatsApp'ta *yıldız* işaretiyle gönderilir ve otomatik kalın görünür.</p>`,
+    alt: `<button class="btn ikincil" id="o-kopya">${IKON.kopya} Kopyala</button><button class="btn ikincil" id="o-paylas">${IKON.paylas}</button><button class="btn wa" id="o-wa">${IKON.wa} Gönder</button>`,
+  });
+  $('#o-kopya').onclick = () => kopyala(t);
+  $('#o-paylas').onclick = async () => { try { await navigator.share({ text: t }); } catch {} };
+  $('#o-wa').onclick = () => whatsapp(t);
+}
+
+export function whatsapp(t) {
+  if (!(sayi(rapor?.net) > 0) && !onay('Net ciro boş görünüyor. Yine de gönderilsin mi?')) return;
+  const u = encodeURIComponent(t);
+  const once = Date.now();
+  location.href = `whatsapp://send?text=${u}`;
+  setTimeout(() => { if (!document.hidden && Date.now() - once < 2500) location.href = `https://wa.me/?text=${u}`; }, 1200);
+}
+
+/* ---------- Kampanya seçimi ---------- */
+function kampanyaSec() {
+  const d = db();
+  const secili = new Set(rapor.kamp.map(x => x.id));
+  const sirali = d.kampanyalar.filter(c => !secili.has(c.id))
+    .sort((a, b) => (kampanyaDurum(a, tarih) === 'aktif' ? -1 : 0) - (kampanyaDurum(b, tarih) === 'aktif' ? -1 : 0));
+  altSayfa({
+    baslik: 'Kampanya Ekle',
+    govde: `<div class="liste">${sirali.map(c => {
+      const du = kampanyaDurum(c, tarih);
+      return `<button class="kart" data-sec="${c.id}"><div class="govde"><div class="bas">${esc(c.ad)}</div><div class="alt">${c.bas ? tarihYazi(c.bas) : ''}${c.bit ? ' – ' + tarihYazi(c.bit) : ''}</div></div><span class="durum ${du}">${{ aktif: 'Aktif', gelecek: 'Yakında', bitti: 'Bitti' }[du]}</span></button>`;
+    }).join('') || '<div class="bos">Kayıtlı başka kampanya yok.</div>'}</div>`,
+    alt: `<button class="btn blok" id="ks-yeni">${IKON.arti} Yeni kampanya</button>`,
+  });
+  $$('[data-sec]').forEach(b => b.onclick = () => {
+    rapor.kamp.push({ id: b.dataset.sec }); rapor.cikarilan = (rapor.cikarilan || []).filter(x => x !== b.dataset.sec); degisti(); altKapat();
+    setTimeout(() => goster(temizle($('#gorunum'))), 300);
+  });
+  $('#ks-yeni').onclick = () => {
+    altKapat();
+    setTimeout(() => kampanyaDuzenle(null, yeni => {
+      if (yeni) { rapor.kamp.push({ id: yeni.id }); degisti(); }
+      goster(temizle($('#gorunum')));
+    }), 380);
+  };
+}
+
+/* ---------- Geçmiş ---------- */
+function gecmis() {
+  const d = db();
+  const t = Object.keys(d.raporlar).sort().reverse();
+  altSayfa({
+    baslik: 'Geçmiş Raporlar',
+    govde: `<div class="liste">${t.map(x => {
+      const r = d.raporlar[x], h = sayi(r.hedef), n = sayi(r.net);
+      return `<div class="kart"><button class="govde" style="text-align:left" data-ac="${x}"><div class="bas">${tarihYazi(x, true)}</div>
+        <div class="alt">Net ${n ? para(n) : '—'}${h ? ' · %' + yuzde(n / h * 100) : ''}</div></button>
+        <button class="ikon-btn" data-kop="${x}" aria-label="Mesajı kopyala">${IKON.kopya}</button>
+        <button class="ikon-btn" data-sil="${x}" aria-label="Sil">${IKON.sil}</button></div>`;
+    }).join('') || '<div class="bos"><b>Henüz rapor yok</b>Girdiğiniz her gün burada saklanır.</div>'}</div>`,
+  });
+  $$('[data-ac]').forEach(b => b.onclick = () => { tarih = b.dataset.ac; altKapat(); goster(temizle($('#gorunum'))); });
+  $$('[data-kop]').forEach(b => b.onclick = () => kopyala(mesajUret(d.raporlar[b.dataset.kop], d.sablon, d.kampanyalar)));
+  $$('[data-sil]').forEach(b => b.onclick = () => {
+    if (!onay(tarihYazi(b.dataset.sil) + ' raporu silinsin mi?')) return;
+    delete d.raporlar[b.dataset.sil]; kaydet(); b.closest('.kart').remove(); bildir('Rapor silindi');
+    if (b.dataset.sil === tarih) { rapor = yeniRapor(tarih); }
+  });
+}
+
+export function aktifRapor() { return rapor; }

@@ -1,0 +1,17 @@
+{
+  "name": "MacroBusiness",
+  "short_name": "MacroBusiness",
+  "description": "Macrocenter mağaza asistanı: ciro raporu, kampanyalar, hatırlatıcılar, notlar ve fiyat afişleri.",
+  "lang": "tr",
+  "start_url": "./#ciro",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
