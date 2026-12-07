@@ -14,7 +14,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - `js/store.js` veri modeli + varsayılan ciro şablonu (`varsayilan()`), `BOLUMLER`
 - `js/rapor.js` **WhatsApp ciro mesajı üretici** (`mesajUret`). Biçim kullanıcının mevcut mesajıyla birebir aynı olmalı: `*kalın*`, satır başı boşluklu kategori satırları, `Satış: … | Ciro: … | Stok: …`, yüzdeler noktalı (`≈%95.24`), tutarlar `309.680₺`.
 - `js/ciro.js` ciro ekranı · `js/kampanya.js` kampanyalar · `js/hatirlat.js` hatırlatıcılar · `js/notlar.js` notlar
-- `js/afis.js` afiş ekranı (önizleme, PDF/JPG, paylaşım) · `js/afis_ciz.js` çizim: `TURLER` (1+1 hediye, X al Y öde, X al Y iade, 2. üründe %X, %X indirim, çarpılı fiyat, fiyat, serbest metin) + eski ürün afişi (`cizUrun`) · `js/pdf.js` canvas → PDF
+- `js/afis.js` afiş ekranı (önizleme, konsept şeridi, PDF/JPG/PPT, paylaşım) · `js/pptx.js` PowerPoint çıktısı (arka plan resim + düzenlenebilir metin kutuları; `lib/pptxgen.bundle.js` ilk kullanımda yüklenir) · `js/foto.js` afiş fotoğrafları (IndexedDB, yedeğe dahil değil) · `js/afis_ciz.js` çizim: `TURLER` (1+1 hediye, X al Y öde, X al Y iade, 2. üründe %X, %X indirim, çarpılı fiyat, fiyat, serbest metin) + eski ürün afişi (`cizUrun`) · `js/pdf.js` canvas → PDF
 - `js/kestirme.js` **alarm/hatırlatıcı**: iPhone Kestirmeler uygulamasındaki "MacroBusiness" kestirmesini `shortcuts://run-shortcut` ile çalıştırır (JSON: baslik, zaman, saat, not, alarm). Kestirme Anımsatıcılar'a bildirimli öğe ekler, alarm=1 ise Saat'te alarm kurar. Takvim (.ics) yöntemi iPhone'da çalışmadığı için kaldırıldı.
 - `araclar/pptx_afis_uret.js` aynı tasarımın düzenlenebilir PowerPoint (A4) sürümünü üretir (pptxgenjs).
 - `js/ayarlar.js` ciro şablonu ayarları + yedekleme
@@ -47,3 +47,10 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Macro Online (alt marka veya "online" içeren etiket): "… Macro Online üzerinden yapacağınız sanal market alışverişlerinizde geçerlidir …"
 - Money: yer ifadesinden sonra "Money kart ile" eklenir. Tek tarih: "tarihinden itibaren" / "tarihine kadar".
 - Etiket yazımı: "Sadece Macrocenter'da" gibi ekli ve doğru yazılır.
+
+## Afiş konseptleri (`KONSEPT`, `a.konsept`)
+- Klasik (ilk tasarım; konsepti olmayan kayıtlı afişler böyle çizilir, piksel piksel aynı kalmalı), Çerçeve (çift ince çerçeve, ▲ KAMPANYA, panelde üçgen çentik), Askılı Etiket (gri zemin, asılı etiket, çapraz Money şeridi, kelime siyah kutuda), Fotoğraflı (üstte foto, altta siyah bant: solda vurgu, sağda kelime + ürün), Yılbaşı (Klasik düzen, çam yeşili panel, yıldızlar, çam bandı, otomatik "YILBAŞINA ÖZEL" çipi).
+- Siyah zeminli "ters" konsept kullanıcı tarafından istenmedi; ekleme.
+- Ortak parçalar: `baslik`, `cipSatirlari`, `urunAdi`, `panelIcerik`, `yasal`. Yeni konsept bunlarla kurulur.
+- Seçilen konsept yeni afişlerde varsayılan olur (`ayar.sonKonsept`). Editörde canlı küçük önizlemeler, önizlemede sağa-sola kaydırma ve kayarak geçiş var.
+- PowerPoint: `ciz(a, canvas, olcek, kayit)` kayıt modunda metinleri çizmez, `kayit` dizisine yazar. Metin çizen her yeni yardımcı `kayitEkle` desteklemeli (yaz/aralikli/ortala/aralikliOrta/aralikliSag zaten destekliyor).

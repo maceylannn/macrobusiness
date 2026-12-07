@@ -2,7 +2,10 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, kosulMetni, tarihAraligi, etiketler } from './afis_ciz.js';
+import { ciz, TURLER, MARKA, BOYUT, KONSEPT, kosulMetni, tarihAraligi, etiketler } from './afis_ciz.js';
+import { fotoKaydet, fotoSil } from './foto.js';
+import { afisPptx } from './pptx.js';
+const KONSEPT_SIRA = Object.keys(KONSEPT);
 
 const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'urun'];
 const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi' };
@@ -23,7 +26,7 @@ export function goster(g, param) {
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
     <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı afişler</h2><span class="etiket">${liste.length}</span></div>
     <div class="liste">${liste.map(a => `<button class="kart" data-ac="${a.id}"><div class="govde"><div class="bas">${esc(a.urun || 'Adsız afiş')}</div>
-      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + KONSEPT[a.konsept || 'klasik'].ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
       || `<div class="bos"><b>Henüz afiş yok</b>Yukarıdan bir kampanya türü seçin.</div>`}</div></div>`;
   $$('[data-ac]', g).forEach(b => b.onclick = () => editor(d.afisler.find(a => a.id === b.dataset.ac)));
   $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
@@ -41,7 +44,7 @@ function ornekVurgu(t) {
 function yeniAfis(ek = {}) {
   const tur = ek.tur || 'hediye';
   return {
-    id: id(), tur, boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiketler: [], urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
+    id: id(), tur, konsept: db().ayar?.sonKonsept || 'klasik', boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiketler: [], urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
     bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
@@ -64,6 +67,12 @@ const alanH = (a, ad, et, ph = '', tip = '', sinif = '') => `<label class="alan 
 const secH = (a, ad, et, s, sinif = '') => `<label class="alan ${sinif}"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
 const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>${et}${alt ? `<small>${alt}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
 
+/** Konsept şeridi: her konseptin canlı küçük önizlemesi + adı */
+function konseptHtml(a) {
+  const sec = a.konsept || 'klasik';
+  return `<div class="konsept-serit" id="konsept-serit">${KONSEPT_SIRA.map(k => `<button type="button" data-konsept="${k}" class="${k === sec ? 'secili' : ''}"><span class="kc"><canvas data-kc="${k}"></canvas></span><b>${esc(KONSEPT[k].ad)}</b></button>`).join('')}<i class="konsept-isaret"></i></div>
+    <div class="konsept-alt"><span id="konsept-aciklama">${esc(KONSEPT[sec].alt)}</span><span>‹ kaydırarak değiştirin ›</span></div>`;
+}
 function formHtml(a) {
   const k = a.tur === 'urun';
   const turAlan = {
@@ -79,6 +88,10 @@ function formHtml(a) {
   return `
     <div class="tur-serit">${TUR_SIRA.map(t => `<button type="button" data-tur="${t}" class="${t === (a.tur || 'urun') ? 'secili' : ''}">${esc(TUR_AD[t])}</button>`).join('')}</div>
     <form id="af" class="izgara" autocomplete="off">
+      ${!k && a.konsept === 'foto' ? `<div class="tam bolum" style="margin-top:0"><div class="bolum-baslik"><h2>Fotoğraf</h2><span class="etiket">yalnızca bu telefonda saklanır</span></div></div>
+        <div class="tam yatay" style="gap:8px"><label class="btn ikincil" style="position:relative;flex:1">${IKON.arti} ${a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf seç'}<input type="file" accept="image/*" id="af-foto" style="position:absolute;inset:0;opacity:0"></label>
+        ${a.foto ? '<button type="button" class="btn ikincil" id="af-foto-sil" style="flex:none">Kaldır</button>' : ''}</div>
+        ${a.foto ? `<label class="alan tam"><span>Fotoğraf konumu · yukarı ↔ aşağı</span><input type="range" name="fotoY" min="0" max="100" value="${a.fotoY ?? 50}"></label>` : ''}` : ''}
       ${k ? '' : (TURLER[a.tur]?.alan || []).map(x => turAlan[x]).join('')}
       <div class="tam">${alanH(a, 'urun', k ? 'Ürün adı' : 'Ürün / kategori', 'ör. Evcil hayvan mama ve aksesuarlar')}</div>
       ${k ? '' : `<div class="tam">${alanH(a, 'urunAlt', 'Alt satır (gramaj, menşei…)', 'ör. 5×20 g · İtalya')}</div>`}
@@ -102,7 +115,7 @@ function formHtml(a) {
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
       ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
       ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
-      ${anahtarH('sezon', 'Yılbaşı dokunuşu', a.sezon, 'Çam yeşili "Yeni Yıl" rozeti')}
+      ${k || ['klasik', 'cerceve'].includes(a.konsept || 'klasik') ? anahtarH('sezon', 'Yılbaşı dokunuşu', a.sezon, 'Çam yeşili "Yeni Yıl" rozeti') : ''}
     </form>`;
 }
 
@@ -117,11 +130,71 @@ function editor(a, ek) {
   altSayfa({
     baslik: yeni ? 'Yeni Afiş' : 'Afiş',
     sagUst: yeni ? '' : `<button class="ikon-btn" id="af-kopya" aria-label="Kopyasını oluştur">${IKON.kopya}</button><button class="ikon-btn" id="af-sil" aria-label="Sil">${IKON.sil}</button>`,
-    govde: `<div class="afis-onizleme"><canvas id="af-c"></canvas></div><div id="af-form"></div>`,
-    alt: `<button class="btn ikincil" id="af-jpg">JPG</button><button class="btn ikincil" id="af-pdf">PDF</button><button class="btn" id="af-paylas">${IKON.paylas} Paylaş</button>`,
+    govde: `<div class="afis-onizleme" id="af-onizleme"><canvas id="af-c"></canvas></div><div id="af-konsept"></div><div id="af-form"></div>`,
+    alt: `<button class="btn ikincil" id="af-jpg">JPG</button><button class="btn ikincil" id="af-pdf">PDF</button><button class="btn ikincil" id="af-ppt">PPT</button><button class="btn" id="af-paylas">${IKON.paylas} Paylaş</button>`,
   });
   const cv = $('#af-c');
-  let bekle, tamBekle;
+  let bekle, tamBekle, kucukBekle;
+
+  // ---- Konsept seçimi: küçük önizlemeler, yumuşak geçiş, önizlemede kaydırma
+  const kampanyaMi = () => a.tur && a.tur !== 'urun';
+  const konseptCiz = () => {
+    const alan = $('#af-konsept');
+    alan.innerHTML = kampanyaMi() ? konseptHtml(a) : '';
+    if (!kampanyaMi()) return;
+    $$('[data-konsept]', alan).forEach(b => b.onclick = () => konseptSec(b.dataset.konsept));
+    isaretKoy(false); kucukler();
+  };
+  const isaretKoy = (anim = true) => {
+    const b = $('#konsept-serit .secili'), i = $('#konsept-serit .konsept-isaret');
+    if (!b || !i) return;
+    if (!anim) i.style.transition = 'none';
+    i.style.width = b.offsetWidth - 16 + 'px'; i.style.transform = `translateX(${b.offsetLeft + 8}px)`;
+    if (!anim) requestAnimationFrame(() => (i.style.transition = ''));
+    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: anim ? 'smooth' : 'auto' });
+  };
+  const kucukler = () => {
+    clearTimeout(kucukBekle);
+    kucukBekle = setTimeout(async () => {
+      for (const k of KONSEPT_SIRA) { const c = $(`[data-kc="${k}"]`); if (c) await ciz({ ...a, konsept: k, boyut: 'A4' }, c, 0.075); }
+    }, 350);
+  };
+  const gecis = yon => { // eski görüntü kayarak solar, yenisi hafifçe belirir
+    const kap = $('#af-onizleme'), es = document.createElement('canvas');
+    es.width = cv.width; es.height = cv.height; es.getContext('2d').drawImage(cv, 0, 0);
+    es.className = 'af-gecis';
+    Object.assign(es.style, { left: cv.offsetLeft + 'px', top: cv.offsetTop + 'px', width: cv.offsetWidth + 'px', height: cv.offsetHeight + 'px' });
+    kap.append(es);
+    return () => {
+      requestAnimationFrame(() => { es.style.transform = `translateX(${yon * -40}px) scale(.96)`; es.style.opacity = '0'; });
+      cv.animate([{ opacity: 0, transform: `translateX(${yon * 40}px) scale(.98)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      setTimeout(() => es.remove(), 450);
+    };
+  };
+  async function konseptSec(k) {
+    if (!KONSEPT[k] || k === (a.konsept || 'klasik')) return;
+    oku();
+    const yon = KONSEPT_SIRA.indexOf(k) > KONSEPT_SIRA.indexOf(a.konsept || 'klasik') ? 1 : -1;
+    a.konsept = k; (db().ayar ??= {}).sonKonsept = k;
+    $$('#konsept-serit [data-konsept]').forEach(b => b.classList.toggle('secili', b.dataset.konsept === k));
+    $('#konsept-aciklama').textContent = KONSEPT[k].alt;
+    isaretKoy();
+    const bitir = gecis(yon);
+    await ciz(a, cv, 0.45); bitir();
+    formCiz(); kaydetA(); hazir = null; clearTimeout(tamBekle); tamBekle = setTimeout(hazirla, 900);
+  }
+  { // önizlemeyi sağa-sola kaydırınca konsept değişir
+    let x0 = null, y0 = 0;
+    const kap = $('#af-onizleme');
+    kap.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    kap.addEventListener('touchend', e => {
+      if (x0 === null || !kampanyaMi()) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const i = KONSEPT_SIRA.indexOf(a.konsept || 'klasik') + (dx < 0 ? 1 : -1);
+      if (i >= 0 && i < KONSEPT_SIRA.length) konseptSec(KONSEPT_SIRA[i]);
+    });
+  }
 
   const formCiz = () => {
     $('#af-form').innerHTML = formHtml(a);
@@ -131,10 +204,16 @@ function editor(a, ek) {
       const t = b.dataset.tur; if (t === a.tur) return;
       oku(); a.tur = t;
       for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
-      formCiz(); yenile();
+      formCiz(); konseptCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
     etiketBagla();
+    $('#af-foto')?.addEventListener('change', async e => {
+      const d = e.target.files[0]; if (!d) return;
+      try { bildir('Fotoğraf hazırlanıyor…'); oku(); a.foto = await fotoKaydet(d, a.id); a.fotoY = 50; formCiz(); yenile(); }
+      catch { bildir('Fotoğraf okunamadı. Başka bir fotoğraf deneyin.'); }
+    });
+    $('#af-foto-sil')?.addEventListener('click', () => { oku(); a.foto = ''; formCiz(); yenile(); });
     $('.tur-serit .secili')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   function etiketBagla() {
@@ -155,7 +234,7 @@ function editor(a, ek) {
   }
   const oku = () => {
     for (const el of $('#af').elements) if (el.name) {
-      a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.value;
+      a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
     }
     if (a.tur === 'urun' && !sayi(a.indirim) && sayi(a.fiyat) && sayi(a.eskiFiyat) > sayi(a.fiyat)) a.indirim = Math.round((1 - sayi(a.fiyat) / sayi(a.eskiFiyat)) * 100);
   };
@@ -167,7 +246,7 @@ function editor(a, ek) {
   const yenile = () => {
     hazir = null;
     clearTimeout(bekle); clearTimeout(tamBekle);
-    bekle = setTimeout(async () => { oku(); const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); }, 120);
+    bekle = setTimeout(async () => { oku(); const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (kampanyaMi()) kucukler(); }, 120);
     tamBekle = setTimeout(hazirla, 900);
   };
   const kaydetA = () => {
@@ -205,6 +284,14 @@ function editor(a, ek) {
     if (!hazir) { bildir('Hazırlanıyor…'); await hazirla(); }
     if (tur === 'pdf') return dosyaPaylas(hazir.pdf, hazir.ad + '.pdf', a.urun);
     if (tur === 'jpg') return dosyaPaylas(hazir.jpg, hazir.ad + '.jpg', a.urun);
+    if (tur === 'ppt') {
+      // İlk dokunuşta hazırlanır; iPhone paylaşımı beklemeden sonra açılmazsa ikinci dokunuşta hemen paylaşılır
+      if (!hazir.pptx) {
+        bildir('PowerPoint hazırlanıyor…');
+        try { hazir.pptx = await afisPptx(a, a.urun || 'Afiş'); } catch (e) { bildir(e.message); return; }
+      }
+      return dosyaPaylas(hazir.pptx, hazir.ad + '.pptx', a.urun);
+    }
     // Paylaş: PDF + JPG birlikte (WhatsApp, Outlook, Mail, AirDrop…)
     const dosyalar = [new File([hazir.pdf], hazir.ad + '.pdf', { type: 'application/pdf' }), new File([hazir.jpg], hazir.ad + '.jpg', { type: 'image/jpeg' })];
     const tekPdf = [dosyalar[0]];
@@ -216,7 +303,8 @@ function editor(a, ek) {
     dosyaPaylas(hazir.pdf, hazir.ad + '.pdf');
   }
 
-  formCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(hazirla, 600);
+  formCiz(); konseptCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(hazirla, 600);
+  $('#af-ppt').onclick = () => { oku(); kaydetA(); al('ppt'); };
   $('#af-pdf').onclick = () => { oku(); kaydetA(); al('pdf'); };
   $('#af-jpg').onclick = () => { oku(); kaydetA(); al('jpg'); };
   $('#af-paylas').onclick = () => { oku(); kaydetA(); al('paylas'); };
@@ -227,6 +315,7 @@ function editor(a, ek) {
   $('#af-sil')?.addEventListener('click', () => {
     if (!onay('Afiş silinsin mi?')) return;
     const d = db(); d.afisler = d.afisler.filter(x => x.id !== a.id); kaydet(); altKapat(); bildir('Afiş silindi');
+    if (a.foto && !d.afisler.some(x => x.foto === a.foto)) fotoSil(a.foto).catch(() => {});
   });
   const sayfa = $('#sayfa-alt');
   const gozle = new MutationObserver(() => { if (!sayfa.classList.contains('acik')) { gozle.disconnect(); setTimeout(() => window.MB.git('afis'), 300); } });
