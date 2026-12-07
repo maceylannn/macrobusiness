@@ -46,6 +46,7 @@ function varsayilan() {
     hatirlaticilar: [],
     notlar: [],
     afisler: [],
+    ayar: {},
   };
 }
 

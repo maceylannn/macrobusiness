@@ -11,10 +11,13 @@ const s = {
   urunGruplari: [{ id: 'g', ad: 'Kasap', urunler: [{ id: 'u', ad: 'Kuzu Gerdan KG', birim: 'KG', stok: false }] }],
   kapanis: 'Elinize sağlık, iyi akşamlar.', sepetOtomatik: true,
 };
-const kamp = [{ id: 'k', ad: 'Çikolata', etki: true, metrik: 'ikisi', adetKaynak: 'fiyat', birimFiyat: 100, not: '2. ürün %50', notGoster: true }];
+const kamp = [
+  { id: 'k', ad: 'Çikolata', etki: true, metrik: 'ikisi', adetKaynak: 'fiyat', birimFiyat: 100, birim: 'AD', stokTakip: true, not: '2. ürün %50', notGoster: true },
+  { id: 'k2', ad: 'Peynir', etki: true, metrik: 'ortalama', adetKaynak: 'satis', urunler: [{ id: 'a1', ad: 'Brie 200 g', birim: 'AD', stok: true }, { id: 'a2', ad: 'Parmesan KG', birim: 'KG', stok: false }] },
+];
 const r = {
   hedef: '200.000', net: '190000', musteri: '400', kat: { a: '12345', b: '50000' }, one: { f: { satis: '1,5', ciro: '1500', stok: '8,625' } },
-  kamp: [{ id: 'k', ciro: '4000' }], piy: { p1: { adet: '4', stok: '20' }, p2: { adet: '1', stok: '5' } }, ek: { m: '1900' },
+  kamp: [{ id: 'k', ciro: '4000', satis: '38', stok: '9' }, { id: 'k2', urun: { a1: { satis: '6', ciro: '640', stok: '9' }, a2: { satis: '0,75', ciro: '900' } } }], piy: { p1: { adet: '4', stok: '20' }, p2: { adet: '1', stok: '5' } }, ek: { m: '1900' },
   urun: { u: { satis: '0,63', ciro: '554' } }, delist: { satisAdet: '2', satisTutar: '300', kalanAdet: '100', kalanTutar: '20000' },
 };
 const m = mesajUret(r, s, kamp);
@@ -32,11 +35,22 @@ const beklenen = `*Hedef Ciro:* 200.000₺
 Satış: 1,5 KG  |  Ciro: 1.500₺  |  Stok: 8,625 KG
 
 *Çikolata Ciro:* 4.000₺
+Satış: 38 AD  |  Ciro: 4.000₺  |  Stok: 9 AD
 *Ciroya Etki %:* ≈%2.11
 *Satış:* 40 Adet
 *Sepet Başına Ürün:* 0,1 Adet
 *Adet / Müşteri Oranı:* ≈%10.00
 _2. ürün %50_
+
+*Peynir Ciro:* 1.540₺
+*Ciroya Etki %:* ≈%0.81
+*Sepet Başına Ürün:* 0,015 Adet
+
+ *Brie 200 g*
+Satış: 6 AD  |  Ciro: 640₺  |  Stok: 9 AD
+
+ *Parmesan KG*
+Satış: 0,75 KG  |  Ciro: 900₺
 
 *Milli Piyango Bileti Satış Ciro:* 2.000₺
  *Çeyrek Bilet:*

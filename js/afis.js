@@ -1,282 +1,200 @@
-// Fiyat afişi editörü: canlı önizleme, PDF / JPG çıktı. Macrocenter formatı (siyah & beyaz).
+// Afiş ekranı: kampanya & fiyat afişleri, canlı önizleme, PDF / JPG / WhatsApp-Outlook paylaşımı
 import { db, kaydet } from './store.js';
-import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, tarihYazi, tarihStr, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
+import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf } from './pdf.js';
+import { ciz, TURLER, MARKA, BOYUT, kosulMetni, tarihAraligi } from './afis_ciz.js';
 
-const BOYUT = { A4: [210, 297], A5: [148, 210], A6: [105, 148] };
-const MARKA = {
-  macrocenter: 'Macrocenter', macroonline: 'Macroonline', butcher: 'The Butcher', homemade: 'Homemade', the_bakery: 'The Bakery',
-  delicatessen: 'Delicatessen', macropicks: 'Macropicks', macrostyle: 'Macrostyle', macrocooks: 'Macrocooks', macrobalance: 'Macrobalance',
-};
-const SABLON = { fiyat: 'Fiyat afişi', indirim: 'İndirim afişi' };
-const DPI = 200;
+const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'urun'];
+const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi' };
+const HAZIR_ETIKET = ['Yeni', 'Yerli üretim', 'Haftanın fırsatı', 'Sınırlı sayıda', 'Sadece Macrocenter', 'Taze'];
 
-const resimler = {};
-function resim(src) {
-  return resimler[src] ??= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-}
-
-// Helvetica Neue Condensed (iPhone/Mac'te var) yoksa normal kalını yatayda sıkıştır
-let yogun = null;
-function yogunVarMi() {
-  if (yogun !== null) return yogun;
-  const c = document.createElement('canvas').getContext('2d');
-  c.font = '100px monospace'; const a = c.measureText('MACROCENTER İŞ').width;
-  c.font = '100px "HelveticaNeue-CondensedBold", monospace'; const b = c.measureText('MACROCENTER İŞ').width;
-  return (yogun = Math.abs(a - b) > 1);
-}
-const HN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-function baslikFont(ctx, px) {
-  if (yogunVarMi()) { ctx.font = `700 ${px}px "HelveticaNeue-CondensedBold", ${HN}`; return 1; }
-  ctx.font = `700 ${px}px ${HN}`; return 0.8; // sıkıştırma oranı
-}
-function yaz(ctx, t, x, y, sx = 1) {
-  if (sx === 1) { ctx.fillText(t, x, y); return; }
-  ctx.save(); ctx.translate(x, y); ctx.scale(sx, 1); ctx.fillText(t, 0, 0); ctx.restore();
-}
-function sar(ctx, metin, genislik, sx = 1) {
-  const satirlar = []; let s = '';
-  for (const k of metin.split(/\s+/).filter(Boolean)) {
-    const d = s ? s + ' ' + k : k;
-    if (ctx.measureText(d).width * sx > genislik && s) { satirlar.push(s); s = k; } else s = d;
-  }
-  if (s) satirlar.push(s);
-  return satirlar;
-}
-const buyuk = t => (t || '').toLocaleUpperCase('tr-TR');
-function aralikli(ctx, t, x, y, harf) { // harf aralıklı küçük başlık
-  for (const c of t) { ctx.fillText(c, x, y); x += ctx.measureText(c).width + harf; }
-  return x;
-}
-const aralikGenislik = (ctx, t, harf) => [...t].reduce((w, c) => w + ctx.measureText(c).width + harf, 0) - harf;
-
-/** Afişi canvas'a çizer */
-export async function ciz(a, canvas, olcek = 1) {
-  const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
-  const W = Math.round(mmW / 25.4 * DPI * olcek), H = Math.round(mmH / 25.4 * DPI * olcek);
-  canvas.width = W; canvas.height = H;
-  const c = canvas.getContext('2d');
-  const u = W / 1000; // birim
-  const m = 70 * u;
-  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#0F0F0F'; c.textBaseline = 'alphabetic';
-
-  // Üst: logo / alt marka imzası
-  const logo = await resim(a.marka === 'macroonline' ? 'img/macroonline_siyah.png' : 'img/logo_siyah.png');
-  const lh = 34 * u;
-  let ustY = m;
-  if (a.marka === 'macrocenter' || a.marka === 'macroonline' || !a.marka) {
-    if (logo) c.drawImage(logo, m, ustY, lh * logo.width / logo.height, lh);
-  } else {
-    const sx = baslikFont(c, 54 * u);
-    const ad = MARKA[a.marka].toUpperCase();
-    yaz(c, ad, m, ustY + 44 * u, sx);
-    const aw = c.measureText(ad).width * sx;
-    c.fillRect(m + aw + 18 * u, ustY + 2 * u, 2 * u, 46 * u);
-    c.font = `300 ${22 * u}px ${HN}`; c.fillText('by', m + aw + 36 * u, ustY + 40 * u);
-    const bx = m + aw + 36 * u + c.measureText('by ').width;
-    if (logo) c.drawImage(logo, bx, ustY + 21 * u, 20 * u * logo.width / logo.height, 20 * u);
-  }
-  // sağ üst tarih
-  c.font = `500 ${21 * u}px ${HN}`; c.textAlign = 'right';
-  if (a.tarih) { const t = buyuk(a.tarih); c.fillText(t, W - m, ustY + 30 * u); }
-  c.textAlign = 'left';
-  let y = ustY + 80 * u;
-  c.fillRect(m, y, W - 2 * m, 2 * u);
-  y += 2 * u;
-
-  // Fiyat kutusu yüksekliği (alttan)
-  const altNotY = H - m + 8 * u;
-  const kutuH = Math.min(H * 0.34, 470 * u);
-  const kutuY = altNotY - 60 * u - kutuH;
-
-  // Etiket satırı
-  y += 92 * u;
-  if (a.etiket) {
-    c.font = `500 ${23 * u}px ${HN}`; c.fillStyle = '#505050';
-    let x = m;
-    if (a.sezon) { c.fillStyle = '#B5121B'; c.fillText('★', x, y); x += 36 * u; c.fillStyle = '#505050'; }
-    aralikli(c, buyuk(a.etiket), x, y, 5 * u);
-    c.fillStyle = '#0F0F0F';
-    y += 26 * u;
-  }
-
-  // Ürün adı — kutuya sığana kadar küçült
-  const urun = buyuk(a.urun || 'Ürün adı');
-  const aciklamaH = a.aciklama ? 110 * u : 0, cipH = (a.mensei || a.gramaj) ? 90 * u : 0;
-  const alan = kutuY - y - aciklamaH - cipH - 40 * u;
-  const rozetR = 58 * u, baslikW = W - 2 * m - (a.sezon ? rozetR * 2 + 24 * u : 0);
-  let px = 190 * u, satirlar, sx;
-  for (; px > 50 * u; px -= 6 * u) {
-    sx = baslikFont(c, px);
-    satirlar = sar(c, urun, baslikW, sx);
-    if (satirlar.length <= 4 && satirlar.length * px * 0.98 <= alan && satirlar.every(s => c.measureText(s).width * sx <= baslikW)) break;
-  }
-  const baslikUst = y;
-  for (const s of satirlar) { y += px * 0.98; yaz(c, s, m, y, sx); }
-
-  // Sezon rozeti
-  if (a.sezon) {
-    const r = rozetR, cx = W - m - r, cy = baslikUst + r + 10 * u;
-    c.fillStyle = '#164230'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'center';
-    c.font = `italic 400 ${25 * u}px "Snell Roundhand", "Great Vibes", "Brush Script MT", cursive`;
-    c.fillText('Yeni Yıl', cx, cy + 9 * u); c.textAlign = 'left'; c.fillStyle = '#0F0F0F';
-  }
-
-  // Açıklama
-  if (a.aciklama) {
-    c.font = `300 ${34 * u}px ${HN}`; c.fillStyle = '#303030';
-    y += px * 0.22 + 44 * u;
-    for (const s of sar(c, a.aciklama, W - 2 * m).slice(0, 2)) { c.fillText(s, m, y); y += 42 * u; }
-    y -= 42 * u; c.fillStyle = '#0F0F0F';
-  }
-  // Çipler
-  if (a.mensei || a.gramaj) {
-    y += 40 * u;
-    let x = m;
-    c.font = `500 ${21 * u}px ${HN}`;
-    for (const t of [a.mensei, a.gramaj].filter(Boolean).map(buyuk)) {
-      const w = aralikGenislik(c, t, 3 * u) + 36 * u;
-      c.lineWidth = 2 * u; c.strokeStyle = '#0F0F0F'; c.strokeRect(x, y, w, 46 * u);
-      aralikli(c, t, x + 18 * u, y + 31 * u, 3 * u);
-      x += w + 12 * u;
-    }
-  }
-
-  // Fiyat kutusu
-  c.fillStyle = '#0F0F0F'; c.fillRect(m, kutuY, W - 2 * m, kutuH);
-  c.fillStyle = '#fff';
-  const ic = 40 * u;
-  const f = sayi(a.fiyat), ef = sayi(a.eskiFiyat), ind = sayi(a.indirim);
-  const fiyatSag = W - m - ic;
-  let fiyatSol = m + ic;
-  const indirimli = a.sablon === 'indirim' && ind;
-  if (indirimli) {
-    const bolme = m + (W - 2 * m) * 0.44;
-    const t = '%' + Math.round(ind);
-    let ipx = kutuH * 0.62, sx2;
-    for (; ipx > 40 * u; ipx -= 4 * u) { sx2 = baslikFont(c, ipx); if (c.measureText(t).width * sx2 <= bolme - m - 2 * ic) break; }
-    const taban = kutuY + kutuH * 0.66;
-    yaz(c, t, m + ic, taban, sx2);
-    c.font = `500 ${22 * u}px ${HN}`;
-    aralikli(c, 'İNDİRİM', m + ic + 4 * u, kutuY + kutuH - ic + 4 * u, 6 * u);
-    c.fillStyle = 'rgba(255,255,255,.35)';
-    c.fillRect(bolme, kutuY + ic, 2 * u, kutuH - 2 * ic);
-    c.fillStyle = '#fff';
-    fiyatSol = bolme + ic;
-  }
-  if (f) {
-    const [tam, kur] = fiyatYaz(f).split(',');
-    const genis = fiyatSag - fiyatSol;
-    let bpx = kutuH * 0.6, tw, kw, s3, s4;
-    for (; bpx > 30 * u; bpx -= 4 * u) {
-      s3 = baslikFont(c, bpx); tw = c.measureText(tam).width * s3;
-      s4 = baslikFont(c, bpx * 0.42); kw = c.measureText(',' + kur).width * s4;
-      if (tw + kw + 12 * u <= genis) break;
-    }
-    const x0 = fiyatSag - tw - kw - 10 * u, taban = kutuY + kutuH * 0.66 + bpx * 0.08;
-    yaz(c, tam, x0, taban, baslikFont(c, bpx));
-    yaz(c, ',' + kur, x0 + tw + 8 * u, taban - bpx * 0.4, baslikFont(c, bpx * 0.42));
-    c.font = `700 ${bpx * 0.34}px ${HN}`; c.fillText('₺', x0 + tw + 12 * u, taban);
-    if (ef) {
-      c.font = `400 ${30 * u}px ${HN}`; c.textAlign = 'right'; c.fillStyle = '#BDBEC2';
-      const et = fiyatYaz(ef) + ' ₺';
-      c.fillText(et, fiyatSag, kutuY + ic + 22 * u);
-      const ew = c.measureText(et).width;
-      c.fillRect(fiyatSag - ew - 4 * u, kutuY + ic + 12 * u, ew + 8 * u, 2.5 * u);
-      c.textAlign = 'left'; c.fillStyle = '#fff';
-    }
-    if (a.fiyatAlt) {
-      c.font = `500 ${21 * u}px ${HN}`;
-      const t = buyuk(a.fiyatAlt);
-      aralikli(c, t, fiyatSag - aralikGenislik(c, t, 4 * u), kutuY + kutuH - ic + 4 * u, 4 * u);
-    }
-  }
-
-  // Alt satır: birim fiyat & yasal not
-  c.fillStyle = '#505050'; c.font = `400 ${19 * u}px ${HN}`;
-  if (a.birimFiyat) c.fillText(a.birimFiyat, m, altNotY - 22 * u);
-  c.textAlign = 'right';
-  if (a.not) c.fillText(a.not, W - m, altNotY - 22 * u);
-  c.textAlign = 'left';
-  return { W, H, mmW, mmH };
-}
-
-/* ---------- Ekran ---------- */
-export function goster(g) {
+export function goster(g, param) {
   const d = db();
   const liste = [...d.afisler].sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
   g.innerHTML = `
-    <div class="sayfa-baslik"><div><div class="etiket">PDF & JPG çıktı</div><h1>Afişler</h1></div></div>
+    <div class="sayfa-baslik"><div><div class="etiket">Kampanya & fiyat</div><h1>Afişler</h1></div></div>
+    <div class="tur-izgara">${TUR_SIRA.filter(t => t !== 'urun').map(t => `<button class="tur-kart" data-yeni="${t}"><b>${ornekVurgu(t)}</b><span>${esc(TUR_AD[t])}</span></button>`).join('')}
+      <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
+    <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı afişler</h2><span class="etiket">${liste.length}</span></div>
     <div class="liste">${liste.map(a => `<button class="kart" data-ac="${a.id}"><div class="govde"><div class="bas">${esc(a.urun || 'Adsız afiş')}</div>
-      <div class="alt">${SABLON[a.sablon]} · ${a.boyut} · ${MARKA[a.marka] || ''}${sayi(a.fiyat) ? ' · ' + fiyatYaz(sayi(a.fiyat)) + ' ₺' : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
-      || `<div class="bos"><b>Henüz afiş yok</b>Fiyat ve indirim afişlerini buradan hazırlayıp PDF olarak yazdırın.</div>`}</div>
-    <button class="ekle-btn" id="a-yeni">${IKON.arti} Yeni afiş</button>
-    <p class="ipucu">PowerPoint taslaklarınızı ilettiğinizde yeni şablonlar bu listeye eklenecek.</p>`;
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
+      || `<div class="bos"><b>Henüz afiş yok</b>Yukarıdan bir kampanya türü seçin.</div>`}</div></div>`;
   $$('[data-ac]', g).forEach(b => b.onclick = () => editor(d.afisler.find(a => a.id === b.dataset.ac)));
-  $('#a-yeni', g).onclick = () => editor(null);
+  $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
+  if (param?.yeniAfis) setTimeout(() => editor(null, { tur: 'hediye', urun: param.yeniAfis.urun, bas: param.yeniAfis.kampanyaBas, bit: param.yeniAfis.kampanyaBit }), 200);
+}
+function ornekVurgu(t) {
+  const x = TURLER[t]; if (!x) return '';
+  if (t === 'carpili') return '<s style="opacity:.45;font-size:.7em">99</s> 79';
+  if (t === 'fiyat') return '79<small style="font-size:.55em">,95₺</small>';
+  if (t === 'ozel') return 'Aa';
+  const v = x.kur({ ...x.vars });
+  return esc((v.ust ? '2. ' : '') + v.satirlar.join(' '));
 }
 
-function editor(a) {
+function yeniAfis(ek = {}) {
+  const tur = ek.tur || 'hediye';
+  return {
+    id: id(), tur, boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiket: '', urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
+    bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
+    // ürün afişi alanları
+    sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
+    ...(TURLER[tur]?.vars || {}), ...ek,
+  };
+}
+
+const alanH = (a, ad, et, ph = '', tip = '', sinif = '') => `<label class="alan ${sinif}" data-alan="${ad}"><span>${et}</span><input name="${ad}" value="${esc(tip === 'sayi' ? girdi(a[ad]) : a[ad] ?? '')}" placeholder="${esc(ph)}" ${tip === 'sayi' ? 'inputmode="decimal"' : ''} ${tip === 'tarih' ? 'type="date"' : ''} autocomplete="off"></label>`;
+const secH = (a, ad, et, s, sinif = '') => `<label class="alan ${sinif}"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>${et}${alt ? `<small>${alt}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
+
+function formHtml(a) {
+  const k = a.tur === 'urun';
+  const turAlan = {
+    x: alanH(a, 'x', a.tur === 'hediye' ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
+    y: alanH(a, 'y', a.tur === 'hediye' ? 'Hediye' : a.tur === 'al_iade' ? 'İade' : 'Öde', '1', 'sayi'),
+    yuzde: alanH(a, 'yuzde', 'İndirim %', '25', 'sayi'),
+    eskiFiyat: alanH(a, 'eskiFiyat', 'Eski fiyat ₺ (çizili)', '2.899,95', 'sayi'),
+    fiyat: alanH(a, 'fiyat', 'Fiyat ₺', '2.599,95', 'sayi'),
+    birim: alanH(a, 'birim', 'Birim', 'KG / AD (boş bırakılabilir)'),
+    vurgu: alanH(a, 'vurgu', 'Vurgu metni', 'ör. SEÇİLİ ÜRÜNLERDE', '', 'tam'),
+    vurguAlt: alanH(a, 'vurguAlt', 'Alt kelime', 'ör. %30 İNDİRİM', '', 'tam'),
+  };
+  return `
+    <div class="tur-serit">${TUR_SIRA.map(t => `<button type="button" data-tur="${t}" class="${t === (a.tur || 'urun') ? 'secili' : ''}">${esc(TUR_AD[t])}</button>`).join('')}</div>
+    <form id="af" class="izgara" autocomplete="off">
+      ${k ? '' : (TURLER[a.tur]?.alan || []).map(x => turAlan[x]).join('')}
+      <div class="tam">${alanH(a, 'urun', k ? 'Ürün adı' : 'Ürün / kategori', 'ör. Evcil hayvan mama ve aksesuarlar')}</div>
+      ${k ? '' : `<div class="tam">${alanH(a, 'urunAlt', 'Alt satır (gramaj, menşei…)', 'ör. 5×20 g · İtalya')}</div>`}
+      ${k ? `${secH(a, 'sablon', 'Şablon', { fiyat: 'Fiyat', indirim: 'İndirim' })}${alanH(a, 'tarih', 'Tarih yazısı', 'ör. 10 – 15 Aralık')}
+        <div class="tam">${alanH(a, 'aciklama', 'Açıklama', 'Kısa bir cümle')}</div>
+        ${alanH(a, 'mensei', 'Menşei çipi', 'ör. Fransa')}${alanH(a, 'gramaj', 'Gramaj çipi', 'ör. 370 g')}
+        ${alanH(a, 'fiyat', 'Fiyat ₺', '189,95', 'sayi')}${alanH(a, 'eskiFiyat', 'Eski fiyat ₺', 'isteğe bağlı', 'sayi')}
+        ${alanH(a, 'indirim', 'İndirim %', 'ör. 25', 'sayi')}${alanH(a, 'fiyatAlt', 'Fiyat altı', 'ör. Adet / KG')}
+        ${alanH(a, 'vurgu', 'Kampanya metni (kutuda)', 'ör. 1+1')}${alanH(a, 'vurguAlt', 'Altı', 'ör. HEDİYE')}
+        <div class="tam">${alanH(a, 'birimFiyat', 'Birim fiyat', 'ör. Birim fiyat: 513,38 ₺/kg')}</div>
+        <div class="tam">${alanH(a, 'not', 'Yasal not', '')}</div>` : ''}
+      <div class="tam bolum" style="margin-top:14px"><div class="bolum-baslik"><h2>Etiketler</h2><span class="etiket">üstte görünür</span></div></div>
+      ${secH(a, 'marka', 'Alt marka', MARKA)}${alanH(a, 'etiket', 'Özel etiket', 'ör. Yerli üretim')}
+      <div class="tam cip-serit">${HAZIR_ETIKET.map(e => `<button type="button" data-etk="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+      ${k ? '' : `${anahtarH('money', "Money'e özel", a.money, 'Kırmızı Money etiketi ve Money kart koşulu')}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Tarih & koşul</h2><span class="etiket">otomatik yazılır</span></div></div>
+      ${alanH(a, 'bas', 'Başlangıç', '', 'tarih')}${alanH(a, 'bit', 'Bitiş', '', 'tarih')}
+      <label class="alan tam"><span>Koşul metni (boşsa otomatik)</span><textarea name="kosul" rows="3" placeholder="${esc(kosulMetni({ ...a, kosul: '' }))}">${esc(a.kosul)}</textarea></label>
+      ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Yabancı müşteriler için sade çeviri')}
+      <div class="tam" data-alan="enOzel">${alanH(a, 'enOzel', 'İngilizce metin (boşsa otomatik)', TURLER[a.tur]?.kur({ ...TURLER[a.tur].vars, ...a }).en || 'ör. Special offer')}</div>`}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
+      ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
+      ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
+      ${anahtarH('sezon', 'Yılbaşı dokunuşu', a.sezon, 'Çam yeşili "Yeni Yıl" rozeti')}
+    </form>`;
+}
+
+let hazir = null; // önceden üretilmiş dosyalar (iPhone paylaşımı için dokunuş anında hazır olmalı)
+
+function editor(a, ek) {
   const yeni = !a;
-  a = a ? { ...a } : { id: id(), sablon: 'fiyat', boyut: 'A4', marka: 'macrocenter', etiket: '', urun: '', aciklama: '', mensei: '', gramaj: '', fiyat: '', eskiFiyat: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.', sezon: false };
-  const metin = (ad, et, ph = '', tip = '') => `<label class="alan"><span>${et}</span><input name="${ad}" value="${esc(tip === 'sayi' ? girdi(a[ad]) : a[ad])}" placeholder="${ph}" ${tip === 'sayi' ? 'inputmode="decimal"' : ''} autocomplete="off"></label>`;
-  const secim = (ad, et, s) => `<label class="alan"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+  a = a ? { ...a } : yeniAfis(ek);
+  if (!a.tur) a.tur = 'urun';
+  hazir = null;
   altSayfa({
     baslik: yeni ? 'Yeni Afiş' : 'Afiş',
-    govde: `<div class="afis-onizleme"><canvas id="af-c"></canvas></div>
-      <form id="af" class="izgara">
-        ${secim('sablon', 'Şablon', SABLON)}${secim('boyut', 'Boyut', { A4: 'A4 dikey', A5: 'A5 dikey', A6: 'A6 dikey' })}
-        <div class="tam">${secim('marka', 'Marka', MARKA)}</div>
-        <div class="tam">${metin('urun', 'Ürün adı', 'ör. Bonne Maman Çilek Reçeli')}</div>
-        ${metin('etiket', 'Üst etiket', 'ör. Dünyadan seçimler')}${metin('tarih', 'Tarih', 'ör. 10 – 15 Aralık')}
-        <div class="tam">${metin('aciklama', 'Açıklama', 'Kısa bir cümle')}</div>
-        ${metin('mensei', 'Menşei çipi', 'ör. Fransa')}${metin('gramaj', 'Gramaj çipi', 'ör. 370 g')}
-        ${metin('fiyat', 'Fiyat ₺', '189,95', 'sayi')}${metin('eskiFiyat', 'Eski fiyat ₺', 'isteğe bağlı', 'sayi')}
-        ${metin('indirim', 'İndirim %', 'ör. 25', 'sayi')}${metin('fiyatAlt', 'Fiyat altı', 'ör. Adet / KG')}
-        <div class="tam">${metin('birimFiyat', 'Birim fiyat', 'ör. Birim fiyat: 513,38 ₺/kg')}</div>
-        <div class="tam">${metin('not', 'Yasal not', '')}</div>
-        <label class="anahtar tam"><span>Yılbaşı dokunuşu<small>Çam yeşili rozet + kırmızı yıldız</small></span><input type="checkbox" name="sezon" ${a.sezon ? 'checked' : ''}></label>
-      </form>
-      ${yeni ? '' : `<button class="btn tehlike blok" id="af-sil" style="margin-top:18px">${IKON.sil} Afişi sil</button>`}`,
-    alt: `<button class="btn ikincil" id="af-jpg">JPG</button><button class="btn" id="af-pdf">${IKON.pdf} PDF al</button>`,
+    sagUst: yeni ? '' : `<button class="ikon-btn" id="af-kopya" aria-label="Kopyasını oluştur">${IKON.kopya}</button><button class="ikon-btn" id="af-sil" aria-label="Sil">${IKON.sil}</button>`,
+    govde: `<div class="afis-onizleme"><canvas id="af-c"></canvas></div><div id="af-form"></div>`,
+    alt: `<button class="btn ikincil" id="af-jpg">JPG</button><button class="btn ikincil" id="af-pdf">PDF</button><button class="btn" id="af-paylas">${IKON.paylas} Paylaş</button>`,
   });
-  const f = $('#af'), cv = $('#af-c');
-  let bekle;
-  const oku = () => {
-    for (const el of f.elements) if (el.name) a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim'].includes(el.name) ? sayi(el.value) ?? '' : el.value;
-    // fiyat & eski fiyat verildiyse indirimi otomatik hesapla
-    if (!sayi(f.indirim.value) && sayi(a.fiyat) && sayi(a.eskiFiyat) > sayi(a.fiyat)) a.indirim = Math.round((1 - sayi(a.fiyat) / sayi(a.eskiFiyat)) * 100);
+  const cv = $('#af-c');
+  let bekle, tamBekle;
+
+  const formCiz = () => {
+    $('#af-form').innerHTML = formHtml(a);
+    const f = $('#af');
+    f.addEventListener('input', degis); f.addEventListener('change', degis);
+    $$('[data-tur]').forEach(b => b.onclick = () => {
+      const t = b.dataset.tur; if (t === a.tur) return;
+      oku(); a.tur = t;
+      for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
+      formCiz(); yenile();
+      b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
+    });
+    $$('[data-etk]').forEach(b => b.onclick = () => { f.etiket.value = b.dataset.etk; degis({ target: f.etiket }); });
+    $('.tur-serit .secili')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
-  const yenile = () => { clearTimeout(bekle); bekle = setTimeout(() => { oku(); ciz(a, cv, 0.5); kaydetA(); }, 120); };
+  const oku = () => {
+    for (const el of $('#af').elements) if (el.name) {
+      a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.value;
+    }
+    if (a.tur === 'urun' && !sayi(a.indirim) && sayi(a.fiyat) && sayi(a.eskiFiyat) > sayi(a.fiyat)) a.indirim = Math.round((1 - sayi(a.fiyat) / sayi(a.eskiFiyat)) * 100);
+  };
+  const degis = e => {
+    if (e?.target?.name) (a._dokunuldu ??= {})[e.target.name] = true;
+    if (e?.target?.name === 'boyut') { oku(); formCiz(); }
+    yenile();
+  };
+  const yenile = () => {
+    hazir = null;
+    clearTimeout(bekle); clearTimeout(tamBekle);
+    bekle = setTimeout(async () => { oku(); const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); }, 120);
+    tamBekle = setTimeout(hazirla, 900);
+  };
   const kaydetA = () => {
-    if (!a.urun && !a.fiyat) return;
+    if (!a.urun && !a.fiyat && !a.vurgu) return;
     a.guncel = Date.now();
     const d = db(), i = d.afisler.findIndex(x => x.id === a.id);
-    if (i >= 0) d.afisler[i] = { ...a }; else d.afisler.push({ ...a });
+    const kayit = { ...a }; delete kayit._dokunuldu;
+    if (i >= 0) d.afisler[i] = kayit; else d.afisler.push(kayit);
     kaydet();
   };
-  f.addEventListener('input', yenile); f.addEventListener('change', yenile);
-  oku(); ciz(a, cv, 0.5);
-  const dosyaAdi = () => (a.urun || 'afis').replace(/[^\wçğıöşüÇĞİÖŞÜ]+/g, '_').slice(0, 40) + '_' + a.boyut;
-  $('#af-pdf').onclick = async () => {
-    oku(); kaydetA(); bildir('PDF hazırlanıyor…');
-    const tam = document.createElement('canvas'); const o = await ciz(a, tam, 1);
-    const pdf = await canvasPdf(tam, o.mmW / 25.4 * 72, o.mmH / 25.4 * 72);
-    await dosyaPaylas(pdf, dosyaAdi() + '.pdf', a.urun);
-  };
-  $('#af-jpg').onclick = async () => {
-    oku(); kaydetA();
-    const tam = document.createElement('canvas'); await ciz(a, tam, 1);
-    tam.toBlob(b => dosyaPaylas(b, dosyaAdi() + '.jpg', a.urun), 'image/jpeg', 0.93);
-  };
+  const dosyaAdi = () => `${(TUR_AD[a.tur] || 'Afis')}_${a.urun || 'afis'}`.replace(/[^\wçğıöşüÇĞİÖŞÜ+%]+/g, '_').slice(0, 50) + '_' + a.boyut;
+
+  async function hazirla() {
+    oku();
+    const tek = document.createElement('canvas');
+    const o = await ciz(a, tek, 1);
+    let sayfa = tek, wPt = o.mmW / 25.4 * 72, hPt = o.mmH / 25.4 * 72;
+    if (a.baski === 'coklu' && (a.boyut === 'A5' || a.boyut === 'A6')) {
+      // A5 → A4 yatay 2'li, A6 → A4 dikey 4'lü
+      const iki = a.boyut === 'A5';
+      sayfa = document.createElement('canvas');
+      sayfa.width = iki ? tek.width * 2 : tek.width * 2; sayfa.height = iki ? tek.height : tek.height * 2;
+      const c = sayfa.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, sayfa.width, sayfa.height);
+      const konum = iki ? [[0, 0], [1, 0]] : [[0, 0], [1, 0], [0, 1], [1, 1]];
+      for (const [i, j] of konum) c.drawImage(tek, i * tek.width, j * tek.height);
+      c.strokeStyle = '#C7C8CB'; c.setLineDash([12, 12]); c.lineWidth = 2;
+      c.beginPath(); c.moveTo(tek.width, 0); c.lineTo(tek.width, sayfa.height); if (!iki) { c.moveTo(0, tek.height); c.lineTo(sayfa.width, tek.height); } c.stroke();
+      [wPt, hPt] = iki ? [297 / 25.4 * 72, 210 / 25.4 * 72] : [210 / 25.4 * 72, 297 / 25.4 * 72];
+    }
+    const pdf = await canvasPdf(sayfa, wPt, hPt);
+    const jpg = await new Promise(r => tek.toBlob(r, 'image/jpeg', 0.92));
+    hazir = { pdf, jpg, ad: dosyaAdi() };
+  }
+  async function al(tur) {
+    if (!hazir) { bildir('Hazırlanıyor…'); await hazirla(); }
+    if (tur === 'pdf') return dosyaPaylas(hazir.pdf, hazir.ad + '.pdf', a.urun);
+    if (tur === 'jpg') return dosyaPaylas(hazir.jpg, hazir.ad + '.jpg', a.urun);
+    // Paylaş: PDF + JPG birlikte (WhatsApp, Outlook, Mail, AirDrop…)
+    const dosyalar = [new File([hazir.pdf], hazir.ad + '.pdf', { type: 'application/pdf' }), new File([hazir.jpg], hazir.ad + '.jpg', { type: 'image/jpeg' })];
+    const tekPdf = [dosyalar[0]];
+    try {
+      if (navigator.canShare?.({ files: dosyalar })) return await navigator.share({ files: dosyalar, title: a.urun || 'Afiş' });
+      if (navigator.canShare?.({ files: tekPdf })) return await navigator.share({ files: tekPdf, title: a.urun || 'Afiş' });
+    } catch (e) { if (e.name === 'AbortError') return; }
+    bildir('Bu cihazda paylaşım yok; PDF indiriliyor');
+    dosyaPaylas(hazir.pdf, hazir.ad + '.pdf');
+  }
+
+  formCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(hazirla, 600);
+  $('#af-pdf').onclick = () => { oku(); kaydetA(); al('pdf'); };
+  $('#af-jpg').onclick = () => { oku(); kaydetA(); al('jpg'); };
+  $('#af-paylas').onclick = () => { oku(); kaydetA(); al('paylas'); };
+  $('#af-kopya')?.addEventListener('click', () => {
+    oku(); kaydetA(); altKapat();
+    setTimeout(() => { const k = { ...a, id: id(), urun: (a.urun || '') + ' (kopya)' }; delete k._dokunuldu; db().afisler.push(k); kaydet(); editor(k); }, 380);
+  });
   $('#af-sil')?.addEventListener('click', () => {
     if (!onay('Afiş silinsin mi?')) return;
     const d = db(); d.afisler = d.afisler.filter(x => x.id !== a.id); kaydet(); altKapat(); bildir('Afiş silindi');
-    setTimeout(() => window.MB.git('afis'), 300);
   });
-  const eski = $('#sayfa-alt');
-  const gozle = new MutationObserver(() => { if (!eski.classList.contains('acik')) { gozle.disconnect(); setTimeout(() => window.MB.git('afis'), 300); } });
-  gozle.observe(eski, { attributes: true, attributeFilter: ['class'] });
+  const sayfa = $('#sayfa-alt');
+  const gozle = new MutationObserver(() => { if (!sayfa.classList.contains('acik')) { gozle.disconnect(); setTimeout(() => window.MB.git('afis'), 300); } });
+  gozle.observe(sayfa, { attributes: true, attributeFilter: ['class'] });
 }

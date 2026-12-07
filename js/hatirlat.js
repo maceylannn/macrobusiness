@@ -1,7 +1,7 @@
 // Alarmlar & hatırlatıcılar. Alarm, iPhone Takvimi'ne eklenen alarmlı etkinlikle çalar.
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, tarihYazi, saatYazi, tarihStr, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
-import { takvimeEkle } from './ics.js';
+import { kestirmeCalistir, kurulumRehberi } from './kestirme.js';
 
 const TEKRAR = { yok: 'Tek sefer', gunluk: 'Her gün', haftaici: 'Hafta içi', haftalik: 'Her hafta', aylik: 'Her ay' };
 const HAZIR = [
@@ -48,8 +48,12 @@ export function goster(g) {
         <div class="alt">${TEKRAR[h.tekrar]}${h.not ? ' · ' + esc(h.not) : ''}</div></button>
       <div class="sag"><b style="font-size:17px;color:var(--siyah)">${saatYazi(tarihStr(t) + 'T' + t.toTimeString().slice(0, 5))}</b>${gecikti(h) ? '<br><span class="durum gecikti">Gecikti</span>' : ''}</div></div>`;
   }).join('');
+  $('#ust-sag').innerHTML = `<button class="ikon-btn" id="h-kurulum" aria-label="Alarm kurulumu">${IKON.ayar}</button>`;
+  $('#h-kurulum').onclick = () => kurulumRehberi();
+  const kurulu = d.ayar?.kestirmeKuruldu;
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
+    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone alarmını bağlayın</div><div class="alt" style="color:#BDBEC2">Bir kez, 2 dakika. Sonra her hatırlatıcı gerçek bildirim ve alarm olur.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
     <div class="segment"><button data-s="yaklasan" class="${sekme === 'yaklasan' ? 'secili' : ''}">Yaklaşan</button><button data-s="tamam" class="${sekme === 'tamam' ? 'secili' : ''}">Tamamlanan</button></div>
     <div class="liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Ekleyin, "Takvime ekle" ile iPhone alarmı kurun.</div>`}</div>
     <button class="ekle-btn" id="h-yeni">${IKON.arti} Yeni hatırlatıcı</button>
@@ -67,6 +71,7 @@ export function goster(g) {
     duzenle(null, { baslik: x.baslik, tekrar: x.tekrar, zaman: `${tarihStr(z)}T${x.saat}` });
   });
   $('#h-yeni', g).onclick = () => duzenle(null);
+  $('#h-kur', g)?.addEventListener('click', () => kurulumRehberi());
 }
 function yenile() { window.MB.git('hatirlat'); }
 
@@ -85,14 +90,20 @@ function duzenle(h, sablon = {}) {
         <label class="alan"><span>Erken uyarı</span><select name="alarm">${[[0, 'Tam zamanında'], [5, '5 dk önce'], [15, '15 dk önce'], [30, '30 dk önce'], [60, '1 saat önce']].map(([k, v]) => `<option value="${k}" ${+k === +(h.alarm || 0) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <label class="alan" style="margin-top:10px"><span>Not</span><textarea name="not" rows="2">${esc(h.not)}</textarea></label>
-      <button type="button" class="btn ikincil blok" id="hf-takvim" style="margin-top:16px">${IKON.takvim} Kaydet & iPhone alarmı kur</button>
-      <p class="ipucu">iPhone Takvimi'ne alarmlı etkinlik eklenir; uygulama kapalıyken de çalar. Açılan ekranda "Ekle"ye dokunun.</p>
-      ${yeni ? '' : `<button type="button" class="btn tehlike blok" id="hf-sil" style="margin-top:18px">${IKON.sil} Sil</button>`}
+      <label class="anahtar"><span>Sesli alarm da kur<small>Saat uygulamasında alarm çalar (bildirime ek olarak)</small></span><input type="checkbox" name="sesli" ${h.sesli ? 'checked' : ''}></label>
+      <p class="ipucu">"Kaydet" ile hatırlatıcı iPhone'a kurulur: Kestirmeler açılır, Anımsatıcılar'a bildirimli eklenir, sonra uygulamaya geri dönebilirsiniz. Tekrarlayan alarmlar için Saat'te alarma bir kez dokunup "Tekrarla"yı seçin.</p>
+      ${yeni ? '' : `<button type="button" class="btn ikincil blok" id="hf-tekrar" style="margin-top:12px">${IKON.takvim} iPhone'a tekrar kur</button>
+      <button type="button" class="btn tehlike blok" id="hf-sil" style="margin-top:10px">${IKON.sil} Sil</button>`}
     </form>`,
     alt: `<button class="btn blok" id="hf-kaydet">Kaydet</button>`,
   });
   const f = $('#hf');
-  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim() });
+  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim(), sesli: f.sesli.checked });
+  const iphone = x => {
+    const once = new Date(new Date(x.zaman).getTime() - (x.alarm || 0) * 60000);
+    const p = n => String(n).padStart(2, '0');
+    kestirmeCalistir({ baslik: x.baslik, zaman: `${once.getFullYear()}-${p(once.getMonth() + 1)}-${p(once.getDate())}T${p(once.getHours())}:${p(once.getMinutes())}`, not: x.not, alarm: x.sesli });
+  };
   const kaydetH = () => {
     const x = oku();
     if (!x.baslik || !f.tarih.value) { bildir('Başlık ve tarih gerekli'); return null; }
@@ -100,12 +111,12 @@ function duzenle(h, sablon = {}) {
     if (i >= 0) d.hatirlaticilar[i] = x; else d.hatirlaticilar.push(x);
     kaydet(); return x;
   };
-  $('#hf-kaydet').onclick = () => { if (kaydetH()) { altKapat(); bildir('Kaydedildi'); setTimeout(yenile, 300); } };
-  $('#hf-takvim').onclick = () => {
+  $('#hf-kaydet').onclick = () => {
     const x = kaydetH(); if (!x) return;
-    takvimeEkle([{ baslik: x.baslik, bas: new Date(x.zaman), not: x.not, tekrar: x.tekrar, alarmDk: [x.alarm || 0] }], x.baslik);
-    altKapat(); setTimeout(yenile, 300);
+    altKapat(); bildir('Kaydedildi'); setTimeout(yenile, 300);
+    if (new Date(x.zaman) > new Date() || x.tekrar !== 'yok') setTimeout(() => iphone(x), 350);
   };
+  $('#hf-tekrar')?.addEventListener('click', () => { const x = kaydetH(); if (x) iphone(x); });
   $('#hf-sil')?.addEventListener('click', () => {
     if (!onay('Hatırlatıcı silinsin mi?')) return;
     const d = db(); d.hatirlaticilar = d.hatirlaticilar.filter(y => y.id !== h.id); kaydet();

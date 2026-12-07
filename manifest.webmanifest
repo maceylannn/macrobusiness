@@ -1,7 +1,7 @@
 {
   "name": "MacroBusiness",
   "short_name": "MacroBusiness",
-  "description": "Macrocenter mağaza asistanı: ciro raporu, kampanyalar, hatırlatıcılar, notlar ve fiyat afişleri.",
+  "description": "Macrocenter mağaza asistanı: ciro raporu, kampanyalar, hatırlatıcılar, notlar ve kampanya afişleri. Kurucu: Muhammet Ali Ceylan.",
   "lang": "tr",
   "start_url": "./#ciro",
   "scope": "./",

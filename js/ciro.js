@@ -2,7 +2,7 @@
 import { db, kaydet } from './store.js';
 import { eylemTasi } from './util.js';
 import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml, altSayfa, altKapat, bildir, kopyala, IKON, onay } from './util.js';
-import { mesajUret, kampanyaHesap, sepetHesap } from './rapor.js';
+import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri } from './rapor.js';
 import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
 
@@ -20,7 +20,11 @@ function yeniRapor(t) {
       for (const a of ['one', 'urun']) for (const [k, v] of Object.entries(o[a] || {})) if (v?.stok !== undefined && v.stok !== '') r[a][k] = { stok: v.stok };
       for (const [k, v] of Object.entries(o.piy || {})) if (v?.stok !== undefined && v.stok !== '') r.piy[k] = { stok: v.stok };
       if (o.delist) r.delist = { kalanAdet: o.delist.kalanAdet, kalanTutar: o.delist.kalanTutar };
-      for (const g of r.kamp) { const og = (o.kamp || []).find(x => x.id === g.id); if (og?.stok !== undefined) g.stok = og.stok; }
+      for (const g of r.kamp) {
+        const og = (o.kamp || []).find(x => x.id === g.id); if (!og) continue;
+        if (og.stok !== undefined && og.stok !== '') g.stok = og.stok;
+        for (const [uid, v] of Object.entries(og.urun || {})) if (v?.stok !== undefined && v.stok !== '') (g.urun ??= {})[uid] = { stok: v.stok };
+      }
     }
   }
   return r;
@@ -45,7 +49,9 @@ function degisti() {
 function ata(yol, deger) {
   const p = yol.split('.');
   if (p[0] === 'kamp') {
-    const g = rapor.kamp.find(x => x.id === p[1]); if (g) g[p[2]] = deger; return;
+    let o = rapor.kamp.find(x => x.id === p[1]); if (!o) return;
+    for (let j = 2; j < p.length - 1; j++) { o[p[j]] ??= {}; o = o[p[j]]; }
+    o[p.at(-1)] = deger; return;
   }
   let o = rapor;
   for (let j = 0; j < p.length - 1; j++) { o[p[j]] ??= {}; o = o[p[j]]; }
@@ -53,7 +59,7 @@ function ata(yol, deger) {
 }
 function oku(yol) {
   const p = yol.split('.');
-  if (p[0] === 'kamp') return rapor.kamp.find(x => x.id === p[1])?.[p[2]];
+  if (p[0] === 'kamp') return p.slice(2).reduce((o, k) => o?.[k], rapor.kamp.find(x => x.id === p[1]));
   return p.reduce((o, k) => o?.[k], rapor);
 }
 
@@ -100,6 +106,7 @@ export function goster(g) {
       <div class="alt-satir"><span id="o-net">Net —</span><span id="o-hedef">Hedef —</span></div>
     </div>
     ${s.bolumler.filter(b => !s.gizli?.includes(b)).map(b => bolumHtml[b]?.() || '').join('')}
+    <p class="kurucu">MacroBusiness · Kurucu<b>Muhammet Ali Ceylan</b></p>
     <div class="eylem-bar">
       <button class="btn ikincil" id="c-onizle">${IKON.goz} Önizle</button>
       <button class="btn wa" id="c-wa">${IKON.wa} WhatsApp</button>
@@ -152,15 +159,16 @@ function urunKutu(a, u) {
 function kampKart(gk) {
   const c = db().kampanyalar.find(x => x.id === gk.id);
   if (!c) return '';
-  const elle = c.metrik !== 'yok' && c.adetKaynak === 'elle';
-  const alanlar = [alan(`kamp.${c.id}.ciro`, 'Kampanya Ciro', '₺')];
-  if (elle) alanlar.push(alan(`kamp.${c.id}.adet`, 'Satış Adedi', 'Adet'));
-  if (c.stokTakip) alanlar.push(alan(`kamp.${c.id}.stok`, 'Kalan Stok', 'Adet'));
+  const urunler = kampanyaUrunleri(c);
+  const b = c.birim || 'AD';
+  const icerik = urunler
+    ? urunler.map(u => urunKutu(`kamp.${c.id}.urun`, { ...u, birim: u.birim || 'AD' })).join('')
+    : `<div class="izgara ${c.stokTakip ? 'uc' : ''}">${alan(`kamp.${c.id}.satis`, 'Satış', b, 'kucuk-alan')}${alan(`kamp.${c.id}.ciro`, 'Ciro', '₺', 'kucuk-alan')}${c.stokTakip ? alan(`kamp.${c.id}.stok`, 'Stok', b, 'kucuk-alan') : ''}</div>`;
   return `<div class="kamp-kart" data-kamp="${c.id}">
-    <div class="ust-k"><b>${esc(c.ad)}</b><span class="yatay" style="flex:none;gap:2px">
+    <div class="ust-k"><b>${esc(c.ad)}${urunler ? ` <small style="font-weight:400;color:var(--gri)">· ${urunler.length} ürün</small>` : ''}</b><span class="yatay" style="flex:none;gap:2px">
       <button class="ikon-btn" data-kamp-duzen="${c.id}" aria-label="Düzenle">${IKON.ayar}</button>
       <button class="ikon-btn" data-kamp-cikar="${c.id}" aria-label="Bu rapordan çıkar">${IKON.sil}</button></span></div>
-    <div class="izgara ${alanlar.length > 2 ? 'uc' : ''}">${alanlar.join('')}</div>
+    ${icerik}
     <div class="etki" data-etki="${c.id}"></div></div>`;
 }
 
@@ -180,11 +188,12 @@ function hesaplariGuncelle() {
     const c = db().kampanyalar.find(x => x.id === gk.id), el = $(`[data-etki="${gk.id}"]`);
     if (!c || !el) continue;
     const h = kampanyaHesap(c, gk, r), parca = [];
+    if (kampanyaUrunleri(c)) parca.push(`Toplam ciro <b>${para(h.ciro)}</b>`);
     if (c.etki !== false) parca.push(`Ciroya etki <b>${h.etki === null ? '—' : '≈%' + yuzde(h.etki)}</b>`);
     if (c.metrik !== 'yok' && h.adet !== null) {
       parca.push(`Satış <b>${miktar(Math.round(h.adet * 100) / 100)} ad.</b>`);
       if (h.sepetBasina !== null) parca.push(`Sepet başına <b>${miktar(Math.round(h.sepetBasina * 1000) / 1000)}</b>`, `Oran <b>≈%${yuzde(h.oran)}</b>`);
-    } else if (c.metrik !== 'yok' && c.adetKaynak !== 'elle' && !(sayi(c.birimFiyat) > 0)) parca.push('Sepet hesabı için kampanyaya birim fiyat girin');
+    } else if (c.metrik !== 'yok' && c.adetKaynak === 'fiyat' && !(sayi(c.birimFiyat) > 0)) parca.push('Sepet hesabı için kampanyaya birim fiyat girin');
     el.innerHTML = parca.map(x => `<span>${x}</span>`).join('');
   }
   let top = 0;

@@ -1,5 +1,6 @@
 # MacroBusiness — Macrocenter mağaza asistanı (web uygulaması)
 
+Uygulamanın kurucusu ve geliştiricisi **Muhammet Ali Ceylan**; Ciro ekranının altında ve Ayarlar'da "Kurucu" olarak yazar — bu imza kaldırılmaz.
 Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa ve net ol. Uygulamayı iPhone'da Safari → Paylaş → **Ana Ekrana Ekle** ile kullanıyor.
 
 ## Yayın
@@ -13,13 +14,16 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - `js/store.js` veri modeli + varsayılan ciro şablonu (`varsayilan()`), `BOLUMLER`
 - `js/rapor.js` **WhatsApp ciro mesajı üretici** (`mesajUret`). Biçim kullanıcının mevcut mesajıyla birebir aynı olmalı: `*kalın*`, satır başı boşluklu kategori satırları, `Satış: … | Ciro: … | Stok: …`, yüzdeler noktalı (`≈%95.24`), tutarlar `309.680₺`.
 - `js/ciro.js` ciro ekranı · `js/kampanya.js` kampanyalar · `js/hatirlat.js` hatırlatıcılar · `js/notlar.js` notlar
-- `js/afis.js` fiyat afişi (canvas çizimi) · `js/pdf.js` canvas → PDF · `js/ics.js` iPhone Takvimi alarmı
+- `js/afis.js` afiş ekranı (önizleme, PDF/JPG, paylaşım) · `js/afis_ciz.js` çizim: `TURLER` (1+1 hediye, X al Y öde, X al Y iade, 2. üründe %X, %X indirim, çarpılı fiyat, fiyat, serbest metin) + eski ürün afişi (`cizUrun`) · `js/pdf.js` canvas → PDF
+- `js/kestirme.js` **alarm/hatırlatıcı**: iPhone Kestirmeler uygulamasındaki "MacroBusiness" kestirmesini `shortcuts://run-shortcut` ile çalıştırır (JSON: baslik, zaman, saat, not, alarm). Kestirme Anımsatıcılar'a bildirimli öğe ekler, alarm=1 ise Saat'te alarm kurar. Takvim (.ics) yöntemi iPhone'da çalışmadığı için kaldırıldı.
+- `araclar/pptx_afis_uret.js` aynı tasarımın düzenlenebilir PowerPoint (A4) sürümünü üretir (pptxgenjs).
 - `js/ayarlar.js` ciro şablonu ayarları + yedekleme
 
 ## Hesaplar
 - Gerçekleşen = net ÷ hedef. Ortalama sepet = net ÷ müşteri (otomatik; elle değiştirilebilir).
 - Kampanya ciroya etki = kampanya cirosu ÷ net ciro.
-- Satış adedi = kampanya cirosu ÷ birim fiyat (ya da elle girilir). Sepet başına ürün = adet ÷ müşteri (oran olarak %).
+- Kampanyaya ürün eklenebilir (`urunler`: ad, birim AD/KG, stok). Ürün yoksa kampanya tek satırdır: `Satış: 6 AD  |  Ciro: 640₺  |  Stok: 9 AD`. Ürün varsa kampanya cirosu ürün cirolarının toplamıdır ve her ürün ` *Ad*` + satır olarak yazılır.
+- Satış adedi = girilen satış (AD ürünler) ya da kampanya cirosu ÷ birim fiyat. Sepet başına ürün = adet ÷ müşteri (oran olarak %).
 - Kampanyalar mesajda öne çıkan üründen (Balık) sonra gelir; sıra Ayarlar'dan değişir.
 
 ## Tasarım
@@ -27,6 +31,8 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Başlıklar Helvetica Neue Condensed Bold büyük harf; etiketler küçük, aralıklı. Sezon aksanı yalnızca küçük dokunuş (çam yeşili #164230, kırmızı yıldız #B5121B).
 - Alt marka adları Türkçe büyütülmez (MACROPICKS, İ değil). Logolar `img/` içinde; yeniden çizme.
 - Geçişler yumuşak (`--egri`), alt sayfalar (sheet) aşağıdan açılır.
+- Kampanya afişi: üstte logo + tarih aralığı + çizgi, ortada etiket çipleri (alt marka siyah, özel etiket çerçeveli, Money kırmızı), büyük ortalanmış ürün adı, siyah panelde vurucu kampanya metni (en büyük öğe), sade İngilizce satır, altta otomatik koşul metni. Money logosu taklit edilmez; yalnız "MONEY'E ÖZEL" yazılı kırmızı çip.
+- iPhone paylaşımı: `navigator.share` dokunuş anında çağrılmalı; bu yüzden afiş dosyaları önceden (`hazirla`) üretilir.
 
 ## Test
 `python3 -m http.server` ile aç, 375×812 mobil görünümde kontrol et. Mesaj biçimini değiştirirsen örnek mesajla karşılaştır (`node test/rapor_test.mjs`; testteki sayılar uydurmadır).

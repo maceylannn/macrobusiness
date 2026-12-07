@@ -1,7 +1,7 @@
 // Kampanyalar: önceden tanımla, tarih aralığına göre ciro raporuna otomatik girsin, takvime hatırlatıcı ekle
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, bugun, tarihYazi, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
-import { takvimeEkle } from './ics.js';
+import { kestirmeCalistir } from './kestirme.js';
 
 export function kampanyaDurum(c, t = bugun()) {
   if (c.bas && t < c.bas) return 'gelecek';
@@ -38,7 +38,8 @@ const anahtar = (ad, baslik, acik, aciklama = '') => `<label class="anahtar"><sp
 /** Kampanya oluştur / düzenle. bitince(kampanya|null) çağrılır. */
 export function kampanyaDuzenle(c, bitince) {
   const yeni = !c;
-  c = c ? { ...c } : { id: id(), ad: '', bas: bugun(), bit: '', birimFiyat: '', etki: true, metrik: 'yok', adetKaynak: 'fiyat', stokTakip: false, not: '', notGoster: false, saat: '09:00' };
+  c = c ? { ...c, urunler: (c.urunler || []).map(u => ({ ...u })) } : { id: id(), ad: '', bas: bugun(), bit: '', birimFiyat: '', etki: true, metrik: 'yok', adetKaynak: 'satis', birim: 'AD', stokTakip: true, urunler: [], not: '', notGoster: false, saat: '09:00' };
+  if (c.adetKaynak === 'elle') c.adetKaynak = 'satis';
   altSayfa({
     baslik: yeni ? 'Yeni Kampanya' : 'Kampanya',
     govde: `<form id="kf" autocomplete="off">
@@ -49,32 +50,60 @@ export function kampanyaDuzenle(c, bitince) {
       </div>
       <div class="bolum"><div class="bolum-baslik"><h2>Ciro mesajı</h2><span class="etiket">balıktan sonra</span></div>
         ${anahtar('etki', 'Ciroya etki %', c.etki !== false, 'Kampanya cirosu ÷ net ciro')}
-        <label class="alan" style="margin-top:12px"><span>Sepet hesabı</span>${sec('metrik', c.metrik, [['yok', 'Gösterme'], ['ortalama', 'Sepet başına ürün (adet)'], ['oran', 'Adet / müşteri oranı (%)'], ['ikisi', 'İkisi de']])}</label>
+      </div>
+      <div class="bolum"><div class="bolum-baslik"><h2>Takip edilen ürünler</h2><span class="etiket">satış · ciro · stok</span></div>
+        <div id="kf-urunler"></div>
+        <button type="button" class="ekle-btn" id="kf-urun-ekle">${IKON.arti} Ürün ekle</button>
+        <div id="kf-tek" class="izgara" style="margin-top:10px">
+          <label class="alan"><span>Birim</span>${sec('birim', c.birim || 'AD', [['AD', 'Adet (AD)'], ['KG', 'Kilogram (KG)']])}</label>
+          <label class="anahtar" style="border:0;padding:0 4px"><span>Stok</span><input type="checkbox" name="stokTakip" ${c.stokTakip ? 'checked' : ''}></label>
+        </div>
+        <p class="ipucu" id="kf-tek-ipucu">Ürün eklemezseniz kampanya tek satır olarak yazılır: <i>Satış: 6 AD | Ciro: 640₺ | Stok: 9 AD</i>. Ürün eklerseniz her ürün ayrı satır olur, kampanya cirosu toplanır.</p>
+      </div>
+      <div class="bolum"><div class="bolum-baslik"><h2>Sepet hesabı</h2><span class="etiket">isteğe bağlı</span></div>
+        <label class="alan"><span>Mesajda göster</span>${sec('metrik', c.metrik, [['yok', 'Gösterme'], ['ortalama', 'Sepet başına ürün (adet)'], ['oran', 'Adet / müşteri oranı (%)'], ['ikisi', 'İkisi de']])}</label>
         <div id="metrik-ayar" style="${c.metrik === 'yok' ? 'display:none' : ''}">
           <div class="izgara" style="margin-top:10px">
-            <label class="alan"><span>Satış adedi</span>${sec('adetKaynak', c.adetKaynak, [['fiyat', 'Ciro ÷ birim fiyat'], ['elle', 'Her gün elle gir']])}</label>
+            <label class="alan"><span>Satış adedi</span>${sec('adetKaynak', c.adetKaynak, [['satis', 'Girilen satış (AD)'], ['fiyat', 'Ciro ÷ birim fiyat']])}</label>
             <label class="alan"><span>Birim fiyat</span><input name="birimFiyat" inputmode="decimal" value="${esc(girdi(c.birimFiyat))}" placeholder="0,00"><i class="birim">₺</i></label>
           </div>
-          <p class="ipucu">Satış adedi ÷ müşteri sayısı = sepet başına ortalama ürün. Örn. 40 adet ÷ 364 müşteri = 0,11 adet (≈%10,99).</p>
+          <p class="ipucu">Satış adedi ÷ müşteri sayısı = sepet başına ortalama ürün. Örn. 40 adet ÷ 364 müşteri = 0,11 adet (≈%10.99).</p>
         </div>
-        ${anahtar('stokTakip', 'Kalan stok satırı', c.stokTakip, 'Her gün kalan adet girilir, ertesi güne taşınır')}
         <label class="alan" style="margin-top:12px"><span>Not</span><input name="not" value="${esc(c.not)}" placeholder="ör. 2. ürün %50"></label>
         ${anahtar('notGoster', 'Notu mesaja italik ekle', c.notGoster, 'WhatsApp\'ta _italik_ görünür')}
       </div>
-      <div class="bolum"><div class="bolum-baslik"><h2>Hatırlatıcı</h2><span class="etiket">iPhone Takvimi</span></div>
-        <div class="yatay"><label class="alan"><span>Saat</span><input type="time" name="saat" value="${c.saat || '09:00'}"></label>
-        <button type="button" class="btn ikincil" id="kf-takvim">${IKON.takvim} Takvime ekle</button></div>
-        <p class="ipucu">Başlangıç ve bitiş günlerine alarmlı etkinlik ekler.</p>
+      <div class="bolum"><div class="bolum-baslik"><h2>Hatırlat & afiş</h2><span class="etiket">iPhone · PDF</span></div>
+        <div class="yatay"><label class="alan"><span>Hatırlatma saati</span><input type="time" name="saat" value="${c.saat || '09:00'}"></label></div>
+        <div class="yatay" style="margin-top:10px">
+          <button type="button" class="btn ikincil" id="kf-hat-bas">${IKON.takvim} Başlangıç</button>
+          <button type="button" class="btn ikincil" id="kf-hat-bit">${IKON.takvim} Son gün</button>
+        </div>
+        <button type="button" class="btn hafif blok" id="kf-afis" style="margin-top:10px">${IKON.pdf} Bu kampanyaya afiş hazırla</button>
       </div>
       ${yeni ? '' : `<button type="button" class="btn tehlike blok" id="kf-sil" style="margin-top:22px">${IKON.sil} Kampanyayı sil</button>`}
     </form>`,
     alt: `<button class="btn blok" id="kf-kaydet">Kaydet</button>`,
   });
   const f = $('#kf');
+  const urunCiz = () => {
+    $('#kf-urunler').innerHTML = c.urunler.map((u, i) => `<div class="duz-satir">
+      <input data-u="${i}" data-a="ad" value="${esc(u.ad)}" placeholder="Ürün adı">
+      <select class="kisa" data-u="${i}" data-a="birim"><option ${u.birim !== 'KG' ? 'selected' : ''}>AD</option><option ${u.birim === 'KG' ? 'selected' : ''}>KG</option></select>
+      <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--gri);flex:none"><input type="checkbox" data-u="${i}" data-a="stok" ${u.stok ? 'checked' : ''}>Stok</label>
+      <button type="button" class="ikon-btn" data-usil="${i}">${IKON.sil}</button></div>`).join('');
+    const tek = !c.urunler.length;
+    $('#kf-tek').style.display = tek ? '' : 'none';
+  };
+  urunCiz();
+  $('#kf-urunler').addEventListener('input', e => { const t = e.target, i = t.dataset.u; if (i === undefined) return; c.urunler[i][t.dataset.a] = t.type === 'checkbox' ? t.checked : t.value; });
+  $('#kf-urunler').addEventListener('change', e => { const t = e.target, i = t.dataset.u; if (i !== undefined) c.urunler[i][t.dataset.a] = t.type === 'checkbox' ? t.checked : t.value; });
+  $('#kf-urunler').addEventListener('click', e => { const b = e.target.closest('[data-usil]'); if (b) { c.urunler.splice(+b.dataset.usil, 1); urunCiz(); } });
+  $('#kf-urun-ekle').onclick = () => { c.urunler.push({ id: id(), ad: '', birim: 'AD', stok: true }); urunCiz(); $(`[data-u="${c.urunler.length - 1}"][data-a="ad"]`).focus(); };
   f.metrik.onchange = () => { $('#metrik-ayar').style.display = f.metrik.value === 'yok' ? 'none' : ''; };
   const oku = () => ({
     ...c, ad: f.ad.value.trim(), bas: f.bas.value, bit: f.bit.value, etki: f.etki.checked, metrik: f.metrik.value,
-    adetKaynak: f.adetKaynak.value, birimFiyat: sayi(f.birimFiyat.value) ?? '', stokTakip: f.stokTakip.checked,
+    adetKaynak: f.adetKaynak.value, birimFiyat: sayi(f.birimFiyat.value) ?? '', stokTakip: f.stokTakip.checked, birim: f.birim.value,
+    urunler: c.urunler.filter(u => (u.ad || '').trim()).map(u => ({ ...u, ad: u.ad.trim() })),
     not: f.not.value.trim(), notGoster: f.notGoster.checked, saat: f.saat.value || '09:00',
   });
   $('#kf-kaydet').onclick = () => {
@@ -86,15 +115,17 @@ export function kampanyaDuzenle(c, bitince) {
     kaydet(); altKapat(); bildir(yeni ? 'Kampanya eklendi' : 'Kaydedildi');
     setTimeout(() => bitince?.(k), 320);
   };
-  $('#kf-takvim').onclick = () => {
+  const hatirlat = (t, onEk) => {
     const k = oku();
     if (!k.ad) { bildir('Önce kampanya adını yazın'); return; }
-    const ev = [];
-    const zaman = t => new Date(`${t}T${k.saat}`);
-    if (k.bas) ev.push({ baslik: `Kampanya başlıyor: ${k.ad}`, bas: zaman(k.bas), not: k.not, alarmDk: [0] });
-    if (k.bit) ev.push({ baslik: `Kampanya son gün: ${k.ad}`, bas: zaman(k.bit), not: k.not, alarmDk: [0] });
-    if (!ev.length) { bildir('Tarih girin'); return; }
-    takvimeEkle(ev, k.ad);
+    if (!k[t]) { bildir('Tarih girin'); return; }
+    kestirmeCalistir({ baslik: `${onEk}: ${k.ad}`, zaman: `${k[t]}T${k.saat}`, not: k.not });
+  };
+  $('#kf-hat-bas').onclick = () => hatirlat('bas', 'Kampanya başlıyor');
+  $('#kf-hat-bit').onclick = () => hatirlat('bit', 'Kampanya son gün');
+  $('#kf-afis').onclick = () => {
+    const k = oku(); altKapat();
+    setTimeout(() => window.MB.git('afis', { yeniAfis: { urun: k.ad, kampanyaBas: k.bas, kampanyaBit: k.bit } }), 350);
   };
   $('#kf-sil')?.addEventListener('click', () => {
     if (!onay(`"${c.ad}" silinsin mi? Geçmiş raporlarda da görünmez.`)) return;

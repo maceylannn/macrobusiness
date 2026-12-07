@@ -5,14 +5,25 @@ const k = s => `*${String(s).trim()}*`;            // kalın
 const i = s => `_${String(s).trim()}_`;            // italik
 const n = v => sayi(v) ?? 0;
 
-/** Kampanya hesapları: etki %, satış adedi, sepet başına ürün */
+/** Kampanyanın ürün satırları (ürün eklenmemişse kampanyanın kendisi tek satırdır) */
+export function kampanyaUrunleri(kamp) {
+  return kamp.urunler?.length ? kamp.urunler : null;
+}
+
+/** Kampanya hesapları: ciro, etki %, satış adedi, sepet başına ürün */
 export function kampanyaHesap(kamp, giris, rapor) {
-  const ciro = n(giris?.ciro);
-  const net = n(rapor.net);
-  const musteri = n(rapor.musteri);
-  let adet = null;
-  if (kamp.adetKaynak === 'elle') adet = sayi(giris?.adet);
-  else if (n(kamp.birimFiyat) > 0) adet = ciro / n(kamp.birimFiyat);
+  const urunler = kampanyaUrunleri(kamp);
+  let ciro, adet = null;
+  if (urunler) {
+    ciro = urunler.reduce((t, u) => t + n(giris?.urun?.[u.id]?.ciro), 0);
+    const adetli = urunler.filter(u => (u.birim || 'AD') === 'AD');
+    if (adetli.length) adet = adetli.reduce((t, u) => t + n(giris?.urun?.[u.id]?.satis), 0);
+  } else {
+    ciro = n(giris?.ciro);
+    if ((kamp.birim || 'AD') === 'AD' && sayi(giris?.satis) !== null) adet = n(giris.satis);
+  }
+  if (kamp.adetKaynak === 'fiyat' && n(kamp.birimFiyat) > 0) adet = ciro / n(kamp.birimFiyat);
+  const net = n(rapor.net), musteri = n(rapor.musteri);
   const etki = net > 0 ? (ciro / net) * 100 : null;
   const sepetBasina = adet !== null && musteri > 0 ? adet / musteri : null;
   return { ciro, adet, etki, sepetBasina, oran: sepetBasina !== null ? sepetBasina * 100 : null };
@@ -23,9 +34,10 @@ export function sepetHesap(rapor, sablon) {
   return n(rapor.musteri) > 0 ? n(rapor.net) / n(rapor.musteri) : 0;
 }
 
-function urunSatiri(u, g) {
-  const p = [`Satış: ${miktar(n(g?.satis))} ${u.birim}`, `Ciro: ${para(n(g?.ciro))}`];
-  if (u.stok) p.push(`Stok: ${miktar(n(g?.stok))} ${u.birim}`);
+export function urunSatiri(u, g) {
+  const b = u.birim || 'AD';
+  const p = [`Satış: ${miktar(n(g?.satis))} ${b}`, `Ciro: ${para(n(g?.ciro))}`];
+  if (u.stok) p.push(`Stok: ${miktar(n(g?.stok))} ${b}`);
   return p.join('  |  ');
 }
 
@@ -51,18 +63,21 @@ export function mesajUret(rapor, sablon, kampanyalar) {
     const c = kampanyalar.find(x => x.id === g.id);
     if (!c) return '';
     const h = kampanyaHesap(c, g, r);
+    const urunler = kampanyaUrunleri(c);
     const sat = [`${k(c.ad + ' Ciro:')} ${para(h.ciro)}`];
+    if (!urunler) sat.push(urunSatiri({ birim: c.birim || 'AD', stok: c.stokTakip }, g));
     if (c.etki !== false && h.etki !== null) sat.push(`${k('Ciroya Etki %:')} ≈%${yuzde(h.etki)}`);
     if (c.metrik && c.metrik !== 'yok' && h.adet !== null) {
-      sat.push(`${k('Satış:')} ${miktar(Math.round(h.adet * 100) / 100)} Adet`);
+      if (c.adetKaynak === 'fiyat') sat.push(`${k('Satış:')} ${miktar(Math.round(h.adet * 100) / 100)} Adet`);
       if (h.sepetBasina !== null && (c.metrik === 'ortalama' || c.metrik === 'ikisi'))
         sat.push(`${k('Sepet Başına Ürün:')} ${miktar(Math.round(h.sepetBasina * 1000) / 1000)} Adet`);
       if (h.oran !== null && (c.metrik === 'oran' || c.metrik === 'ikisi'))
         sat.push(`${k('Adet / Müşteri Oranı:')} ≈%${yuzde(h.oran)}`);
     }
-    if (g.stok !== undefined && g.stok !== '' && c.stokTakip) sat.push(`${k('Kalan Stok:')} ${miktar(n(g.stok))} Adet`);
-    if (c.not && c.notGoster) sat.push(i(c.not));
-    return sat.join('\n');
+    let t = sat.join('\n');
+    if (urunler) t += '\n\n' + urunler.map(u => ` ${k(u.ad)}\n${urunSatiri(u, g.urun?.[u.id])}`).join('\n\n');
+    if (c.not && c.notGoster) t += '\n' + i(c.not);
+    return t;
   }).filter(Boolean).join('\n\n');
 
   bolum.piyango = () => {
