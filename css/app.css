@@ -279,3 +279,23 @@ input[type=checkbox]{accent-color:#0F0F0F}
 .konsept-alt{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--gri);margin:0 0 14px;line-height:1.4}
 .konsept-alt span:last-child{flex:none;color:#9A9BA0}
 #af-jpg,#af-pdf,#af-ppt{flex:.75;padding-left:0;padding-right:0}
+
+/* Kestirme rehberi: koyu iPhone çizimleri */
+.ks-tel.koyu{background:#000;color:#fff}
+.ks-tel.koyu .ks-ustbar b{color:#fff}
+.ks-kartlar.tek{grid-template-columns:1fr 1fr}
+.ks-kk{display:flex;align-items:flex-end;padding:8px;color:#fff;font-size:11px;font-weight:700;outline:2px solid #FF3B30;outline-offset:2px}
+.ks-menu.koyu{background:#2C2C2E;color:#fff;margin-top:8px;align-self:flex-start;width:60%}
+.ks-menu.koyu div{border-color:#3A3A3C}.ks-menu.koyu div:first-child{background:none;color:#fff;font-weight:400}
+.ks-menu .ks-sil{color:#FF453A !important;display:block}
+.ks-ekle{margin:auto 0;background:#1C1C1E;border-radius:16px;padding:16px 12px 10px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+.ks-ekle-ikon{width:44px;height:44px;border-radius:11px;background:#FF9F0A;display:grid;place-items:center;font-size:22px}
+.ks-ekle b{font-size:14px}.ks-ekle small{font-size:9.5px;color:#8E8E93}
+.ks-ekle-btn{margin-top:6px;width:100%;background:#0A84FF;color:#fff !important;border-radius:10px;padding:9px 0;font-size:12px;font-weight:700}
+.ks-ekle span{font-size:11px;color:#0A84FF;padding:4px}
+.ks-izin.koyu{background:#2C2C2E;color:#fff}
+.ks-izin-3{display:flex !important;flex-direction:column}
+.ks-izin-3 span{border-top:1px solid #3A3A3C;color:#0A84FF;padding:9px 4px}
+.ks-izin-3 span:first-child{font-weight:700}
+.ks-izin.koyu .ks-izin-3 span+span{border-left:0}
+.ks-detay{margin-top:8px;font-size:13px;color:var(--gri)}

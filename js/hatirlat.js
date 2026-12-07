@@ -48,12 +48,12 @@ export function goster(g) {
         <div class="alt">${TEKRAR[h.tekrar]}${h.not ? ' · ' + esc(h.not) : ''}</div></button>
       <div class="sag"><b style="font-size:17px;color:var(--siyah)">${saatYazi(tarihStr(t) + 'T' + t.toTimeString().slice(0, 5))}</b>${gecikti(h) ? '<br><span class="durum gecikti">Gecikti</span>' : ''}</div></div>`;
   }).join('');
-  $('#ust-sag').innerHTML = `<button class="ikon-btn" id="h-kurulum" aria-label="Alarm kurulumu">${IKON.ayar}</button>`;
+  $('#ust-sag').innerHTML = `<button class="ikon-btn" id="h-kurulum" aria-label="Hatırlatıcı kurulumu">${IKON.ayar}</button>`;
   $('#h-kurulum').onclick = () => kurulumRehberi();
   const kurulu = d.ayar?.kestirmeKuruldu;
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
-    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone alarmını bağlayın</div><div class="alt" style="color:#BDBEC2">Yalnızca bir kez, yaklaşık 3 dakika. Sonrasında her hatırlatıcı telefonunuza bildirim olarak gelir; isterseniz alarm da çalar.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
+    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone bildirimlerini bağlayın</div><div class="alt" style="color:#BDBEC2">Hazır kestirmeyi tek dokunuşla yükleyin (yaklaşık 1 dakika). Sonrasında her hatırlatıcı zamanında bildirim olarak gelir.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
     <div class="segment"><button data-s="yaklasan" class="${sekme === 'yaklasan' ? 'secili' : ''}">Yaklaşan</button><button data-s="tamam" class="${sekme === 'tamam' ? 'secili' : ''}">Tamamlanan</button></div>
     <div class="liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Yeni bir hatırlatıcı ekleyin; kaydettiğinizde iPhone'unuza bildirim olarak kurulur.</div>`}</div>
     <button class="ekle-btn" id="h-yeni">${IKON.arti} Yeni hatırlatıcı</button>
@@ -90,7 +90,6 @@ function duzenle(h, sablon = {}) {
         <label class="alan"><span>Erken uyarı</span><select name="alarm">${[[0, 'Tam zamanında'], [5, '5 dk önce'], [15, '15 dk önce'], [30, '30 dk önce'], [60, '1 saat önce']].map(([k, v]) => `<option value="${k}" ${+k === +(h.alarm || 0) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <label class="alan" style="margin-top:10px"><span>Not</span><textarea name="not" rows="2">${esc(h.not)}</textarea></label>
-      <label class="anahtar"><span>Sesli alarm da kur<small>Bildirime ek olarak Saat uygulamasında alarm çalar</small></span><input type="checkbox" name="sesli" ${h.sesli ? 'checked' : ''}></label>
       <p class="ipucu">Kaydet'e dokunduğunuzda Kestirmeler kısa bir süre açılır ve hatırlatıcı Anımsatıcılar'a bildirimli olarak eklenir; ardından MacroBusiness'a geri dönebilirsiniz. Tekrarlayan hatırlatıcılarda tekrar ayarını Anımsatıcılar uygulamasında bir kez yapmanız yeterlidir.</p>
       ${yeni ? '' : `<button type="button" class="btn ikincil blok" id="hf-tekrar" style="margin-top:12px">${IKON.takvim} iPhone'a yeniden kur</button>
       <button type="button" class="btn tehlike blok" id="hf-sil" style="margin-top:10px">${IKON.sil} Sil</button>`}
@@ -98,11 +97,11 @@ function duzenle(h, sablon = {}) {
     alt: `<button class="btn blok" id="hf-kaydet">Kaydet</button>`,
   });
   const f = $('#hf');
-  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim(), sesli: f.sesli.checked });
+  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim() });
   const iphone = x => {
     const once = new Date(new Date(x.zaman).getTime() - (x.alarm || 0) * 60000);
     const p = n => String(n).padStart(2, '0');
-    kestirmeCalistir({ baslik: x.baslik, zaman: `${once.getFullYear()}-${p(once.getMonth() + 1)}-${p(once.getDate())}T${p(once.getHours())}:${p(once.getMinutes())}`, not: x.not, alarm: x.sesli });
+    kestirmeCalistir({ baslik: x.baslik, zaman: `${once.getFullYear()}-${p(once.getMonth() + 1)}-${p(once.getDate())}T${p(once.getHours())}:${p(once.getMinutes())}`, not: x.not });
   };
   const kaydetH = () => {
     const x = oku();
