@@ -2,11 +2,17 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, kosulMetni, tarihAraligi } from './afis_ciz.js';
+import { ciz, TURLER, MARKA, BOYUT, kosulMetni, tarihAraligi, etiketler } from './afis_ciz.js';
 
 const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'urun'];
 const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi' };
-const HAZIR_ETIKET = ['Yeni', 'Yerli üretim', 'Haftanın fırsatı', 'Sınırlı sayıda', 'Sadece Macrocenter', 'Taze'];
+// Hazır etiketler (afişte üstte çip olarak görünür; birden fazlası seçilebilir)
+const HAZIR_ETIKET = {
+  'Kampanya': ['Yeni', 'Haftanın fırsatı', 'Sınırlı sayıda', "Sadece Macrocenter'da", "Sadece Macro Online'da", 'Çok satan', 'Fiyatı düştü'],
+  'Ürün': ['Yerli üretim', 'İthal', 'Organik', 'Glutensiz', 'Vegan', 'Katkısız', 'El yapımı', 'Butik üretim', 'Yöresel lezzet', 'Ödüllü', 'Şefin önerisi'],
+  'Tazelik & sezon': ['Taze', 'Günlük taze', 'Fırından taze', 'Mevsiminde', 'Yeni sezon', 'Yılbaşına özel', 'Hediyelik'],
+};
+const TUM_HAZIR = Object.values(HAZIR_ETIKET).flat();
 
 export function goster(g, param) {
   const d = db();
@@ -35,7 +41,7 @@ function ornekVurgu(t) {
 function yeniAfis(ek = {}) {
   const tur = ek.tur || 'hediye';
   return {
-    id: id(), tur, boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiket: '', urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
+    id: id(), tur, boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiketler: [], urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
     bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
@@ -43,6 +49,17 @@ function yeniAfis(ek = {}) {
   };
 }
 
+/** Etiket seçici: hazır etiketler (dokun → seç/kaldır) + özel etiket ekleme */
+function etiketHtml(a) {
+  const secili = a.etiketler || [];
+  const cip = e => `<button type="button" data-etk="${esc(e)}" class="${secili.includes(e) ? 'secili' : ''}">${secili.includes(e) ? '✓ ' : ''}${esc(e)}</button>`;
+  const ozel = secili.filter(e => !TUM_HAZIR.includes(e));
+  return `<div class="etk-ozet">${secili.length ? `Seçili: <b>${secili.map(esc).join(' · ')}</b>` : 'Etiket seçilmedi. Birden fazla etiket seçebilirsiniz.'}</div>
+    ${Object.entries(HAZIR_ETIKET).map(([g, l]) => `<div class="etk-grup">${g}</div><div class="cip-serit sar">${l.map(cip).join('')}</div>`).join('')}
+    ${ozel.length ? `<div class="etk-grup">Özel</div><div class="cip-serit sar">${ozel.map(cip).join('')}</div>` : ''}
+    <div class="yatay" style="margin-top:10px;gap:8px"><label class="alan" style="flex:1"><span>Özel etiket</span><input id="etk-yeni" placeholder="ör. Kuru yaşlandırılmış" autocomplete="off" enterkeyhint="done"></label>
+    <button type="button" class="btn ikincil" id="etk-ekle" style="flex:none;align-self:stretch">Ekle</button></div>`;
+}
 const alanH = (a, ad, et, ph = '', tip = '', sinif = '') => `<label class="alan ${sinif}" data-alan="${ad}"><span>${et}</span><input name="${ad}" value="${esc(tip === 'sayi' ? girdi(a[ad]) : a[ad] ?? '')}" placeholder="${esc(ph)}" ${tip === 'sayi' ? 'inputmode="decimal"' : ''} ${tip === 'tarih' ? 'type="date"' : ''} autocomplete="off"></label>`;
 const secH = (a, ad, et, s, sinif = '') => `<label class="alan ${sinif}"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
 const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>${et}${alt ? `<small>${alt}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
@@ -65,7 +82,7 @@ function formHtml(a) {
       ${k ? '' : (TURLER[a.tur]?.alan || []).map(x => turAlan[x]).join('')}
       <div class="tam">${alanH(a, 'urun', k ? 'Ürün adı' : 'Ürün / kategori', 'ör. Evcil hayvan mama ve aksesuarlar')}</div>
       ${k ? '' : `<div class="tam">${alanH(a, 'urunAlt', 'Alt satır (gramaj, menşei…)', 'ör. 5×20 g · İtalya')}</div>`}
-      ${k ? `${secH(a, 'sablon', 'Şablon', { fiyat: 'Fiyat', indirim: 'İndirim' })}${alanH(a, 'tarih', 'Tarih yazısı', 'ör. 10 – 15 Aralık')}
+      ${k ? `${secH(a, 'sablon', 'Şablon', { fiyat: 'Fiyat', indirim: 'İndirim' })}${alanH(a, 'tarih', 'Tarih yazısı', 'ör. 10-15 Aralık')}
         <div class="tam">${alanH(a, 'aciklama', 'Açıklama', 'Kısa bir cümle')}</div>
         ${alanH(a, 'mensei', 'Menşei çipi', 'ör. Fransa')}${alanH(a, 'gramaj', 'Gramaj çipi', 'ör. 370 g')}
         ${alanH(a, 'fiyat', 'Fiyat ₺', '189,95', 'sayi')}${alanH(a, 'eskiFiyat', 'Eski fiyat ₺', 'isteğe bağlı', 'sayi')}
@@ -74,12 +91,12 @@ function formHtml(a) {
         <div class="tam">${alanH(a, 'birimFiyat', 'Birim fiyat', 'ör. Birim fiyat: 513,38 ₺/kg')}</div>
         <div class="tam">${alanH(a, 'not', 'Yasal not', '')}</div>` : ''}
       <div class="tam bolum" style="margin-top:14px"><div class="bolum-baslik"><h2>Etiketler</h2><span class="etiket">üstte görünür</span></div></div>
-      ${secH(a, 'marka', 'Alt marka', MARKA)}${alanH(a, 'etiket', 'Özel etiket', 'ör. Yerli üretim')}
-      <div class="tam cip-serit">${HAZIR_ETIKET.map(e => `<button type="button" data-etk="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+      <div class="tam">${secH(a, 'marka', 'Alt marka', MARKA)}</div>
+      <div class="tam" id="etk-alan">${etiketHtml(a)}</div>
       ${k ? '' : `${anahtarH('money', "Money'e özel", a.money, 'Kırmızı Money etiketi ve Money kart koşulu')}
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Tarih & koşul</h2><span class="etiket">otomatik yazılır</span></div></div>
       ${alanH(a, 'bas', 'Başlangıç', '', 'tarih')}${alanH(a, 'bit', 'Bitiş', '', 'tarih')}
-      <label class="alan tam"><span>Koşul metni (boşsa otomatik)</span><textarea name="kosul" rows="3" placeholder="${esc(kosulMetni({ ...a, kosul: '' }))}">${esc(a.kosul)}</textarea></label>
+      <label class="alan tam"><span>Koşul metni (boş bırakılırsa otomatik yazılır)</span><textarea name="kosul" rows="3" placeholder="${esc(kosulMetni({ ...a, kosul: '' }))}">${esc(a.kosul)}</textarea></label>
       ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Yabancı müşteriler için sade çeviri')}
       <div class="tam" data-alan="enOzel">${alanH(a, 'enOzel', 'İngilizce metin (boşsa otomatik)', TURLER[a.tur]?.kur({ ...TURLER[a.tur].vars, ...a }).en || 'ör. Special offer')}</div>`}
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
@@ -94,6 +111,7 @@ let hazir = null; // önceden üretilmiş dosyalar (iPhone paylaşımı için do
 function editor(a, ek) {
   const yeni = !a;
   a = a ? { ...a } : yeniAfis(ek);
+  a.etiketler = etiketler(a); delete a.etiket;
   if (!a.tur) a.tur = 'urun';
   hazir = null;
   altSayfa({
@@ -116,9 +134,25 @@ function editor(a, ek) {
       formCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
-    $$('[data-etk]').forEach(b => b.onclick = () => { f.etiket.value = b.dataset.etk; degis({ target: f.etiket }); });
+    etiketBagla();
     $('.tur-serit .secili')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
+  function etiketBagla() {
+    const alanE = $('#etk-alan');
+    const yeniden = () => { alanE.innerHTML = etiketHtml(a); etiketBagla(); yenile(); };
+    $$('[data-etk]', alanE).forEach(b => b.onclick = () => {
+      const e = b.dataset.etk, l = a.etiketler ||= [];
+      a.etiketler = l.includes(e) ? l.filter(x => x !== e) : [...l, e];
+      yeniden();
+    });
+    const ekle = () => {
+      const t = $('#etk-yeni').value.trim(); if (!t) return;
+      if (!(a.etiketler ||= []).includes(t)) a.etiketler.push(t);
+      yeniden();
+    };
+    $('#etk-ekle').onclick = ekle;
+    $('#etk-yeni').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
+  }
   const oku = () => {
     for (const el of $('#af').elements) if (el.name) {
       a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.value;
@@ -178,7 +212,7 @@ function editor(a, ek) {
       if (navigator.canShare?.({ files: dosyalar })) return await navigator.share({ files: dosyalar, title: a.urun || 'Afiş' });
       if (navigator.canShare?.({ files: tekPdf })) return await navigator.share({ files: tekPdf, title: a.urun || 'Afiş' });
     } catch (e) { if (e.name === 'AbortError') return; }
-    bildir('Bu cihazda paylaşım yok; PDF indiriliyor');
+    bildir('Bu cihaz paylaşımı desteklemiyor; PDF indiriliyor');
     dosyaPaylas(hazir.pdf, hazir.ad + '.pdf');
   }
 

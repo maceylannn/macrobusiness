@@ -31,7 +31,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Başlıklar Helvetica Neue Condensed Bold büyük harf; etiketler küçük, aralıklı. Sezon aksanı yalnızca küçük dokunuş (çam yeşili #164230, kırmızı yıldız #B5121B).
 - Alt marka adları Türkçe büyütülmez (MACROPICKS, İ değil). Logolar `img/` içinde; yeniden çizme.
 - Geçişler yumuşak (`--egri`), alt sayfalar (sheet) aşağıdan açılır.
-- Kampanya afişi: üstte logo + tarih aralığı + çizgi, ortada etiket çipleri (alt marka siyah, özel etiket çerçeveli, Money kırmızı), büyük ortalanmış ürün adı, siyah panelde vurucu kampanya metni (en büyük öğe), sade İngilizce satır, altta otomatik koşul metni. Money logosu taklit edilmez; yalnız "MONEY'E ÖZEL" yazılı kırmızı çip.
+- Kampanya afişi: üstte logo + tarih aralığı + çizgi, ortada etiket çipleri (alt marka siyah, seçilen etiketler — `a.etiketler` dizisi, birden fazla, sığmazsa 2 satır — çerçeveli, Money kırmızı), büyük ortalanmış ürün adı, siyah panelde vurucu kampanya metni (en büyük öğe), sade İngilizce satır, altta otomatik koşul metni. Money logosu taklit edilmez; yalnız "MONEY'E ÖZEL" yazılı kırmızı çip.
 - iPhone paylaşımı: `navigator.share` dokunuş anında çağrılmalı; bu yüzden afiş dosyaları önceden (`hazirla`) üretilir.
 
 ## Test
@@ -40,3 +40,10 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 ## Sıradaki işler
 - Kullanıcının PowerPoint afiş taslakları → `js/afis.js` içinde yeni şablonlar (`SABLON`).
 - İstenirse geçmiş raporlardan CSV/Excel dışa aktarma, haftalık özet.
+
+## Yasal metin (afiş, otomatik)
+- Aynı ay: "Kampanya 09-12 Aralık tarihleri arasında Macrocenter mağazalarında yapacağınız alışverişlerinizde geçerlidir. Stoklarla sınırlıdır."
+- Farklı ay: "Kampanya 09 Aralık - 03 Ocak tarihleri arasında …". Günler iki haneli (09).
+- Macro Online (alt marka veya "online" içeren etiket): "… Macro Online üzerinden yapacağınız sanal market alışverişlerinizde geçerlidir …"
+- Money: yer ifadesinden sonra "Money kart ile" eklenir. Tek tarih: "tarihinden itibaren" / "tarihine kadar".
+- Etiket yazımı: "Sadece Macrocenter'da" gibi ekli ve doğru yazılır.

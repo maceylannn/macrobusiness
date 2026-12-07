@@ -3,7 +3,7 @@ import { sayi, fiyat as fiyatYaz } from './util.js';
 
 export const BOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148] };
 export const MARKA = {
-  macrocenter: 'Macrocenter', macroonline: 'Macroonline', butcher: 'The Butcher', homemade: 'Homemade', the_bakery: 'The Bakery',
+  macrocenter: 'Macrocenter', macroonline: 'Macro Online', butcher: 'The Butcher', homemade: 'Homemade', the_bakery: 'The Bakery',
   delicatessen: 'Delicatessen', macropicks: 'Macropicks', macrostyle: 'Macrostyle', macrocooks: 'Macrocooks', macrobalance: 'Macrobalance',
 };
 export const DPI = 200;
@@ -39,7 +39,8 @@ function sar(ctx, metin, genislik, sx = 1) {
   if (s) satirlar.push(s);
   return satirlar;
 }
-const buyuk = t => (t || '').toLocaleUpperCase('tr-TR');
+// Türkçe büyük harf; marka/İngilizce kelimelerde noktalı İ olmasın (MACRO ONLINE, MACROPICKS)
+const buyuk = t => (t || '').toLocaleUpperCase('tr-TR').replace(/ONLİNE/g, 'ONLINE').replace(/PİCKS/g, 'PICKS');
 function aralikli(ctx, t, x, y, harf) { // harf aralıklı küçük başlık
   for (const c of t) { ctx.fillText(c, x, y); x += ctx.measureText(c).width + harf; }
   return x;
@@ -88,11 +89,11 @@ async function cizUrun(a, canvas, olcek = 1) {
 
   // Etiket satırı
   y += 92 * u;
-  if (a.etiket) {
+  if (etiketler(a).length) {
     c.font = `500 ${23 * u}px ${HN}`; c.fillStyle = '#505050';
     let x = m;
     if (a.sezon) { c.fillStyle = '#B5121B'; c.fillText('★', x, y); x += 36 * u; c.fillStyle = '#505050'; }
-    aralikli(c, buyuk(a.etiket), x, y, 5 * u);
+    aralikli(c, buyuk(etiketler(a).join('  ·  ')), x, y, 5 * u);
     c.fillStyle = '#0F0F0F';
     y += 26 * u;
   }
@@ -216,24 +217,47 @@ export const TURLER = {
 };
 
 const AY = ['OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
-/** "2026-03-26","2026-03-29" → "26 – 29 MART" */
+const AY_K = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+// Ay adına göre ek: ...'tan / 'dan / 'den ve 'a / 'e
+const AY_DAN = ['tan', 'tan', 'tan', 'dan', 'tan', 'dan', 'dan', 'tan', 'den', 'den', 'dan', 'tan'];
+const AY_A = ['a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'e', 'e', 'a', 'a'];
+const gun = d => String(d.getDate()).padStart(2, '0');
+const tarihOku = x => new Date(x + 'T12:00');
+/** Afiş başlığındaki tarih: "09-12 ARALIK", "09 ARALIK - 03 OCAK", "09 ARALIK'TAN İTİBAREN" */
 export function tarihAraligi(b, s) {
   if (!b && !s) return '';
-  const d = x => new Date(x + 'T12:00');
-  if (b && !s) return `${d(b).getDate()} ${AY[d(b).getMonth()]}'DAN İTİBAREN`;
-  if (!b) return `${d(s).getDate()} ${AY[d(s).getMonth()]}'A KADAR`;
-  const x = d(b), y = d(s);
-  if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return `${x.getDate()} – ${y.getDate()} ${AY[y.getMonth()]}`;
-  return `${x.getDate()} ${AY[x.getMonth()]} – ${y.getDate()} ${AY[y.getMonth()]}`;
+  if (b && !s) { const x = tarihOku(b); return `${gun(x)} ${AY[x.getMonth()]}'${AY_DAN[x.getMonth()].toLocaleUpperCase('tr-TR')} İTİBAREN`; }
+  if (!b) { const y = tarihOku(s); return `${gun(y)} ${AY[y.getMonth()]}'${AY_A[y.getMonth()].toUpperCase()} KADAR`; }
+  const x = tarihOku(b), y = tarihOku(s);
+  if (b === s) return `${gun(x)} ${AY[x.getMonth()]}`;
+  if (x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()) return `${gun(x)}-${gun(y)} ${AY[y.getMonth()]}`;
+  return `${gun(x)} ${AY[x.getMonth()]} - ${gun(y)} ${AY[y.getMonth()]}`;
 }
-/** Yasal metin (elle değiştirilmediyse otomatik) */
+/** Afişin etiket listesi (eski kayıtlardaki tek "etiket" alanı da okunur) */
+export const etiketler = a => (Array.isArray(a.etiketler) ? a.etiketler : a.etiket ? [a.etiket] : []).filter(e => e && e.trim());
+const onlineMi = a => a.marka === 'macroonline' || etiketler(a).some(e => /online/i.test(e));
+/**
+ * Yasal metin (elle yazılmadıysa otomatik):
+ * "Kampanya 09-12 Aralık tarihleri arasında Macrocenter mağazalarında yapacağınız alışverişlerinizde geçerlidir. Stoklarla sınırlıdır."
+ */
 export function kosulMetni(a) {
   if (a.kosul && a.kosul.trim()) return a.kosul.trim();
-  const ar = tarihAraligi(a.bas, a.bit).toLocaleLowerCase('tr-TR');
-  const z = ar ? `Kampanya ${ar} tarihleri arasında` : 'Kampanya';
-  return a.money
-    ? `${z} Macrocenter mağazalarında Money kart ile yapılan alışverişlerde geçerlidir. Stoklarla sınırlıdır.`
-    : `${z} Macrocenter mağazalarında geçerlidir. Stoklarla sınırlıdır.`;
+  const b = a.bas, s = a.bit;
+  let zaman = '';
+  if (b && s && b !== s) {
+    const x = tarihOku(b), y = tarihOku(s);
+    const ar = x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear()
+      ? `${gun(x)}-${gun(y)} ${AY_K[y.getMonth()]}`
+      : `${gun(x)} ${AY_K[x.getMonth()]} - ${gun(y)} ${AY_K[y.getMonth()]}`;
+    zaman = ` ${ar} tarihleri arasında`;
+  } else if (b && s) zaman = ` ${gun(tarihOku(b))} ${AY_K[tarihOku(b).getMonth()]} tarihinde`;
+  else if (b) zaman = ` ${gun(tarihOku(b))} ${AY_K[tarihOku(b).getMonth()]} tarihinden itibaren`;
+  else if (s) zaman = ` ${gun(tarihOku(s))} ${AY_K[tarihOku(s).getMonth()]} tarihine kadar`;
+  const money = a.money ? ' Money kart ile' : '';
+  const yer = onlineMi(a)
+    ? `Macro Online üzerinden${money} yapacağınız sanal market alışverişlerinizde`
+    : `Macrocenter mağazalarında${money} yapacağınız alışverişlerinizde`;
+  return `Kampanya${zaman} ${yer} geçerlidir. Stoklarla sınırlıdır.`;
 }
 
 let siyahVar = null;
@@ -286,15 +310,24 @@ async function cizKampanya(a, canvas, olcek = 1) {
   // Etiketler (alt marka, özel etiket, Money)
   const cipler = [];
   if (a.marka && a.marka !== 'macrocenter' && a.marka !== 'macroonline') cipler.push([MARKA[a.marka].toUpperCase(), 'dolu']);
-  if (a.etiket) cipler.push([buyuk(a.etiket), 'cizgi']);
+  for (const e of etiketler(a)) cipler.push([buyuk(e), 'cizgi']);
   if (a.money) cipler.push(["MONEY'E ÖZEL", 'kirmizi']);
   y += 44 * u;
   const ch = 52 * u;
   if (cipler.length) {
-    const top = cipler.reduce((t, [x]) => t + cipGenislik(c, x, ch, u), 0) + (cipler.length - 1) * 14 * u;
-    let x = cx - top / 2;
-    for (const [t, k] of cipler) x += cip(c, t, x, y, ch, u, k) + 14 * u;
-    y += ch;
+    // Satırlara böl: genişlik taşarsa yeni satıra geç (en çok 2 satır)
+    const satir = [[]]; let gen = 0;
+    for (const cp of cipler) {
+      const w = cipGenislik(c, cp[0], ch, u) + 14 * u;
+      if (gen + w - 14 * u > W - 2 * m && satir.at(-1).length) { if (satir.length === 2) break; satir.push([]); gen = 0; }
+      satir.at(-1).push(cp); gen += w;
+    }
+    satir.forEach((sr, i) => {
+      const top = sr.reduce((t, [x]) => t + cipGenislik(c, x, ch, u), 0) + (sr.length - 1) * 14 * u;
+      let x = cx - top / 2;
+      for (const [t, k] of sr) x += cip(c, t, x, y, ch, u, k) + 14 * u;
+      y += ch + (i < satir.length - 1 ? 12 * u : 0);
+    });
   }
 
   // Panel konumu

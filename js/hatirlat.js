@@ -1,4 +1,4 @@
-// Alarmlar & hatırlatıcılar. Alarm, iPhone Takvimi'ne eklenen alarmlı etkinlikle çalar.
+// Alarmlar & hatırlatıcılar. Bildirim/alarm, Kestirmeler köprüsüyle (kestirme.js) iPhone'a kurulur.
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, tarihYazi, saatYazi, tarihStr, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
 import { kestirmeCalistir, kurulumRehberi } from './kestirme.js';
@@ -53,11 +53,11 @@ export function goster(g) {
   const kurulu = d.ayar?.kestirmeKuruldu;
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
-    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone alarmını bağlayın</div><div class="alt" style="color:#BDBEC2">Bir kez, 2 dakika. Sonra her hatırlatıcı gerçek bildirim ve alarm olur.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
+    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone alarmını bağlayın</div><div class="alt" style="color:#BDBEC2">Yalnızca bir kez, yaklaşık 3 dakika. Sonrasında her hatırlatıcı telefonunuza bildirim olarak gelir; isterseniz alarm da çalar.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
     <div class="segment"><button data-s="yaklasan" class="${sekme === 'yaklasan' ? 'secili' : ''}">Yaklaşan</button><button data-s="tamam" class="${sekme === 'tamam' ? 'secili' : ''}">Tamamlanan</button></div>
-    <div class="liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Ekleyin, "Takvime ekle" ile iPhone alarmı kurun.</div>`}</div>
+    <div class="liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Yeni bir hatırlatıcı ekleyin; kaydettiğinizde iPhone'unuza bildirim olarak kurulur.</div>`}</div>
     <button class="ekle-btn" id="h-yeni">${IKON.arti} Yeni hatırlatıcı</button>
-    ${sekme === 'yaklasan' ? `<div class="bolum"><div class="bolum-baslik"><h2>Hızlı ekle</h2><span class="etiket">dokun & düzenle</span></div>
+    ${sekme === 'yaklasan' ? `<div class="bolum"><div class="bolum-baslik"><h2>Hızlı ekle</h2><span class="etiket">dokunup düzenleyin</span></div>
       <div class="liste">${HAZIR.map((x, i) => `<button class="kart" data-hazir="${i}"><div class="govde"><div class="bas">${x.baslik}</div><div class="alt">${x.saat} · ${TEKRAR[x.tekrar]}</div></div>${IKON.arti.replace('<svg', '<svg class="ok"')}</button>`).join('')}</div></div>` : ''}`;
   $$('[data-s]', g).forEach(b => b.onclick = () => { sekme = b.dataset.s; yenile(); });
   $$('[data-ac]', g).forEach(b => b.onclick = () => duzenle(d.hatirlaticilar.find(h => h.id === b.dataset.ac)));
@@ -90,9 +90,9 @@ function duzenle(h, sablon = {}) {
         <label class="alan"><span>Erken uyarı</span><select name="alarm">${[[0, 'Tam zamanında'], [5, '5 dk önce'], [15, '15 dk önce'], [30, '30 dk önce'], [60, '1 saat önce']].map(([k, v]) => `<option value="${k}" ${+k === +(h.alarm || 0) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
       <label class="alan" style="margin-top:10px"><span>Not</span><textarea name="not" rows="2">${esc(h.not)}</textarea></label>
-      <label class="anahtar"><span>Sesli alarm da kur<small>Saat uygulamasında alarm çalar (bildirime ek olarak)</small></span><input type="checkbox" name="sesli" ${h.sesli ? 'checked' : ''}></label>
-      <p class="ipucu">"Kaydet" ile hatırlatıcı iPhone'a kurulur: Kestirmeler açılır, Anımsatıcılar'a bildirimli eklenir, sonra uygulamaya geri dönebilirsiniz. Tekrarlayan alarmlar için Saat'te alarma bir kez dokunup "Tekrarla"yı seçin.</p>
-      ${yeni ? '' : `<button type="button" class="btn ikincil blok" id="hf-tekrar" style="margin-top:12px">${IKON.takvim} iPhone'a tekrar kur</button>
+      <label class="anahtar"><span>Sesli alarm da kur<small>Bildirime ek olarak Saat uygulamasında alarm çalar</small></span><input type="checkbox" name="sesli" ${h.sesli ? 'checked' : ''}></label>
+      <p class="ipucu">Kaydet'e dokunduğunuzda Kestirmeler kısa bir süre açılır ve hatırlatıcı Anımsatıcılar'a bildirimli olarak eklenir; ardından MacroBusiness'a geri dönebilirsiniz. Tekrarlayan hatırlatıcılarda tekrar ayarını Anımsatıcılar uygulamasında bir kez yapmanız yeterlidir.</p>
+      ${yeni ? '' : `<button type="button" class="btn ikincil blok" id="hf-tekrar" style="margin-top:12px">${IKON.takvim} iPhone'a yeniden kur</button>
       <button type="button" class="btn tehlike blok" id="hf-sil" style="margin-top:10px">${IKON.sil} Sil</button>`}
     </form>`,
     alt: `<button class="btn blok" id="hf-kaydet">Kaydet</button>`,

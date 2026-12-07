@@ -214,7 +214,7 @@ function onizle() {
   altSayfa({
     baslik: 'Önizleme',
     govde: `<div class="wa-onizleme"><div class="wa-balon">${waHtml(t)}</div></div>
-      <p class="ipucu">Kalın yazılar WhatsApp'ta *yıldız* işaretiyle gönderilir ve otomatik kalın görünür.</p>`,
+      <p class="ipucu">Kalın yazılar *yıldız* işaretleriyle gönderilir; WhatsApp bunları otomatik olarak kalın gösterir.</p>`,
     alt: `<button class="btn ikincil" id="o-kopya">${IKON.kopya} Kopyala</button><button class="btn ikincil" id="o-paylas">${IKON.paylas}</button><button class="btn wa" id="o-wa">${IKON.wa} Gönder</button>`,
   });
   $('#o-kopya').onclick = () => kopyala(t);
@@ -269,7 +269,7 @@ function gecmis() {
         <div class="alt">Net ${n ? para(n) : '—'}${h ? ' · %' + yuzde(n / h * 100) : ''}</div></button>
         <button class="ikon-btn" data-kop="${x}" aria-label="Mesajı kopyala">${IKON.kopya}</button>
         <button class="ikon-btn" data-sil="${x}" aria-label="Sil">${IKON.sil}</button></div>`;
-    }).join('') || '<div class="bos"><b>Henüz rapor yok</b>Girdiğiniz her gün burada saklanır.</div>'}</div>`,
+    }).join('') || '<div class="bos"><b>Henüz rapor yok</b>Kaydettiğiniz her günün raporu burada saklanır.</div>'}</div>`,
   });
   $$('[data-ac]').forEach(b => b.onclick = () => { tarih = b.dataset.ac; altKapat(); goster(temizle($('#gorunum'))); });
   $$('[data-kop]').forEach(b => b.onclick = () => kopyala(mesajUret(d.raporlar[b.dataset.kop], d.sablon, d.kampanyalar)));
