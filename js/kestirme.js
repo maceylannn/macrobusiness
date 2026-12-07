@@ -1,11 +1,16 @@
 // iPhone'da bildirimli hatırlatıcı: Apple "Kestirmeler" (Shortcuts) uygulaması üzerinden.
 // Web uygulamaları kendi başına alarm çaldıramaz. Hazır, imzalı "MacroBusiness" kestirmesi
-// (kestirme/MacroBusiness.shortcut, araclar/kestirme_uret.py ile üretilir) tek dokunuşla yüklenir;
+// (araclar/kestirme_uret.py ile üretilir) iCloud bağlantısından tek dokunuşla yüklenir;
 // metin girdisindeki JSON'u okuyup Anımsatıcılar'a zamanında uyaran bir öğe ekler.
 import { db, kaydet } from './store.js';
 import { $, esc, altSayfa, bildir, IKON } from './util.js';
 
-export const kestirmeAdi = () => db().ayar?.kestirme || 'MacroBusiness';
+// Ad "MacroBusiness Hatırlat": eski denemelerdeki "MacroBusiness" kopyalarıyla karışmasın diye.
+// Ayar anahtarları da yeni (kestirme2 / kestirmeKuruldu2), böylece eski kurulum rehberi yeniden görünür.
+export const VARSAYILAN_AD = 'MacroBusiness Hatırlat';
+export const kestirmeAdi = () => db().ayar?.kestirme2 || VARSAYILAN_AD;
+export const kestirmeKurulu = () => !!db().ayar?.kestirmeKuruldu2;
+const ICLOUD = 'https://www.icloud.com/shortcuts/6674e152fca444a4b33aa7155e451201';
 const DOSYA = 'kestirme/MacroBusiness.shortcut';
 
 /** "2026-12-08T21:30" → "2026-12-08 21:30" (her dilde tarih olarak okunur) */
@@ -16,7 +21,7 @@ function zamanMetni(z) {
 
 /** Kestirmeyi çalıştırır. girdi: { baslik, zaman: "YYYY-MM-DDTHH:MM", not } */
 export function kestirmeCalistir({ baslik, zaman, not = '', alarm = false }) {
-  if (!db().ayar?.kestirmeKuruldu) { kurulumRehberi(() => kestirmeCalistir({ baslik, zaman, not, alarm })); return; }
+  if (!kestirmeKurulu()) { kurulumRehberi(() => kestirmeCalistir({ baslik, zaman, not, alarm })); return; }
   const z = zamanMetni(zaman);
   const veri = JSON.stringify({ baslik, zaman: z.tarih, saat: z.saat, not: not || ' ', alarm: alarm ? '1' : '0' });
   location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(kestirmeAdi())}&input=text&text=${encodeURIComponent(veri)}`;
@@ -28,19 +33,20 @@ const ustBar = (orta, sag = '', vurgu) => `<div class="ks-ustbar"><span></span><
 
 function adimlar(ad) {
   return [
-    { b: 'Önceki denemeyi silin',
-      e: tel(`<div class="ks-liste-bas">Kestirmeler</div><div class="ks-kartlar tek"><div class="ks-kk"><span>${esc(ad)}</span></div><div></div></div>
+    { b: 'Eski denemeleri silin',
+      e: tel(`<div class="ks-liste-bas">Kestirmeler</div><div class="ks-kartlar tek"><div class="ks-kk"><span>MacroBusiness</span></div><div></div></div>
         <div class="ks-menu koyu"><div>Düzenle</div><div>Paylaş</div><div class="ks-sil ks-dokun">Sil</div></div>`),
-      m: `Daha önce elle bir <b>${esc(ad)}</b> kestirmesi oluşturduysanız önce onu silin: <b>Kestirmeler</b> uygulamasında karta <b>basılı tutun</b> → <b>Sil</b>.<br><span style="color:var(--gri)">Hiç oluşturmadıysanız bu adımı atlayın.</span>`,
+      m: `<b>Kestirmeler</b> uygulamasında adı yalnızca <b>MacroBusiness</b> veya <b>MacroBusiness 1</b> olan kartlar varsa silin: karta <b>basılı tutun</b> → <b>Sil</b>. Bunlar eski denemelerdir.<br><span style="color:var(--gri)">Yoksa bu adımı atlayın. <b>${esc(ad)}</b> zaten listedeyse silmeyin, 3. adıma geçin.</span>`,
       ek: `<a class="btn ikincil blok" href="shortcuts://" style="margin-top:12px;text-decoration:none">Kestirmeler'i aç</a>` },
     { b: 'Hazır kestirmeyi yükleyin',
       e: tel(`<div class="ks-ekle"><div class="ks-ekle-ikon">☑︎</div><b>${esc(ad)}</b><small>Sözlük Al · Değer Al · Yeni Anımsatıcı Ekle</small>
         <div class="ks-ekle-btn ks-dokun">Kestirme Ekle</div><span>Ekleme</span></div>`),
-      m: `Aşağıdaki <b>Kestirmeyi yükle</b> düğmesine dokunun. Kestirmeler açılınca <b>Kestirme Ekle</b>'ye basın.<br><span style="color:var(--gri)">Safari "İndirilsin mi?" diye sorarsa <b>İndir</b>'e dokunun, ardından adres çubuğundaki <b>↓</b> (İndirilenler) simgesinden dosyaya dokunun.</span>`,
-      ek: `<a class="btn blok" id="ks-yukle" href="${DOSYA}" target="_blank" rel="noopener" style="margin-top:12px;text-decoration:none">${IKON.arti} Kestirmeyi yükle</a>` },
+      m: `Aşağıdaki <b>Kestirmeyi yükle</b> düğmesine dokunun. Apple'ın iCloud sayfası açılır: <b>Kestirmeyi Al</b>'a, Kestirmeler açılınca <b>Kestirme Ekle</b>'ye basın.<br><span style="color:var(--gri)">iCloud'a aynı Apple hesabıyla girilen Mac'te kurulduysa kestirme telefonda kendiliğinden de görünebilir; o zaman bu adımı atlayın.</span>`,
+      ek: `<a class="btn blok" id="ks-yukle" href="${ICLOUD}" target="_blank" rel="noopener" style="margin-top:12px;text-decoration:none">${IKON.arti} Kestirmeyi yükle</a>
+        <p class="ipucu">Açılmazsa: <a href="${DOSYA}" download="${esc(ad)}.shortcut">dosyayı indirin</a> ve Mac'te açıp ekleyin; iCloud ile telefona gelir.</p>` },
     { b: 'İzin verin ve deneyin',
       e: tel(`<div class="ks-izin koyu"><b>“${esc(ad)}” Anımsatıcılar'a erişmek istiyor</b><div class="ks-izin-3"><span class="ks-dokun">Her Zaman İzin Ver</span><span>Bir Kez İzin Ver</span><span>İzin Verme</span></div></div>`),
-      m: `<b>Deneme</b> düğmesine dokunun. İlk seferde iPhone izin sorar: <b>Her Zaman İzin Ver</b>'i seçin. Ardından MacroBusiness'a geri dönün. Anımsatıcılar'da "MacroBusiness deneme" görünür ve <b>2 dakika sonra</b> bildirim gelir.`, son: true },
+      m: `<b>Deneme</b> düğmesine dokunun. İlk seferde iPhone izin sorar: <b>Her Zaman İzin Ver</b>'i seçin. Ardından MacroBusiness'a geri dönün. Anımsatıcılar'da "MacroBusiness deneme" görünür ve <b>2 dakika sonra</b> bildirim gelir.<br><span style="color:var(--gri)">Kestirmeyi Kestirmeler içindeki ▶ ile çalıştırmayın: veri olmadan çalışamaz ve "kendi başına çalışmaz" uyarısı verir. Her zaman MacroBusiness'tan tetiklenir.</span>`, son: true },
   ];
 }
 
@@ -75,14 +81,14 @@ export function kurulumRehberi(sonra) {
   $('#ks-geri').onclick = () => git(simdi() - 1);
   $('#ks-ileri').onclick = () => git(simdi() === A.length - 1 ? 0 : simdi() + 1);
   $('#ks-yukle').addEventListener('click', () => setTimeout(() => git(2), 1500));
-  const adKaydet = () => { db().ayar ??= {}; db().ayar.kestirme = ($('#ks-ad')?.value || '').trim() || 'MacroBusiness'; };
+  const adKaydet = () => { db().ayar ??= {}; db().ayar.kestirme2 = ($('#ks-ad')?.value || '').trim() || VARSAYILAN_AD; };
   $('#ks-test').onclick = () => {
-    adKaydet(); db().ayar.kestirmeKuruldu = true; kaydet(true);
+    adKaydet(); db().ayar.kestirmeKuruldu2 = true; kaydet(true);
     const z = new Date(Date.now() + 2 * 60000), p = n => String(n).padStart(2, '0');
     kestirmeCalistir({ baslik: 'MacroBusiness deneme', zaman: `${z.getFullYear()}-${p(z.getMonth() + 1)}-${p(z.getDate())}T${p(z.getHours())}:${p(z.getMinutes())}`, not: 'Kurulum denemesi' });
   };
   $('#ks-tamam').onclick = () => {
-    adKaydet(); db().ayar.kestirmeKuruldu = true; kaydet(true); bildir('Hatırlatıcı köprüsü hazır');
+    adKaydet(); db().ayar.kestirmeKuruldu2 = true; kaydet(true); bildir('Hatırlatıcı köprüsü hazır');
     if (sonra) sonra(); else document.querySelector('[data-kapat]')?.click();
   };
 }

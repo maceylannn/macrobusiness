@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önce ağ, olmazsa önbellek (güncellemeler hemen gelsin)
-const ONBELLEK = 'macrobusiness-v5';
+const ONBELLEK = 'macrobusiness-v6';
 const DOSYALAR = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/rapor.js', 'js/ciro.js', 'js/kampanya.js', 'js/hatirlat.js',
   'js/notlar.js', 'js/afis.js', 'js/ayarlar.js', 'js/kestirme.js', 'js/afis_ciz.js', 'js/pdf.js', 'js/foto.js', 'js/pptx.js', 'lib/pptxgen.bundle.js',

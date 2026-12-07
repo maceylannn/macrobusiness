@@ -1,7 +1,7 @@
 // Alarmlar & hatırlatıcılar. Bildirim/alarm, Kestirmeler köprüsüyle (kestirme.js) iPhone'a kurulur.
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, tarihYazi, saatYazi, tarihStr, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
-import { kestirmeCalistir, kurulumRehberi } from './kestirme.js';
+import { kestirmeCalistir, kurulumRehberi, kestirmeKurulu } from './kestirme.js';
 
 const TEKRAR = { yok: 'Tek sefer', gunluk: 'Her gün', haftaici: 'Hafta içi', haftalik: 'Her hafta', aylik: 'Her ay' };
 const HAZIR = [
@@ -50,7 +50,7 @@ export function goster(g) {
   }).join('');
   $('#ust-sag').innerHTML = `<button class="ikon-btn" id="h-kurulum" aria-label="Hatırlatıcı kurulumu">${IKON.ayar}</button>`;
   $('#h-kurulum').onclick = () => kurulumRehberi();
-  const kurulu = d.ayar?.kestirmeKuruldu;
+  const kurulu = kestirmeKurulu();
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
     ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone bildirimlerini bağlayın</div><div class="alt" style="color:#BDBEC2">Hazır kestirmeyi tek dokunuşla yükleyin (yaklaşık 1 dakika). Sonrasında her hatırlatıcı zamanında bildirim olarak gelir.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}

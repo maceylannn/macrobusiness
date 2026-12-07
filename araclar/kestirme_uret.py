@@ -39,7 +39,7 @@ kestirme = {
     'WFWorkflowIcon': {'WFWorkflowIconStartColor': 255, 'WFWorkflowIconGlyphNumber': 59446},
     'WFWorkflowImportQuestions': [], 'WFWorkflowInputContentItemClasses': ['WFStringContentItem'],
     'WFWorkflowOutputContentItemClasses': [], 'WFWorkflowTypes': [], 'WFQuickActionSurfaces': [],
-    'WFWorkflowHasOutputFallback': False, 'WFWorkflowNoInputBehavior': {'Name': 'WFWorkflowNoInputBehaviorAskForInput', 'Parameters': {'ItemClass': 'WFStringContentItem'}},
+    'WFWorkflowHasOutputFallback': False, 'WFWorkflowNoInputBehavior': {'Name': 'WFWorkflowNoInputBehaviorShowError', 'Parameters': {'Error': 'Bu kestirme kendi başına çalışmaz. MacroBusiness uygulamasında Hatırlat ekranından bir hatırlatıcı kaydedin ya da kurulumdaki Deneme düğmesine dokunun.'}},
 }
 with open(sys.argv[1], 'wb') as f: plistlib.dump(kestirme, f, fmt=plistlib.FMT_BINARY)
 print('yazıldı', sys.argv[1], len(eylem), 'eylem')
