@@ -25,7 +25,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - `js/ayarlar.js` ciro şablonu ayarları + yedekleme
 
 ## Yetki (js/yetki.js)
-- Uygulama girişsiz açılmaz; tam ekran giriş (Kullanıcı / Yönetici / Admin sekmeleri). Bir cihazda bir kez giriş yeterli (oturum `macrobusiness.oturum`, kalıcı).
+- Uygulama girişsiz açılmaz; tam ekran giriş (Kullanıcı / Yönetici / Admin sekmeleri). Üstte mağaza adı çipi; altta mağaza künyesi (ad + adres, `yetki.js` › `ADRES`), kurucu imzası ve açılır "Yasal bilgi" (resmî ürün değildir, markalar sahiplerine aittir, veri yalnız cihazda). Bir cihazda bir kez giriş yeterli (oturum `macrobusiness.oturum`, kalıcı).
 - Admin (kurucu, yerleşik): her şey + şablon ayarları, yedek, Admin Paneli'nde kişi ekleme/çıkarma. Yönetici: ciro girişi (şifreyle; şifresini admin belirler), şablon ayarı yok. Kullanıcı: yalnızca sicil; Kampanya, Hatırlat, Notlar, Afiş; Ciro kilit ekranı.
 - `YERLESIK` hesaplar kodda yalnızca PBKDF2 özetiyle (tuz `macrobusiness|<sicil>`, 150000 tur, SHA-256). Düz şifre veya isim depoya yazılmaz. Kullanıcı özetlerin herkese açık depoda durmasını kabul etti (rapor aracı, gizli veri yok).
 - Sunucu yok: admin'in eklediği kişiler o telefonda (`macrobusiness.kisiler`) durur; başka telefona "davet kodu" (`MB-…`, base64 JSON: sicil, rol, yönetici için kısaltılmış özet) ile taşınır — giriş ekranında "Davet kodum var". Çıkarma yalnız o telefonda geçerlidir. Bu gerçek güvenlik değil, kullanım yetkisidir.

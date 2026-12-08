@@ -6,6 +6,11 @@
 // Sunucu yok: kişiler her telefonda ayrı tutulur. Admin bir kişi ekleyince "davet kodu" üretilir;
 // kişi kendi telefonunda kodu bir kez yapıştırır. Şifreler yalnızca tuzlu PBKDF2 özeti olarak durur.
 import { $, $$, esc, altSayfa, altKapat, bildir, onay, kopyala } from './util.js';
+import { db } from './store.js';
+
+// Mağaza künyesi (giriş ekranı). Yeni mağaza eklenirse adresi buraya yazılır (al/index.html ile aynı).
+const ADRES = { 'bornova macrocenter': 'Evka 3 Mah., 113 Sk., No: 56/A, Bornova/İzmir · Utopia Suit' };
+const magazaAdi = () => { try { return (db().sablon?.magaza || 'Bornova Macrocenter').trim(); } catch { return 'Bornova Macrocenter'; } };
 
 const OTURUM = 'macrobusiness.oturum', KAYIT = 'macrobusiness.girisler', SIFRE = 'macrobusiness.sifreler',
   KILIT = 'macrobusiness.kilit', KISILER = 'macrobusiness.kisiler', SILINEN = 'macrobusiness.silinen';
@@ -151,7 +156,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     <div class="ge-ic">
       <img class="ge-logo" src="img/logo_siyah.png" alt="macrocenter">
       <div class="ge-cizgi"></div>
-      <div class="etiket ge-ust">Mağaza asistanı</div>
+      <div class="ge-ust"><span class="ge-magaza">${esc(magazaAdi())}</span><span class="etiket">Mağaza asistanı</span></div>
       <h1 class="ge-baslik">Hoş<br>geldiniz</h1>
       <p class="ge-alt" id="ge-alt"></p>
       <div class="ge-sekme" id="ge-sekme"><i class="ge-isaret"></i>${SEKME.map(s => `<button type="button" data-r="${s}">${ROL_AD[s].split(' ·')[0]}</button>`).join('')}</div>
@@ -165,7 +170,12 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
       <div class="ge-acilir" id="ge-davet-kap"><div>
         <label class="alan"><span>Davet kodu (mesajın tamamını yapıştırabilirsiniz)</span><textarea id="ge-davet" rows="2" placeholder="MB-…"></textarea></label>
         <button type="button" class="btn ikincil blok" id="ge-davet-isle" style="margin-top:10px">Kodu kaydet</button></div></div>
-      <div class="ge-imza"><b>MACROBUSINESS</b><span>A WEB APPLICATION</span></div>
+      <footer class="ge-alt-bilgi">
+        <div class="ge-kunye"><b>${esc(magazaAdi())}</b>${ADRES[magazaAdi().toLocaleLowerCase('tr-TR')] ? `<span>${ADRES[magazaAdi().toLocaleLowerCase('tr-TR')].split(' · ').map(esc).join('<br>')}</span>` : ''}</div>
+        <div class="ge-imza" lang="en"><div><b>MACROBUSINESS</b><span>A WEB APPLICATION</span></div><div class="ge-kurucu"><span>FOUNDER</span><b lang="tr">MUHAMMET ALİ CEYLAN</b></div></div>
+        <button type="button" class="ge-yasal-ac" id="ge-yasal-ac" aria-expanded="false">Yasal bilgi</button>
+        <div class="ge-acilir" id="ge-yasal-kap"><div><p class="ge-yasal">Bu uygulama, mağaza ekibinin günlük işlerini kolaylaştırmak için bağımsız olarak hazırlanmış gönüllü bir çalışma aracıdır. Macrocenter'ın veya Migros Ticaret A.Ş.'nin resmî ürünü değildir; şirket tarafından geliştirilmemiş, onaylanmamış ya da desteklenmemektedir ve ticari bir amaç taşımaz. Macrocenter, Migros ve ilgili logo ve markalar sahiplerine aittir; burada yalnızca mağazayı tanımlamak için kullanılır. Uygulama müşteri bilgisi toplamaz; girilen veriler yalnızca bu cihazda saklanır ve hiçbir sunucuya gönderilmez. Kurumsal duyuru, fiyat ve kampanya koşullarında şirketin resmî kanalları esastır.</p></div></div>
+      </footer>
     </div>`;
   document.body.append(el);
   document.body.classList.add('giris-acik');
@@ -206,6 +216,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     bildir(`Hoş geldiniz · ${ROL_AD[rol()]}`);
     setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git(location.hash.slice(1) || (ciroYetkisi() ? 'ciro' : 'kampanya')); }, 380);
   };
+  $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
   $('#ge-davet-ac', el).onclick = () => { const k = $('#ge-davet-kap', el); k.classList.toggle('acik'); if (k.classList.contains('acik')) setTimeout(() => $('#ge-davet', el).focus(), 300); };
   $('#ge-davet-isle', el).onclick = () => {
     const s = davetIsle($('#ge-davet', el).value);
