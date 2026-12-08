@@ -268,6 +268,9 @@ function blokCiz(c, b, y) {
 }
 
 let logo;
+function ucgenCiz(c, x, y, k, renk) { // Macrocenter ▲ işareti
+  c.fillStyle = renk; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x + k / 2, y); c.lineTo(x + k, y + k); c.closePath(); c.fill();
+}
 function logoAl() {
   return logo ??= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo_siyah.png'; });
 }
@@ -276,7 +279,7 @@ function logoAl() {
 export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   const olc = canvas.getContext('2d');
   const ustY = v.magaza ? 262 : 210;
-  const h = ustY + blokYuksekligi(olc, v.bir) + 100 + blokYuksekligi(olc, v.iki) + 130;
+  const h = ustY + blokYuksekligi(olc, v.bir) + 100 + blokYuksekligi(olc, v.iki) + 70 + 170;
   canvas.width = G; canvas.height = Math.ceil(h);
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, G, canvas.height);
@@ -293,12 +296,16 @@ export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   y += 44; c.fillStyle = CIZGI; c.fillRect(P, y, G - 2 * P, 2); y += 56;
   y = blokCiz(c, v.iki, y);
 
-  // alt kısım: sade, küçük ve gri
-  const fy = canvas.height - 70;
-  c.fillStyle = CIZGI; c.fillRect(P, fy, G - 2 * P, 1.5);
-  aralikli(c, 'MACROBUSINESS' + (v.magaza ? ' · ' + tr(v.magaza) : ''), P, fy + 38, 14, 3, ACIK);
-  c.font = `400 17px ${HN}`; c.fillStyle = '#9A9BA0'; c.textAlign = 'right';
-  c.fillText('Muhammet Ali Ceylan', G - P, fy + 38); c.textAlign = 'left';
+  // kapanış bandı: MACROBUSINESS ve kurucu imzası (WhatsApp sıkıştırmasında da okunur boyutta)
+  const BANT = 170, by = canvas.height - BANT;
+  c.fillStyle = SIYAH; c.fillRect(0, by, G, BANT);
+  const orta = by + BANT / 2;
+  ucgenCiz(c, P, orta - 22, 18, '#fff');
+  baslik(c, 'MACROBUSINESS', P + 28, orta + 4, 46, 'left', '#fff');
+  aralikli(c, v.magaza ? tr(v.magaza) : 'MAĞAZA ASİSTANI', P, orta + 42, 16, 4, '#8A8B90', 600);
+  c.fillStyle = '#3A3B3F'; c.fillRect(G / 2 + 60, orta - 42, 1.5, 84);
+  aralikli(c, 'KURUCU', G - P, orta - 14, 16, 5, '#8A8B90', 600, 'right');
+  baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, orta + 30, 36, 'right', '#fff');
   return canvas;
 }
 

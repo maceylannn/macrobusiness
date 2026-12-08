@@ -137,6 +137,9 @@ function formHtml(a) {
       <label class="alan tam"><span>Koşul metni (boş bırakılırsa otomatik yazılır)</span><textarea name="kosul" rows="3" placeholder="${esc(kosulMetni({ ...a, kosul: '' }))}">${esc(a.kosul)}</textarea></label>
       ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Yabancı müşteriler için sade çeviri')}
       <div class="tam" data-alan="enOzel">${alanH(a, 'enOzel', 'İngilizce metin (boşsa otomatik)', TURLER[a.tur]?.kur({ ...TURLER[a.tur].vars, ...a }).en || 'ör. Special offer')}</div>`}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>QR kod</h2><span class="etiket">isteğe bağlı</span></div></div>
+      ${anahtarH('qrGoster', 'QR kod ekle', a.qrGoster, "Sağ altta küçük QR: Macro Online'dan sipariş, mağazadan teslim")}
+      ${a.qrGoster ? `<div class="tam">${alanH(a, 'qrLink', 'Bağlantı (boşsa Tıkla Gel Al sayfası)', qrAdres({ ...a, qrLink: '' }))}</div>` : ''}
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
       ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
       ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
@@ -265,11 +268,12 @@ function editor(a, ek) {
     for (const el of $('#af').elements) if (el.name) {
       a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
     }
+    if (a.qrGoster && !a.magaza) a.magaza = db().sablon?.magaza || 'Bornova Macrocenter';
     if (a.tur === 'urun' && !sayi(a.indirim) && sayi(a.fiyat) && sayi(a.eskiFiyat) > sayi(a.fiyat)) a.indirim = Math.round((1 - sayi(a.fiyat) / sayi(a.eskiFiyat)) * 100);
   };
   const degis = e => {
     if (e?.target?.name) (a._dokunuldu ??= {})[e.target.name] = true;
-    if (e?.target?.name === 'boyut') { oku(); formCiz(); }
+    if (e?.target?.name === 'boyut' || e?.target?.name === 'qrGoster') { oku(); formCiz(); }
     yenile();
   };
   const yenile = () => {

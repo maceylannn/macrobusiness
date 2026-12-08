@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
-<title>Tıkla Gel Al · Mağazadan teslim</title>
-<meta name="description" content="Macro Online'dan sipariş verin, mağazadan teslim alın.">
+<title>Seçin, hazırlayalım, teslim alın · Macro Online</title>
+<meta name="description" content="Macro Online'dan sipariş verin, siparişiniz mağazada sizi hazır beklesin.">
 <style>
   :root{--siyah:#0F0F0F;--gri:#505050;--acik:#C7C8CB;--zemin:#F4F4F5;--cizgi:#E4E4E7;--yesil:#1E8E3E;--egri:cubic-bezier(.2,.8,.2,1);
     --baslik:"HelveticaNeue-CondensedBold","Helvetica Neue Condensed Bold","Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -17,10 +17,12 @@
   .ust img{height:20px;display:block}
   .ust .etiket{white-space:nowrap;font-size:11px;letter-spacing:2px}
   .etiket{font-size:12px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;color:var(--gri)}
-  h1{font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:58px;line-height:.92;text-transform:uppercase;margin:26px 0 10px;letter-spacing:.3px}
+  h1{font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:min(58px,12.6vw);line-height:.92;text-transform:uppercase;margin:26px 0 14px;letter-spacing:.3px}
   .magaza{display:inline-flex;align-items:center;gap:8px;background:var(--siyah);color:#fff;padding:8px 12px;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
   .magaza::before{content:"";width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #fff}
-  .giris{font-size:19px;margin:16px 0 26px}
+  .adres{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:#8A8B90;letter-spacing:.2px}
+  .giris{font-size:19px;margin:18px 0 26px}
+  .giris b{font-weight:600}
   .soru{background:var(--zemin);padding:20px 18px 18px;animation:gel .5s var(--egri) both}
   .soru h2{font-size:20px;margin:0 0 14px;line-height:1.3}
   .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;padding:12px 16px;border:2px solid var(--siyah);font-size:19px;font-weight:700;letter-spacing:.5px;text-decoration:none;text-align:center;transition:transform .15s,opacity .2s}
@@ -60,9 +62,10 @@
 <main>
   <div class="ust"><img src="../img/logo_siyah.png" alt="macrocenter"><span class="etiket">Mağazadan teslim</span></div>
 
-  <h1>Tıkla<br>Gel Al</h1>
+  <h1>Seçin.<br>Hazırlayalım.<br>Teslim alın.</h1>
   <span class="magaza" id="magaza">Bornova Macrocenter</span>
-  <p class="giris">Siparişinizi telefondan verin, hazır olunca <b id="magaza2">Bornova Macrocenter</b>'dan teslim alın.</p>
+  <p class="adres" id="adres" hidden></p>
+  <p class="giris">Siparişinizi Macro Online'dan verin, <b>online'a özel kampanyalardan</b> yararlanın. Ürünlerinizi ekibimiz özenle hazırlasın; <b id="magaza2">Bornova Macrocenter</b>'a geldiğinizde siparişiniz sizi hazır beklesin, beklemeden teslim alın.</p>
 
   <section class="soru">
     <h2>Migros uygulaması telefonunuzda yüklü mü?</h2>
@@ -79,7 +82,7 @@
   </section>
 
   <h3>Uygulamada 3 adım</h3>
-  <div class="etiket">Macro Online açıldıktan sonra</div>
+  <div class="etiket" style="text-transform:none">MACRO ONLINE AÇILDIKTAN SONRA</div>
 
   <div class="adim"><div class="no">1</div><div>
     <p>Sol üstteki <b>Teslimat Yöntemi</b> yazısına dokunun.</p>
@@ -109,7 +112,12 @@
   const q = new URLSearchParams(location.search);
   const magaza = (q.get('m') || 'Bornova Macrocenter').trim().slice(0, 60);
   for (const id of ['magaza', 'magaza2', 'magaza3', 'magaza4', 'magaza5']) document.getElementById(id).textContent = magaza;
-  document.title = `Tıkla Gel Al · ${magaza}`;
+  document.title = `Seçin, hazırlayalım, teslim alın · ${magaza}`;
+
+  // Mağaza adresi (küçük, gri). Yeni mağaza eklenirse buraya yazılır; ?a= ile de verilebilir.
+  const ADRES = { 'bornova macrocenter': 'Evka 3 Mah., 113 Sk., No: 56/A, Bornova/İzmir<br>Utopia Suit' };
+  const adres = q.get('a') ? q.get('a').slice(0, 120).replace(/[<>&]/g, '') : ADRES[magaza.toLocaleLowerCase('tr-TR')];
+  if (adres) { const el = document.getElementById('adres'); el.innerHTML = adres; el.hidden = false; }
 
   // Telefona göre yalnızca doğru mağaza düğmesi
   const ua = navigator.userAgent;

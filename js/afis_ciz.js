@@ -99,7 +99,8 @@ async function cizUrun(a, canvas, olcek = 1) {
   // Fiyat kutusu yüksekliği (alttan)
   const altNotY = H - m + 8 * u;
   const kutuH = Math.min(H * 0.34, 470 * u);
-  const kutuY = altNotY - 60 * u - kutuH;
+  const qrPay = a.qrGoster ? QR_BLOK_H * u - 10 * u : 0;
+  const kutuY = altNotY - 60 * u - kutuH - qrPay;
 
   // Etiket satırı
   y += 92 * u;
@@ -208,10 +209,16 @@ async function cizUrun(a, canvas, olcek = 1) {
 
   // Alt satır: birim fiyat & yasal not
   c.fillStyle = '#505050'; c.font = `400 ${19 * u}px ${HN}`;
+  if (a.qrGoster) { // QR sağ altta; birim fiyat ve yasal not solda alt alta
+    const b = qrBlok(S0(a, c, W, H, u, m), W - m, altNotY - 10 * u);
+    let ny = b.y + b.h / 2;
+    for (const t of [a.birimFiyat, ...(a.not ? sar(c, a.not, b.x - 50 * u - m).slice(0, 3) : [])].filter(Boolean)) { c.fillStyle = '#505050'; c.font = `400 ${19 * u}px ${HN}`; c.fillText(t, m, ny); ny += 28 * u; }
+  } else {
   if (a.birimFiyat) c.fillText(a.birimFiyat, m, altNotY - 22 * u);
   c.textAlign = 'right';
   if (a.not) c.fillText(a.not, W - m, altNotY - 22 * u);
   c.textAlign = 'left';
+  }
   return { W, H, mmW, mmH };
 }
 
@@ -470,11 +477,43 @@ function panelIcerik(S, box, op = {}) {
   }
   c.fillStyle = SIYAH;
 }
-function yasal(S, y, { renk = GRI, maxW = S.W - 2 * S.m - 40 * S.u } = {}) {
+function yasal(S, y, { renk = GRI, maxW = S.W - 2 * S.m - 40 * S.u, x = null } = {}) {
   const { c, a, u, cx } = S;
-  c.fillStyle = renk; c.font = `400 ${19 * u}px ${HN}`; c.textAlign = 'center';
-  for (const s of sar(c, kosulMetni(a), maxW).slice(0, 3)) { c.fillText(s, cx, y); y += 26 * u; }
+  c.fillStyle = renk; c.font = `400 ${19 * u}px ${HN}`; c.textAlign = x === null ? 'center' : 'left';
+  for (const s of sar(c, kosulMetni(a), maxW).slice(0, x === null ? 3 : 4)) { c.fillText(s, x === null ? cx : x, y); y += 26 * u; }
   c.textAlign = 'left'; c.fillStyle = SIYAH;
+}
+
+/* ---- Afişlerde isteğe bağlı QR (a.qrGoster). Kapalıyken hiçbir çizim değişmez. ---- */
+const S0 = (a, c, W, H, u, m) => ({ a, c, W, H, u, m, cx: W / 2 });
+const QRB = 176, QR_BLOK_H = QRB + 96; // u: QR kenarı, QR + alt yazı yüksekliği
+/** Sağ alt köşeye QR + kısa Macro Online yönlendirmesi. (sag, alt) bloğun sağ alt köşesi. */
+function qrBlok(S, sag, alt, { renk = SIYAH, gri = GRI, zemin = null } = {}) {
+  const { c, a, u } = S;
+  const q = QRB * u, x = sag - q, y = alt - QR_BLOK_H * u;
+  if (zemin) { const p = 22 * u; c.fillStyle = zemin; c.fillRect(x - p, y - p, q + 2 * p, QR_BLOK_H * u + 2 * p - 8 * u); }
+  qrCiz(c, qrAdres(a), x, y, q, renk);
+  const ry = y + q + 16 * u;
+  c.fillStyle = renk; c.fillRect(x, ry, q, 1.5 * u);
+  const ozel = (a.qrLink || '').trim();
+  c.fillStyle = renk; c.font = `700 ${18 * u}px ${HN}`; aralikli(c, ozel ? 'QR KODU OKUTUN' : 'MACRO ONLINE', x, ry + 30 * u, 3 * u);
+  c.fillStyle = gri; c.font = `400 ${16 * u}px ${HN}`;
+  if (!ozel) { yaz(c, 'Okutun, sipariş verin,', x, ry + 54 * u); yaz(c, 'mağazadan teslim alın.', x, ry + 75 * u); }
+  else yaz(c, 'Ayrıntılar için', x, ry + 54 * u);
+  c.fillStyle = SIYAH;
+  return { x, y, w: q, h: QR_BLOK_H * u };
+}
+/** Alt bölge: solda yasal metin (dikey ortalı), sağda QR bloğu */
+function altQr(S, sol, sag, alt, { renk = GRI, onCiz = null } = {}) {
+  const { c, a, u } = S;
+  const b = qrBlok(S, sag, alt);
+  const maxW = b.x - 56 * u - sol;
+  c.font = `400 ${19 * u}px ${HN}`;
+  const n = Math.min(4, sar(c, kosulMetni(a), maxW).length);
+  let ty = b.y + b.h / 2 - ((n - 1) * 26 * u) / 2 + 6 * u;
+  if (onCiz) ty = onCiz(sol, b.x - 56 * u, ty) ?? ty;
+  yasal(S, ty, { renk, maxW, x: sol });
+  return b;
 }
 
 // --- Klasik (ve Yılbaşı: aynı düzen, yeşil panel + yıldız + çam bandı)
@@ -484,7 +523,8 @@ async function kKlasik(S, yb = false) {
   y += 44 * u;
   const ek = yb && !etiketler(a).some(e => /yılbaşı/i.test(e)) ? [['YILBAŞINA ÖZEL', 'dolu']] : [];
   y = cipSatirlari(S, cipListesi(a, ek), y);
-  const yasalH = 120 * u;
+  const qr = !!a.qrGoster, qrAlt = H - m - (yb ? 116 * u : 0);
+  const yasalH = qr ? QR_BLOK_H * u + 44 * u - (yb ? 54 * u : 0) : 120 * u;
   const panelAlt = H - m - yasalH - (yb ? 170 * u : 0);
   const panelUst = Math.max(H * 0.43, y + 260 * u);
   urunAdi(S, y + 40 * u, panelUst - 40 * u);
@@ -492,7 +532,8 @@ async function kKlasik(S, yb = false) {
   if (yb) { yildiz(c, m + 44 * u, panelUst + 46 * u, 22 * u, KIRMIZI); yildiz(c, W - m - 44 * u, panelUst + 46 * u, 22 * u, KIRMIZI); }
   else if (a.sezon) sezonRozet(S, W - m - 76 * u, panelUst);
   panelIcerik(S, { x: m, y: panelUst, w: W - 2 * m, h: panelAlt - panelUst }, yb ? { en: '#A9C2B5' } : {});
-  yasal(S, panelAlt + 46 * u);
+  if (qr) altQr(S, m, W - m, qrAlt);
+  else yasal(S, panelAlt + 46 * u);
   if (yb) camBandi(S, H - 60 * u);
 }
 function camBandi(S, by) {
@@ -516,15 +557,22 @@ async function kCerceve(S) {
   c.font = `600 ${20 * u}px ${HN}`;
   const t = 'KAMPANYA', tw = aralikGenislik(c, t, 8 * u), x = cx - (tw + 30 * u) / 2;
   ucgen(c, x + 8 * u, y, 16 * u, SIYAH); c.fillStyle = GRI; c.font = `600 ${20 * u}px ${HN}`; aralikli(c, t, x + 30 * u, y, 8 * u);
-  const panelAlt = H - m - 150 * u;
+  const qr = !!a.qrGoster;
+  const panelAlt = qr ? H - m - 10 * u - QR_BLOK_H * u - 44 * u : H - m - 150 * u;
   const panelUst = Math.max(H * 0.45, y + 250 * u);
   urunAdi(S2, y + 16 * u, panelUst - 36 * u);
   c.fillStyle = SIYAH; c.fillRect(m, panelUst, W - 2 * m, panelAlt - panelUst);
   c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx - 34 * u, panelUst); c.lineTo(cx + 34 * u, panelUst); c.lineTo(cx, panelUst + 30 * u); c.closePath(); c.fill();
   if (a.sezon) sezonRozet(S, W - m - 76 * u, panelUst);
   panelIcerik(S, { x: m, y: panelUst, w: W - 2 * m, h: panelAlt - panelUst });
-  for (let i = 0; i < 3; i++) ucgen(c, cx - 30 * u + i * 30 * u, panelAlt + 58 * u, 10 * u, i === 1 ? KIRMIZI : SIYAH);
-  yasal(S2, panelAlt + 104 * u);
+  if (qr) altQr(S2, m, W - m, H - m - 10 * u, { onCiz: (sol, sag, ty) => {
+    for (let i = 0; i < 3; i++) ucgen(c, sol + 6 * u + i * 30 * u, ty - 34 * u, 10 * u, i === 1 ? KIRMIZI : SIYAH);
+    return ty + 10 * u;
+  } });
+  else {
+    for (let i = 0; i < 3; i++) ucgen(c, cx - 30 * u + i * 30 * u, panelAlt + 58 * u, 10 * u, i === 1 ? KIRMIZI : SIYAH);
+    yasal(S2, panelAlt + 104 * u);
+  }
 }
 
 // --- Askılı etiket: delikli kart, ip, köşede çapraz Money şeridi
@@ -564,10 +612,19 @@ async function kAski(S) {
     }
   }
   panelIcerik(S, { x: x0 + 20 * u, y: infoY + 24 * u, w: x1 - x0 - 40 * u, h: 950 * u - infoY - 24 * u }, { ana: SIYAH, en: GRI, eski: '#9A9BA0', kelimeKutu: true });
+  if (a.qrGoster) { // QR sağda; ürün adı, kesik çizgi ve yasal metin sol sütunda
+    const qs = x1 - 50 * u, solX = x0 + 50 * u, solSag = qs - QRB * u - 50 * u;
+    urunAdi(S, 960 * u, 1150 * u, { maxW: solSag - solX, cx: (solX + solSag) / 2, maxPx: 88 * u, maxSatir: 2 });
+    c.strokeStyle = '#C7C8CB'; c.lineWidth = 2 * u; c.setLineDash([8 * u, 8 * u]);
+    c.beginPath(); c.moveTo(solX - 10 * u, 1172 * u); c.lineTo(solSag, 1172 * u); c.stroke(); c.setLineDash([]);
+    qrBlok(S, qs, y1 - 36 * u);
+    yasal(S, 1222 * u, { maxW: solSag - solX, x: solX });
+  } else {
   urunAdi(S, 960 * u, 1150 * u, { maxW: x1 - x0 - 120 * u, maxPx: 96 * u, maxSatir: 2 });
   c.strokeStyle = '#C7C8CB'; c.lineWidth = 2 * u; c.setLineDash([8 * u, 8 * u]);
   c.beginPath(); c.moveTo(x0 + 40 * u, 1172 * u); c.lineTo(x1 - 40 * u, 1172 * u); c.stroke(); c.setLineDash([]);
   yasal(S, 1226 * u, { maxW: x1 - x0 - 100 * u });
+  }
 }
 
 // --- Fotoğraflı: üstte fotoğraf (çipler üzerinde), altta siyah bant: solda vurgu, sağda kelime + ürün
@@ -590,6 +647,7 @@ async function kFoto(S) {
     c.fillStyle = '#9A9BA0'; c.font = `600 ${20 * u}px ${HN}`; aralikliOrta(c, 'FOTOĞRAF EKLEYİN', cx, fy + fh / 2 + 80 * u, 4 * u);
   }
   cipSatirlari(S, cipListesi(a).map(([t, k]) => [t, k === 'cizgi' ? 'dolu' : k]), fy + 30 * u, { hiza: 'sol' });
+  if (a.qrGoster) qrBlok(S, W - m, fy + fh - 34 * u, { zemin: '#fff' });
   const by = fy + fh, bh = 470 * u;
   c.fillStyle = SIYAH; c.fillRect(0, by, W, bh);
   const solW = (W - 2 * m) * 0.56;
