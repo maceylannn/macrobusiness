@@ -27,6 +27,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 ## Hesaplar
 - Gerçekleşen = net ÷ hedef. Ortalama sepet = net ÷ müşteri (otomatik; elle değiştirilebilir).
 - Kampanya ciroya etki = kampanya cirosu ÷ net ciro.
+- Ek ciro "toplam" kalemi (`ekCiro[].toplam`, varsayılan MacroStars; eski kayıtlar `ekToplamV` ile bir kez işaretlenir): diğer ek ciro kalemlerinin toplamıdır. Ciro ekranında Ort. Sepet gibi otomatik/elle (`rapor.ekElle`); değer her yerde `ekDeger()` ile okunur. Grafikte ayrıca toplanmaz: alt kalemler dilim olur, halkada siyah kapsam yayı ve açıklamada ▲ MACROSTARS · TOPLAM başlıklı girintili grup. Elle yazılan toplam alt kalemlerden büyükse fark "(diğer)" dilimi olur.
 - Kampanyaya ürün eklenebilir (`urunler`: ad, birim AD/KG, stok). Ürün yoksa kampanya tek satırdır: `Satış: 6 AD  |  Ciro: 640₺  |  Stok: 9 AD`. Ürün varsa kampanya cirosu ürün cirolarının toplamıdır ve her ürün ` *Ad*` + satır olarak yazılır.
 - Satış adedi = girilen satış (AD ürünler) ya da kampanya cirosu ÷ birim fiyat. Sepet başına ürün = adet ÷ müşteri (oran olarak %).
 - Kampanyalar mesajda öne çıkan üründen (Balık) sonra gelir; sıra Ayarlar'dan değişir.

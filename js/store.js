@@ -30,7 +30,7 @@ function varsayilan() {
         baslik: 'Milli Piyango Bileti Satış Ciro',
         biletler: [['Çeyrek Bilet', 250], ['Yarım Bilet', 500], ['Tam Bilet', 1000]].map(([ad, fiyat]) => ({ id: id(), ad, fiyat })),
       },
-      ekCiro: [{ id: id(), ad: 'MacroStars', etki: true }],
+      ekCiro: [{ id: id(), ad: 'MacroStars', etki: true, toplam: true }],
       urunGruplari: [
         { id: id(), ad: 'Şarküteri', urunler: [u('Şente İsli Çerkez KG')] },
         { id: id(), ad: 'Meyve/Sebze', urunler: [u('Ananas Gold Ad.', 'AD')] },
@@ -62,6 +62,12 @@ export function yukle() {
   for (const k of Object.keys(v)) if (veri[k] === undefined) veri[k] = v[k];
   for (const k of Object.keys(v.sablon)) if (veri.sablon[k] === undefined) veri.sablon[k] = v.sablon[k];
   for (const b of Object.keys(BOLUMLER)) if (!veri.sablon.bolumler.includes(b)) veri.sablon.bolumler.push(b);
+  if (!veri.sablon.ekToplamV) { // MacroStars, altındaki ek ciro kalemlerinin toplamıdır (bir kez işaretlenir; Ayarlar'dan değişir)
+    const ek = veri.sablon.ekCiro || [];
+    const m = ek.find(e => /macro\s*stars/i.test(e.ad || ''));
+    if (m && !ek.some(e => e.toplam)) m.toplam = true;
+    veri.sablon.ekToplamV = 1;
+  }
   return veri;
 }
 export const db = () => veri;

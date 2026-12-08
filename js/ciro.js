@@ -2,7 +2,7 @@
 import { db, kaydet } from './store.js';
 import { eylemTasi } from './util.js';
 import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml, altSayfa, altKapat, bildir, kopyala, IKON, onay } from './util.js';
-import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri } from './rapor.js';
+import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri, ekToplamKalem, ekDeger } from './rapor.js';
 import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
 import { grafikVerisi, grafikCiz, grafikBlob } from './grafik.js';
@@ -90,7 +90,20 @@ export function goster(g) {
     piyango: () => s.piyango.biletler.length ? bolumKutu('Milli Piyango', `<span id="piy-toplam">${para(0)}</span>`, s.piyango.biletler.map(b => `
       <div class="satir-urun"><p class="ad">${esc(b.ad)} <small>${para(b.fiyat)} · <span data-piy="${b.id}">${para(0)}</span></small></p>
       <div class="izgara">${alan(`piy.${b.id}.adet`, 'Satış', 'Adet')}${alan(`piy.${b.id}.stok`, 'Stok', 'Adet')}</div></div>`).join('')) : '',
-    ekCiro: () => s.ekCiro.length ? bolumKutu('Ek Ciro', 'ciroya etki', `<div class="izgara">${s.ekCiro.map(e => `<div>${alan('ek.' + e.id, e.ad + ' Ciro', '₺')}${e.etki ? `<p class="ipucu" style="margin:6px 2px 0">Etki: <b data-ek="${e.id}">—</b></p>` : ''}</div>`).join('')}</div>`) : '',
+    ekCiro: () => {
+      if (!s.ekCiro.length) return '';
+      const etki = e => e.etki ? `<p class="ipucu" style="margin:6px 2px 0">Etki: <b data-ek="${e.id}">—</b></p>` : '';
+      const kutu = e => `<div>${alan('ek.' + e.id, e.ad + ' Ciro', '₺')}${etki(e)}</div>`;
+      const tk = ekToplamKalem(s);
+      if (!tk) return bolumKutu('Ek Ciro', 'ciroya etki', `<div class="izgara">${s.ekCiro.map(kutu).join('')}</div>`);
+      // Toplam kalem (ör. MacroStars): alt kalemlerin toplamı, otomatik ya da elle
+      const oto = !rapor.ekElle;
+      return bolumKutu('Ek Ciro', 'ciroya etki', `
+        <label class="alan ${oto ? 'oto' : ''}" id="ek-toplam-alan"><span>${esc(tk.ad)} Ciro · <u id="ek-mod">${oto ? 'otomatik' : 'elle'}</u></span>
+          <input data-k="ek.${tk.id}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(girdi(oku('ek.' + tk.id)))}" ${oto ? 'readonly' : ''}><i class="birim">₺</i></label>${etki(tk)}
+        <div class="ek-kapsam"><p class="ek-kapsam-et">${esc(tk.ad)} kapsamındaki kalemler${oto ? ' · toplamı yukarıya yazılır' : ''}</p>
+          <div class="izgara">${s.ekCiro.filter(e => e.id !== tk.id).map(kutu).join('')}</div></div>`);
+    },
     urunTakip: () => s.urunGruplari.filter(x => x.urunler.length).map(gr => bolumKutu(gr.ad, 'ürün takibi', gr.urunler.map(u => urunKutu('urun', u)).join(''))).join(''),
     delist: () => bolumKutu('Delist', '', `<div class="izgara">${alan('delist.satisAdet', 'Satış', 'Adet')}${alan('delist.satisTutar', 'Satış Tutarı', '₺')}${alan('delist.kalanAdet', 'Kalan Stok', 'Adet')}${alan('delist.kalanTutar', 'Kalan Tutar', '₺')}</div>`),
     kapanis: () => bolumKutu('Kapanış', '', `<label class="alan"><span>Mesaj sonu</span><textarea data-kapanis rows="2">${esc(rapor.kapanis ?? s.kapanis)}</textarea></label>`),
@@ -133,6 +146,15 @@ export function goster(g) {
     ev.preventDefault();
     rapor.sepetElle = !rapor.sepetElle;
     if (!rapor.sepetElle) delete rapor.sepet; else rapor.sepet = Math.round(sepetHesap({ ...rapor, sepetElle: false }, s)) || undefined;
+    degisti(); goster(temizle(g));
+  };
+  const em = $('#ek-mod');
+  if (em) em.parentElement.parentElement.onclick = ev => {
+    if (ev.target.id !== 'ek-mod') return;
+    ev.preventDefault();
+    const tk = ekToplamKalem(s);
+    if (!rapor.ekElle) { const v = ekDeger(rapor, s, tk); (rapor.ek ??= {})[tk.id] = v ? String(v) : undefined; }
+    rapor.ekElle = !rapor.ekElle;
     degisti(); goster(temizle(g));
   };
   $('#kamp-ekle') && ($('#kamp-ekle').onclick = kampanyaSec);
@@ -203,9 +225,11 @@ function hesaplariGuncelle() {
     const el = $(`[data-piy="${b.id}"]`); if (el) el.textContent = para(c);
   }
   const pt = $('#piy-toplam'); if (pt) pt.textContent = para(top);
+  const tk = ekToplamKalem(s), ti = $('#ek-toplam-alan input');
+  if (tk && ti && !r.ekElle) { const v = ekDeger(r, s, tk); ti.value = v ? miktar(v) : ''; }
   for (const e of s.ekCiro) {
-    const el = $(`[data-ek="${e.id}"]`);
-    if (el) el.textContent = net > 0 && sayi(r.ek?.[e.id]) !== null ? '≈%' + yuzde(sayi(r.ek[e.id]) / net * 100) : '—';
+    const el = $(`[data-ek="${e.id}"]`), v = tk && e.id === tk.id ? ekDeger(r, s, e) : sayi(r.ek?.[e.id]);
+    if (el) el.textContent = net > 0 && v ? '≈%' + yuzde(v / net * 100) : '—';
   }
 }
 

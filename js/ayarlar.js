@@ -36,7 +36,8 @@ export function sablonAyarlari(bitince) {
       + bolum('Kategoriler', w.kategoriler.length + ' kutu', w.kategoriler.map((c, i) => `<div class="duz-satir">${metin(`kategoriler.${i}.ad`, c.ad, 'Kategori adı')}${kontrol('kategoriler', i, w.kategoriler.length)}</div>`).join('') + ekle('kategoriler', 'Kategori ekle'))
       + bolum('Öne çıkan ürün', 'ad · birim · stok', w.oneCikan.map((u, i) => urunSatir('oneCikan', u, i, w.oneCikan.length)).join('') + ekle('oneCikan', 'Ürün ekle'))
       + bolum('Milli Piyango', 'bilet · fiyat', `<div class="duz-satir">${metin('piyango.baslik', w.piyango.baslik, 'Başlık')}</div>` + w.piyango.biletler.map((b, i) => `<div class="duz-satir">${metin(`piyango.biletler.${i}.ad`, b.ad, 'Bilet')}${sayiG(`piyango.biletler.${i}.fiyat`, b.fiyat, '₺')}${kontrol('piyango.biletler', i, w.piyango.biletler.length)}</div>`).join('') + ekle('piyango.biletler', 'Bilet türü ekle'))
-      + bolum('Ek ciro kalemleri', 'ciroya etki', w.ekCiro.map((e, i) => `<div class="duz-satir">${metin(`ekCiro.${i}.ad`, e.ad, 'ör. MacroStars')}${kutu(`ekCiro.${i}.etki`, e.etki, 'Etki %')}${kontrol('ekCiro', i, w.ekCiro.length)}</div>`).join('') + ekle('ekCiro', 'Kalem ekle'))
+      + bolum('Ek ciro kalemleri', 'ciroya etki', w.ekCiro.map((e, i) => `<div class="duz-satir">${metin(`ekCiro.${i}.ad`, e.ad, 'ör. MacroStars')}${kutu(`ekCiro.${i}.etki`, e.etki, 'Etki %')}${kutu(`ekCiro.${i}.toplam`, e.toplam, 'Toplam')}${kontrol('ekCiro', i, w.ekCiro.length)}</div>`).join('') + ekle('ekCiro', 'Kalem ekle')
+        + `<p class="ipucu">"Toplam" işaretli kalem (ör. MacroStars) diğer ek ciro kalemlerinin toplamıdır: Ciro ekranında otomatik hesaplanır, istenirse elle yazılır; grafikte tekrar toplanmaz.</p>`)
       + bolum('Ürün takibi', 'grup · ürünler', w.urunGruplari.map((g, gi) => `<div class="duz-grup"><div class="duz-satir">${metin(`urunGruplari.${gi}.ad`, g.ad, 'Grup adı (ör. Kasap)')}${kontrol('urunGruplari', gi, w.urunGruplari.length)}</div>
           ${g.urunler.map((u, i) => urunSatir(`urunGruplari.${gi}.urunler`, u, i, g.urunler.length)).join('')}${ekle(`urunGruplari.${gi}.urunler`, 'Ürün ekle')}</div>`).join('') + ekle('urunGruplari', 'Grup ekle'))
       + bolum('Genel', '', `
@@ -59,6 +60,8 @@ export function sablonAyarlari(bitince) {
     if (t.dataset.gizle) { const b = t.dataset.gizle; w.gizli = t.checked ? w.gizli.filter(x => x !== b) : [...w.gizli, b]; ciz(); return; }
     if (!p) return;
     ata(w, p, t.type === 'checkbox' ? t.checked : t.hasAttribute('data-sayi') ? sayi(t.value) : t.value);
+    const tm = p.match(/^ekCiro\.(\d+)\.toplam$/);
+    if (tm) { if (t.checked) w.ekCiro.forEach((e, j) => (e.toplam = j === +tm[1])); ciz(); }
   });
   govde.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;

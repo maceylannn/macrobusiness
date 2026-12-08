@@ -6,6 +6,18 @@ const i = s => `_${String(s).trim()}_`;            // italik
 const n = v => sayi(v) ?? 0;
 
 /** Kampanyanın ürün satırları (ürün eklenmemişse kampanyanın kendisi tek satırdır) */
+/** "Toplam" ek ciro kalemi (ör. MacroStars): diğer ek ciro kalemlerinin toplamıdır. Başka kalem yoksa normal kalemdir. */
+export function ekToplamKalem(s) {
+  const t = (s.ekCiro || []).find(e => e.toplam);
+  return t && s.ekCiro.some(e => !e.toplam) ? t : null;
+}
+/** Ek ciro kaleminin değeri: toplam kalem otomatikse alt kalemlerin toplamı, elle ise girilen değer */
+export function ekDeger(r, s, e) {
+  const t = ekToplamKalem(s);
+  if (t && e.id === t.id && !r.ekElle) return s.ekCiro.filter(x => !x.toplam).reduce((a, x) => a + n(r.ek?.[x.id]), 0);
+  return n(r.ek?.[e.id]);
+}
+
 export function kampanyaUrunleri(kamp) {
   return kamp.urunler?.length ? kamp.urunler : null;
 }
@@ -93,7 +105,7 @@ export function mesajUret(rapor, sablon, kampanyalar) {
   };
 
   bolum.ekCiro = () => s.ekCiro.map(e => {
-    const c = n(r.ek?.[e.id]);
+    const c = ekDeger(r, s, e);
     let t = `${k(e.ad + ' Ciro:')} ${para(c)}`;
     if (e.etki && n(r.net) > 0) t += `\n${k('Ciroya Etki %:')} ≈%${yuzde((c / n(r.net)) * 100)}`;
     return t;
