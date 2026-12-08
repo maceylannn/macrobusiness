@@ -302,9 +302,9 @@ export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   const orta = by + BANT / 2;
   ucgenCiz(c, P, orta - 22, 18, '#fff');
   baslik(c, 'MACROBUSINESS', P + 28, orta + 4, 46, 'left', '#fff');
-  aralikli(c, v.magaza ? tr(v.magaza) : 'MAĞAZA ASİSTANI', P, orta + 42, 16, 4, '#8A8B90', 600);
+  aralikli(c, 'A WEB APPLICATION', P, orta + 42, 16, 4, '#8A8B90', 600);
   c.fillStyle = '#3A3B3F'; c.fillRect(G / 2 + 60, orta - 42, 1.5, 84);
-  aralikli(c, 'KURUCU', G - P, orta - 14, 16, 5, '#8A8B90', 600, 'right');
+  aralikli(c, 'FOUNDER', G - P, orta - 14, 16, 5, '#8A8B90', 600, 'right');
   baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, orta + 30, 36, 'right', '#fff');
   return canvas;
 }

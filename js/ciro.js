@@ -107,7 +107,7 @@ export function goster(g) {
       <div class="alt-satir"><span id="o-net">Net —</span><span id="o-hedef">Hedef —</span></div>
     </div>
     ${s.bolumler.filter(b => !s.gizli?.includes(b)).map(b => bolumHtml[b]?.() || '').join('')}
-    <p class="kurucu">MacroBusiness · Kurucu<b>Muhammet Ali Ceylan</b></p>
+    <p class="kurucu" lang="en"><b>MacroBusiness</b>A web application<span>Founder · <span lang="tr">Muhammet Ali Ceylan</span></span></p>
     <div class="eylem-bar">
       <button class="btn ikincil" id="c-onizle">${IKON.goz} Önizle</button>
       <button class="btn wa" id="c-wa">${IKON.wa} WhatsApp</button>

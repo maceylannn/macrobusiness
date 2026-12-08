@@ -50,7 +50,7 @@ export function sablonAyarlari(bitince) {
         <div class="yatay" style="margin-top:10px"><button type="button" class="btn ikincil" id="ay-yedek">${IKON.paylas} Yedek al</button>
         <label class="btn ikincil" style="position:relative">Yedeği yükle<input type="file" id="ay-yukle" accept="application/json,.json" style="position:absolute;inset:0;opacity:0"></label></div>
         <button type="button" class="btn tehlike blok" id="ay-sifirla" style="margin-top:12px">Tüm verileri sıfırla</button>`)
-      + `<p class="kurucu">MacroBusiness · Kurucu<b>Muhammet Ali Ceylan</b></p>`;
+      + `<p class="kurucu" lang="en"><b>MacroBusiness</b>A web application<span>Founder · <span lang="tr">Muhammet Ali Ceylan</span></span></p>`;
   }
   ciz();
 
