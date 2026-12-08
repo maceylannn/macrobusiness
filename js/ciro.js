@@ -7,6 +7,7 @@ import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
 import { sablonYetkisi, ciroYetkisi } from './yetki.js';
 import { grafikVerisi, grafikCiz, grafikBlob } from './grafik.js';
+import { gunlukButce, butceEkrani, butceYetkisi, BUTCE_IKON } from './butce.js';
 
 let tarih = bugun();
 let tarihSecildi = false; // elle tarih seçilmediyse uygulama her açılışta bugünün raporunu gösterir
@@ -73,15 +74,23 @@ export function goster(g) {
   const d = db(), s = d.sablon;
   if (!tarihSecildi) tarih = bugun();
   rapor = raporAl(tarih);
+  // Hedef ciro: o günün bütçesi varsa otomatik (elle'ye geçilmediyse)
+  const butce = gunlukButce(tarih), hedefOto = butce !== null && !rapor.hedefElle;
+  if (hedefOto && sayi(rapor.hedef) !== butce) { rapor.hedef = String(butce); if (d.raporlar[tarih]) kaydet(); }
   $('#ust-sag').innerHTML = `
+    ${butceYetkisi() ? `<button class="ikon-btn" id="c-butce" aria-label="Aylık bütçe">${BUTCE_IKON}</button>` : ''}
     <button class="ikon-btn" id="c-gecmis" aria-label="Geçmiş">${IKON.gecmis}</button>
     ${sablonYetkisi() ? `<button class="ikon-btn" id="c-ayar" aria-label="Şablon ayarları">${IKON.ayar}</button>` : ''}`;
   $('#c-gecmis').onclick = gecmis;
+  $('#c-butce')?.addEventListener('click', () => butceEkrani(() => goster(temizle($('#gorunum')))));
   $('#c-ayar')?.addEventListener('click', () => sablonAyarlari(() => goster(temizle(g))));
 
   const bolumHtml = {
     ozet: () => `${temizleSatir('ozet')}
-      <div class="izgara">${alan('hedef', 'Hedef Ciro', '₺')}${alan('net', 'Net Ciro', '₺')}</div>`,
+      <div class="izgara">${butce !== null ? `<label class="alan ${hedefOto ? 'oto' : ''}" id="hedef-alan"><span>Hedef Ciro · <u id="hedef-mod">${hedefOto ? 'bütçe' : 'elle'}</u></span>
+          <input data-k="hedef" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(girdi(rapor.hedef))}" ${hedefOto ? 'readonly' : ''}><i class="birim">₺</i></label>` : alan('hedef', 'Hedef Ciro', '₺')}${alan('net', 'Net Ciro', '₺')}</div>
+      ${butce !== null && !hedefOto ? `<p class="ipucu" style="margin:6px 2px 0">Elle yazılıyor · bu günün bütçesi ${para(butce)} · geri dönmek için "elle"ye dokunun</p>` : ''}
+      ${butce === null && butceYetkisi() && !sayi(rapor.hedef) ? `<button type="button" class="link-btn bt-oneri" id="c-butce-yukle">${BUTCE_IKON} Bu ayın bütçesini yükleyin · hedef her gün otomatik gelsin</button>` : ''}`,
     musteri: () => `${temizleSatir('musteri')}
       <div class="izgara">${alan('musteri', 'Müşteri Sayısı')}
         <label class="alan ${s.sepetOtomatik && !rapor.sepetElle ? 'oto' : ''}" id="sepet-alan"><span>Ort. Sepet ${s.sepetOtomatik ? `· <u id="sepet-mod">${rapor.sepetElle ? 'elle' : 'otomatik'}</u>` : ''}</span>
@@ -164,6 +173,15 @@ export function goster(g) {
     if (!rapor.sepetElle) delete rapor.sepet; else rapor.sepet = Math.round(sepetHesap({ ...rapor, sepetElle: false }, s)) || undefined;
     degisti(); goster(temizle(g));
   };
+  const hm = $('#hedef-mod');
+  if (hm) hm.parentElement.parentElement.onclick = ev => {
+    if (ev.target.id !== 'hedef-mod') return;
+    ev.preventDefault();
+    if (rapor.hedefElle) { delete rapor.hedefElle; rapor.hedef = String(butce); } else rapor.hedefElle = true;
+    degisti(); goster(temizle(g));
+    if (rapor.hedefElle) setTimeout(() => $('#hedef-alan input')?.focus(), 50);
+  };
+  $('#c-butce-yukle', g)?.addEventListener('click', () => { const [y, a] = tarih.split('-'); import('./butce.js').then(m => m.ayEkrani(+y, +a, () => goster(temizle($('#gorunum'))))); });
   const em = $('#ek-mod');
   if (em) em.parentElement.parentElement.onclick = ev => {
     if (ev.target.id !== 'ek-mod') return;
@@ -245,7 +263,7 @@ const temizleSatir = a => `<div class="temizle-kap"><button type="button" class=
 const sil = (o, ...k) => k.forEach(x => delete o[x]);
 // Her bölümün temizlediği alanlar (bu günün raporunda)
 const TEMIZLE = {
-  ozet: r => sil(r, 'hedef', 'net'),
+  ozet: r => sil(r, 'hedef', 'net', 'hedefElle'),
   musteri: r => sil(r, 'musteri', 'sepet', 'sepetElle'),
   kategoriler: r => { r.kat = {}; },
   oneCikan: r => { r.one = {}; },

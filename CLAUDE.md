@@ -79,3 +79,10 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Ciro: göndermeden önce **boş alan kontrolü** (`gonderKontrol`), haftalık **yedek şeridi** (`yedekGun`, `yedekPaylas`, `ayar.yedekErtele`).
 - Notlar: **tikli liste** (`n.tur='liste'`, `n.maddeler`), **şablon** (`db().notSablonlari`), **fotoğraf** (`n.fotolar`, IndexedDB), **tutanak** (`js/tutanak.js`, `n.tur='tutanak'`, A4 PDF/JPG, imza alanları).
 - Müşteri ad/telefonu yalnızca cihazda; yasal metin buna göre güncellendi. Yedek ~1 MB/yıl; fotoğraflar yedeğe dahil değil.
+
+## Aylık bütçe (v17, `js/butce.js`)
+- Yalnızca yönetici/admin (`butceYetkisi`). Ciro başlığındaki hedef simgesi → yıl/ay arşivi (`butceEkrani`) → ay (`ayEkrani`).
+- Bütçe tablosu "Metni Tara" ile metne çevrilir; `butceAyikla(metin, y, a)` satır satır (tarih + tutar) ya da sütun sütun (toplamı tablodaki toplamla tutan N'li pencere) okur. Yalnızca Tarih ve Bütçe alınır.
+- `db().butceler['YYYY-MM'] = { gun: [n|null…], toplamTablo, guncel }`. Ciro'da `gunlukButce(tarih)` varsa Hedef Ciro otomatik (`· bütçe`), `rapor.hedefElle` ile elle.
+- Arşivde tutturma = ciro girilmiş günlerin neti / aynı günlerin bütçesi. Bugün kartı eksik ayı hatırlatır (`eksikButce`). "Paylaş" metni yeniden okunabilir biçimdedir.
+- Gerçek bütçe rakamları repoya konmaz; yalnızca kullanıcının cihazında durur.

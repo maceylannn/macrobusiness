@@ -6,6 +6,7 @@ import { musteriHtml, musteriBagla, bekleyenMusteri } from './musteri.js';
 import { belgeHtml, belgeBagla, uyarilanBelgeler, belgeDurum } from './belge.js';
 import { yedekGun, yedekPaylas } from './store.js';
 import { bugun } from './util.js';
+import { eksikButce, ayEkrani, BUTCE_IKON } from './butce.js';
 
 const TEKRAR = { yok: 'Tek sefer', gunluk: 'Her gün', haftaici: 'Hafta içi', haftalik: 'Her hafta', aylik: 'Her ay' };
 const HAZIR = [
@@ -51,12 +52,14 @@ function bugunKarti(tum) {
   const bugunkuler = tum.filter(x => !x.h.tamam && tarihStr(x.t) === b);
   const gec = tum.filter(x => gecikti(x.h)).length;
   const gorev = kampanyaGorevleri(), mus = bekleyenMusteri().length, bel = uyarilanBelgeler(), yd = yedekGun();
+  const eb = eksikButce();
   const satirlar = [
     ...gorev.map(x => `<button class="bugun-satir gorev ${x.tamam ? 'yapildi' : ''}" data-gorev="${esc(x.k)}"><i class="tikkutu">${x.tamam ? '✓' : ''}</i><span><b>${esc(x.ad)}</b>${esc(x.t)}</span></button>`),
     bugunkuler.length ? `<button class="bugun-satir" data-git="yaklasan-liste"><i class="sayi">${bugunkuler.length}</i><span><b>Bugünkü hatırlatıcılar</b>${bugunkuler.slice(0, 3).map(x => `${x.t.toTimeString().slice(0, 5)} ${esc(x.h.baslik)}`).join(' · ')}</span></button>` : '',
     gec ? `<button class="bugun-satir uyari" data-git="yaklasan-liste"><i class="sayi">${gec}</i><span><b>Geciken hatırlatıcı</b>Aşağıdaki listede "Gecikti" olarak işaretli</span></button>` : '',
     mus ? `<button class="bugun-satir" data-git="musteri"><i class="sayi">${mus}</i><span><b>Haber bekleyen müşteri</b>Ürünü gelenleri arayın ya da WhatsApp'tan yazın</span></button>` : '',
     bel.length ? `<button class="bugun-satir ${bel.some(x => belgeDurum(x).k === 'gecti') ? 'uyari' : ''}" data-git="belge"><i class="sayi">${bel.length}</i><span><b>Süresi yaklaşan belge</b>${bel.slice(0, 2).map(x => esc(x.tur) + ' · ' + belgeDurum(x).uzun.toLocaleLowerCase('tr-TR')).join(' · ')}</span></button>` : '',
+    eb ? `<button class="bugun-satir" data-butce="${eb.y}-${eb.a}"><i class="sayi">${BUTCE_IKON}</i><span><b>${eb.ad} bütçesini yükleyin</b>Hedef Ciro her gün otomatik dolsun · dokunun, tabloyu okutun</span></button>` : '',
     yd !== null && yd >= 7 ? `<button class="bugun-satir" data-yedek><i class="sayi">${IKON.paylas}</i><span><b>Yedek alma zamanı</b>${db().ayar?.sonYedek ? `Son yedek ${yd} gün önce` : 'Henüz yedek alınmadı'} · dokunun, dosyayı kendinize gönderin</span></button>` : '',
   ].filter(Boolean);
   return `<section class="bugun-kart"><div class="bugun-bas"><span>${BUGUN_IKON}Bugün</span><small>${tarihYazi(b, true)}</small></div>
@@ -113,6 +116,7 @@ export function goster(g) {
   $('#h-yeni', g)?.addEventListener('click', () => duzenle(null));
   if (sekme === 'musteri') musteriBagla(g, yenile);
   if (sekme === 'belge') belgeBagla(g, yenile);
+  $('[data-butce]', g)?.addEventListener('click', e => { const [y, a] = e.currentTarget.dataset.butce.split('-'); ayEkrani(+y, +a, () => window.MB.git('hatirlat')); });
   $$('[data-gorev]', g).forEach(b => b.onclick = () => {
     const k = ((db().ayar ??= {}).kampGorev ??= {});
     if (k[b.dataset.gorev]) delete k[b.dataset.gorev]; else k[b.dataset.gorev] = Date.now();
