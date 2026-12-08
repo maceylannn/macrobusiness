@@ -205,7 +205,7 @@ function cizgiEtiketleri(c, l, cy) {
 
 function blokCiz(c, b, y) {
   aralikli(c, tr(b.ust), P, y + 26, 21, 4);
-  baslik(c, tr(b.baslik), P, y + 84, 52);
+  baslik(c, tr(b.baslik), P, y + 78, 40);
   const cy = y + 110 + HALKA_UST + R;
   const toplam = b.dilimler.reduce((t, x) => t + x.deger, 0);
 
@@ -237,7 +237,7 @@ function blokCiz(c, b, y) {
   }
   c.beginPath(); c.arc(CX, cy, IC, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
   aralikli(c, b.merkezEt, CX, cy - 24, 17, 3.5, GRI, 500, 'center');
-  baslik(c, b.toplam > 0 ? para(b.toplam) : '—', CX, cy + 30, b.toplam >= 1e6 ? 44 : 52, 'center');
+  baslik(c, b.toplam > 0 ? para(b.toplam) : '—', CX, cy + 26, b.toplam >= 1e6 ? 38 : 44, 'center');
 
   // açıklama listesi (tam genişlik)
   let ly = cy + R + HALKA_ALT;
@@ -275,8 +275,8 @@ function logoAl() {
 /** Görseli çizer; canvas döner */
 export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   const olc = canvas.getContext('2d');
-  const ustY = v.magaza ? 290 : 210;
-  const h = ustY + blokYuksekligi(olc, v.bir) + 100 + blokYuksekligi(olc, v.iki) + 170;
+  const ustY = v.magaza ? 262 : 210;
+  const h = ustY + blokYuksekligi(olc, v.bir) + 100 + blokYuksekligi(olc, v.iki) + 130;
   canvas.width = G; canvas.height = Math.ceil(h);
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, G, canvas.height);
@@ -286,20 +286,19 @@ export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   aralikli(c, tr(tarihYazi(v.tarih, true)), G - P, 96, 21, 4, SIYAH, 600, 'right');
   c.fillStyle = SIYAH; c.fillRect(P, 132, G - 2 * P, 3);
   aralikli(c, 'GÜNLÜK CİRO GRAFİĞİ', P, 182, 20, 5, GRI);
-  if (v.magaza) baslik(c, tr(v.magaza), P, 252, 62);
+  if (v.magaza) baslik(c, tr(v.magaza), P, 232, 38);
 
   let y = ustY;
   y = blokCiz(c, v.bir, y);
   y += 44; c.fillStyle = CIZGI; c.fillRect(P, y, G - 2 * P, 2); y += 56;
   y = blokCiz(c, v.iki, y);
 
-  // alt imza
-  const fy = canvas.height - 96;
-  c.fillStyle = SIYAH; c.fillRect(P, fy, G - 2 * P, 1.5);
-  aralikli(c, 'MACROBUSINESS', P, fy + 48, 17, 4, GRI);
-  if (v.magaza) aralikli(c, tr(v.magaza), P, fy + 76, 15, 3, ACIK);
-  const w = baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, fy + 56, 30, 'right');
-  aralikli(c, 'KURUCU', G - P - w - 16, fy + 54, 15, 3.5, GRI, 500, 'right');
+  // alt kısım: sade, küçük ve gri
+  const fy = canvas.height - 70;
+  c.fillStyle = CIZGI; c.fillRect(P, fy, G - 2 * P, 1.5);
+  aralikli(c, 'MACROBUSINESS' + (v.magaza ? ' · ' + tr(v.magaza) : ''), P, fy + 38, 14, 3, ACIK);
+  c.font = `400 17px ${HN}`; c.fillStyle = '#9A9BA0'; c.textAlign = 'right';
+  c.fillText('Muhammet Ali Ceylan', G - P, fy + 38); c.textAlign = 'left';
   return canvas;
 }
 

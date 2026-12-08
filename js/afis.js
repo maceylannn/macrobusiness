@@ -2,10 +2,13 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, KONSEPT, kosulMetni, tarihAraligi, etiketler, qrAdres } from './afis_ciz.js';
+import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng } from './afis_ciz.js';
 import { fotoKaydet, fotoSil } from './foto.js';
 import { afisPptx } from './pptx.js';
 const KONSEPT_SIRA = Object.keys(KONSEPT);
+// QR afişlerinin kendi şablonları var (a.qrKonsept); kampanya konseptleri (a.konsept) etkilenmez
+const sablonListe = a => a.tur === 'qr' ? QR_KONSEPT : KONSEPT;
+const sablonAnahtar = a => a.tur === 'qr' ? 'qrKonsept' : 'konsept';
 
 const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'urun'];
 const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al' };
@@ -27,7 +30,7 @@ export function goster(g, param) {
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
     <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı afişler</h2><span class="etiket">${liste.length}</span></div>
     <div class="liste">${liste.map(a => `<button class="kart" data-ac="${a.id}"><div class="govde"><div class="bas">${esc(a.urun || 'Adsız afiş')}</div>
-      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' && a.tur !== 'qr' ? ' · ' + KONSEPT[a.konsept || 'klasik'].ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a).klasik).ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
       || `<div class="bos"><b>Henüz afiş yok</b>Yukarıdan bir kampanya türü seçin.</div>`}</div></div>`;
   $$('[data-ac]', g).forEach(b => b.onclick = () => editor(d.afisler.find(a => a.id === b.dataset.ac)));
   $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
@@ -50,7 +53,7 @@ function yeniAfis(ek = {}) {
     bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
-    ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? QR_VARS() : {}), ...ek,
+    ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? { ...QR_VARS(), qrKonsept: db().ayar?.sonQrKonsept || 'klasik' } : {}), ...ek,
   };
 }
 
@@ -71,9 +74,9 @@ const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>$
 
 /** Konsept şeridi: her konseptin canlı küçük önizlemesi + adı */
 function konseptHtml(a) {
-  const sec = a.konsept || 'klasik';
-  return `<div class="konsept-serit" id="konsept-serit">${KONSEPT_SIRA.map(k => `<button type="button" data-konsept="${k}" class="${k === sec ? 'secili' : ''}"><span class="kc"><canvas data-kc="${k}"></canvas></span><b>${esc(KONSEPT[k].ad)}</b></button>`).join('')}<i class="konsept-isaret"></i></div>
-    <div class="konsept-alt"><span id="konsept-aciklama">${esc(KONSEPT[sec].alt)}</span><span>‹ kaydırarak değiştirin ›</span></div>`;
+  const L = sablonListe(a), sec = L[a[sablonAnahtar(a)]] ? a[sablonAnahtar(a)] : 'klasik';
+  return `<div class="konsept-serit" id="konsept-serit">${Object.keys(L).map(k => `<button type="button" data-konsept="${k}" class="${k === sec ? 'secili' : ''}"><span class="kc"><canvas data-kc="${k}"></canvas></span><b>${esc(L[k].ad)}</b></button>`).join('')}<i class="konsept-isaret"></i></div>
+    <div class="konsept-alt"><span id="konsept-aciklama">${esc(L[sec].alt)}</span><span>‹ kaydırarak değiştirin ›</span></div>`;
 }
 function qrFormHtml(a) {
   return `
@@ -86,6 +89,8 @@ function qrFormHtml(a) {
       <div class="tam">${alanH(a, 'qrLink', 'Bağlantı (boşsa karşılama sayfası)', qrAdres({ ...a, qrLink: '' }))}</div>
       <p class="ipucu tam" style="margin:0">Okutan müşteriye büyük düğmelerle "Uygulamayı aç" ya da "App Store / Google Play'den indir" seçeneği ve Tıkla Gel Al'da mağazayı seçme tarifi gösterilir.
         <a href="${esc(qrAdres(a))}" target="_blank" rel="noopener" id="qr-sayfa" style="color:var(--siyah)">Sayfayı aç</a></p>
+      <div class="tam"><button type="button" class="btn ikincil" id="qr-png" style="width:100%">Yalnızca QR kod · PNG</button>
+        <p class="ipucu" style="margin:6px 0 0">Başka tasarımlara koymak ya da ayrı basmak için: beyaz zeminli, yüksek çözünürlüklü kare QR.</p></div>
       ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Scan to order online and pick up in store')}
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
       ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
@@ -157,11 +162,13 @@ function editor(a, ek) {
   let bekle, tamBekle, kucukBekle;
 
   // ---- Konsept seçimi: küçük önizlemeler, yumuşak geçiş, önizlemede kaydırma
-  const kampanyaMi = () => a.tur && a.tur !== 'urun' && a.tur !== 'qr';
+  const seritVar = () => a.tur && a.tur !== 'urun'; // kampanya konseptleri ya da QR şablonları
+  const L = () => sablonListe(a), SIRA = () => Object.keys(L()), ANH = () => sablonAnahtar(a);
+  const secili = () => L()[a[ANH()]] ? a[ANH()] : 'klasik';
   const konseptCiz = () => {
     const alan = $('#af-konsept');
-    alan.innerHTML = kampanyaMi() ? konseptHtml(a) : '';
-    if (!kampanyaMi()) return;
+    alan.innerHTML = seritVar() ? konseptHtml(a) : '';
+    if (!seritVar()) return;
     $$('[data-konsept]', alan).forEach(b => b.onclick = () => konseptSec(b.dataset.konsept));
     isaretKoy(false); kucukler();
   };
@@ -176,7 +183,7 @@ function editor(a, ek) {
   const kucukler = () => {
     clearTimeout(kucukBekle);
     kucukBekle = setTimeout(async () => {
-      for (const k of KONSEPT_SIRA) { const c = $(`[data-kc="${k}"]`); if (c) await ciz({ ...a, konsept: k, boyut: 'A4' }, c, 0.075); }
+      for (const k of SIRA()) { const c = $(`[data-kc="${k}"]`); if (c) await ciz({ ...a, [ANH()]: k, boyut: 'A4' }, c, 0.075); }
     }, 350);
   };
   const gecis = yon => { // eski görüntü kayarak solar, yenisi hafifçe belirir
@@ -192,12 +199,12 @@ function editor(a, ek) {
     };
   };
   async function konseptSec(k) {
-    if (!KONSEPT[k] || k === (a.konsept || 'klasik')) return;
+    if (!L()[k] || k === secili()) return;
     oku();
-    const yon = KONSEPT_SIRA.indexOf(k) > KONSEPT_SIRA.indexOf(a.konsept || 'klasik') ? 1 : -1;
-    a.konsept = k; (db().ayar ??= {}).sonKonsept = k;
+    const yon = SIRA().indexOf(k) > SIRA().indexOf(secili()) ? 1 : -1;
+    a[ANH()] = k; (db().ayar ??= {})[a.tur === 'qr' ? 'sonQrKonsept' : 'sonKonsept'] = k;
     $$('#konsept-serit [data-konsept]').forEach(b => b.classList.toggle('secili', b.dataset.konsept === k));
-    $('#konsept-aciklama').textContent = KONSEPT[k].alt;
+    $('#konsept-aciklama').textContent = L()[k].alt;
     isaretKoy();
     const bitir = gecis(yon);
     await ciz(a, cv, 0.45); bitir();
@@ -208,11 +215,11 @@ function editor(a, ek) {
     const kap = $('#af-onizleme');
     kap.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     kap.addEventListener('touchend', e => {
-      if (x0 === null || !kampanyaMi()) return;
+      if (x0 === null || !seritVar()) return;
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      const i = KONSEPT_SIRA.indexOf(a.konsept || 'klasik') + (dx < 0 ? 1 : -1);
-      if (i >= 0 && i < KONSEPT_SIRA.length) konseptSec(KONSEPT_SIRA[i]);
+      const i = SIRA().indexOf(secili()) + (dx < 0 ? 1 : -1);
+      if (i >= 0 && i < SIRA().length) konseptSec(SIRA()[i]);
     });
   }
 
@@ -224,7 +231,7 @@ function editor(a, ek) {
       const t = b.dataset.tur; if (t === a.tur) return;
       oku(); a.tur = t;
       for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
-      if (t === 'qr') Object.assign(a, QR_VARS());
+      if (t === 'qr') Object.assign(a, QR_VARS(), a.qrKonsept ? {} : { qrKonsept: db().ayar?.sonQrKonsept || 'klasik' });
       formCiz(); konseptCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
@@ -268,7 +275,7 @@ function editor(a, ek) {
   const yenile = () => {
     hazir = null;
     clearTimeout(bekle); clearTimeout(tamBekle);
-    bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (kampanyaMi()) kucukler(); }, 120);
+    bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (seritVar()) kucukler(); }, 120);
     tamBekle = setTimeout(hazirla, 900);
   };
   const kaydetA = () => {
@@ -301,11 +308,13 @@ function editor(a, ek) {
     const pdf = await canvasPdf(sayfa, wPt, hPt);
     const jpg = await new Promise(r => tek.toBlob(r, 'image/jpeg', 0.92));
     hazir = { pdf, jpg, ad: dosyaAdi() };
+    if (a.tur === 'qr') hazir.qr = await qrPng(a);
   }
   async function al(tur) {
     if (!hazir) { bildir('Hazırlanıyor…'); await hazirla(); }
     if (tur === 'pdf') return dosyaPaylas(hazir.pdf, hazir.ad + '.pdf', a.urun);
     if (tur === 'jpg') return dosyaPaylas(hazir.jpg, hazir.ad + '.jpg', a.urun);
+    if (tur === 'qr') return dosyaPaylas(hazir.qr || await qrPng(a), hazir.ad + '-qr.png', 'QR kod');
     if (tur === 'ppt') {
       // İlk dokunuşta hazırlanır; iPhone paylaşımı beklemeden sonra açılmazsa ikinci dokunuşta hemen paylaşılır
       if (!hazir.pptx) {
@@ -329,6 +338,7 @@ function editor(a, ek) {
   $('#af-ppt').onclick = () => { oku(); kaydetA(); al('ppt'); };
   $('#af-pdf').onclick = () => { oku(); kaydetA(); al('pdf'); };
   $('#af-jpg').onclick = () => { oku(); kaydetA(); al('jpg'); };
+  $('#af-form').addEventListener('click', e => { if (e.target.closest('#qr-png')) { oku(); kaydetA(); al('qr'); } });
   $('#af-paylas').onclick = () => { oku(); kaydetA(); al('paylas'); };
   $('#af-kopya')?.addEventListener('click', () => {
     oku(); kaydetA(); altKapat();

@@ -641,76 +641,193 @@ async function cizKampanya(a, canvas, olcek = 1) {
 export const QR_SAYFA = 'https://maceylannn.github.io/macrobusiness/al/';
 export const qrAdres = a => (a.qrLink || '').trim() || `${QR_SAYFA}?m=${encodeURIComponent((a.magaza || 'Bornova Macrocenter').trim())}`;
 
+/** QR şablonları (a.qrKonsept). Kampanya konseptlerinden ayrıdır; onları etkilemez. */
+export const QR_KONSEPT = {
+  klasik: { ad: 'Klasik', alt: 'Büyük başlık, çerçeveli QR ve 3 adım' },
+  bant:   { ad: 'Siyah Bant', alt: 'Üstte siyah bant, beyaz kartta QR' },
+  kart:   { ad: 'Kasa Kartı', alt: 'Kasa ve raf için: büyük QR, kısa yazı' },
+};
+const tiklaGelAl = a => !(a.qrLink || '').trim(); // karşılama sayfası mı, serbest bağlantı mı
+
+/** Uygulama mağazası simgeleri (marka logosu değil; siyah-beyaz, ince çizgi) */
+function telefonIkon(c, x, y, h, renk, lw) { // akıllı telefon + aşağı ok
+  const w = h * 0.58, r = h * 0.12;
+  c.strokeStyle = renk; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.beginPath(); c.roundRect(x, y, w, h, r); c.stroke();
+  c.beginPath(); c.moveTo(x + w * 0.38, y + h * 0.1); c.lineTo(x + w * 0.62, y + h * 0.1); c.stroke();
+  c.beginPath(); c.moveTo(x + w / 2, y + h * 0.3); c.lineTo(x + w / 2, y + h * 0.68);
+  c.moveTo(x + w * 0.3, y + h * 0.52); c.lineTo(x + w / 2, y + h * 0.7); c.lineTo(x + w * 0.7, y + h * 0.52); c.stroke();
+  return w;
+}
+function oynatIkon(c, x, y, h, renk, lw) { // yuvarlatılmış oynat üçgeni
+  const w = h * 0.86;
+  c.strokeStyle = renk; c.lineWidth = lw; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + h / 2); c.lineTo(x, y + h); c.closePath(); c.stroke();
+  c.beginPath(); c.moveTo(x + w * 0.02, y + h * 0.04); c.lineTo(x + w * 0.52, y + h * 0.5); c.lineTo(x + w * 0.02, y + h * 0.96); c.stroke();
+  return w;
+}
+/** "App Store" + "Google Play" rozetleri. hiza: 'orta' | 'sol'. Genişliği döner. */
+function rozetler(c, x, y, u, { hiza = 'orta', renk = SIYAH, zemin = '#fff', h = 58 } = {}) {
+  const yuk = h * u, ikonH = yuk * 0.5, ara = 18 * u, ic = 20 * u;
+  const l = [['App Store', telefonIkon, 'İNDİRİN'], ['Google Play', oynatIkon, 'İNDİRİN']];
+  c.font = `700 ${yuk * 0.36}px ${HN}`;
+  const gen = l.map(([t]) => ic + ikonH * 0.86 + 14 * u + Math.max(c.measureText(t).width, 0) + ic);
+  const top = gen[0] + gen[1] + ara;
+  let x0 = hiza === 'orta' ? x - top / 2 : x;
+  l.forEach(([t, ikon, ust], i) => {
+    c.fillStyle = renk; c.beginPath(); c.roundRect(x0, y, gen[i], yuk, yuk * 0.22); c.fill();
+    const iw = ikon(c, x0 + ic, y + (yuk - ikonH) / 2, ikonH, zemin, 2.4 * u);
+    const tx = x0 + ic + ikonH * 0.86 + 14 * u;
+    c.fillStyle = zemin; c.font = `500 ${yuk * 0.2}px ${HN}`; aralikli(c, ust, tx, y + yuk * 0.42, 2 * u);
+    c.font = `700 ${yuk * 0.36}px ${HN}`; yaz(c, t, tx, y + yuk * 0.8);
+    x0 += gen[i] + ara;
+  });
+  return top;
+}
+/** Çerçeveli QR. Çerçeve, QR'ın sessiz alanının (≥4 modül) dışında kalır. Kutunun toplam yüksekliğini döner. */
+function qrKutu(c, a, cx, ust, q, u, { renk = SIYAH, zemin = null, cift = true } = {}) {
+  const bosluk = Math.max(58 * u, q * 0.13), qx = cx - q / 2, qy = ust + bosluk;
+  const sol = qx - bosluk, sag = qx + q + bosluk, alt = ust + q + 2 * bosluk;
+  if (zemin) { c.fillStyle = zemin; c.fillRect(sol, ust, sag - sol, alt - ust); }
+  c.strokeStyle = renk;
+  if (cift) { c.lineWidth = 2 * u; c.strokeRect(sol, ust, sag - sol, alt - ust); c.lineWidth = 1 * u; c.strokeRect(sol + 10 * u, ust + 10 * u, sag - sol - 20 * u, alt - ust - 20 * u); }
+  const kk = 30 * u; c.lineWidth = 7 * u; c.lineCap = 'butt';
+  for (const [x0, y0, dx, dy] of [[sol, ust, 1, 1], [sag, ust, -1, 1], [sol, alt, 1, -1], [sag, alt, -1, -1]]) {
+    c.beginPath(); c.moveTo(x0, y0 + dy * kk); c.lineTo(x0, y0); c.lineTo(x0 + dx * kk, y0); c.stroke();
+  }
+  qrCiz(c, qrAdres(a), qx, qy, q);
+  return alt - ust;
+}
+const qrBosluk = (q, u) => Math.max(58 * u, q * 0.13);
+/** 3 adım (Tıkla Gel Al) ya da serbest bağlantıda tek satır */
+function qrAdimlar(S, y, renk = SIYAH, gri = GRI) {
+  const { c, a, W, u, m } = S;
+  if (!tiklaGelAl(a)) { c.fillStyle = gri; c.font = `400 ${26 * u}px ${HN}`; ortala(c, 'Telefonunuzun kamerasını QR koda tutun', W / 2, y + 30 * u); return; }
+  const ad = [['OKUTUN', 'Kamerayı QR koda tutun'], ['AÇIN', 'Migros uygulaması\nyoksa indirin'], ['TESLİM ALIN', 'Tıkla Gel Al ile\nmağazadan']];
+  const sw = (W - 2 * m) / 3;
+  ad.forEach(([t, alt], i) => {
+    const x = m + sw * i + sw / 2;
+    c.fillStyle = renk; c.beginPath(); c.arc(x, y, 30 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = renk === SIYAH ? '#fff' : SIYAH; const bs = baslikFont(c, 36 * u); ortala(c, String(i + 1), x, y + 13 * u, bs);
+    c.fillStyle = renk; c.font = `700 ${23 * u}px ${HN}`; aralikliOrta(c, t, x, y + 74 * u, 3 * u);
+    c.fillStyle = gri; c.font = `400 ${21 * u}px ${HN}`;
+    alt.split('\n').forEach((s2, j) => ortala(c, s2, x, y + 106 * u + j * 27 * u));
+    if (i) { c.fillStyle = '#C7C8CB'; c.fillRect(m + sw * i, y - 20 * u, 1.5 * u, 150 * u); }
+  });
+}
+function magazaCip(c, mag, cx, y, u, { renk = SIYAH, yazi = '#fff' } = {}) {
+  c.font = `600 ${24 * u}px ${HN}`;
+  const mw = aralikGenislik(c, mag, 4 * u) + 96 * u, mh = 56 * u;
+  c.fillStyle = renk; c.fillRect(cx - mw / 2, y, mw, mh);
+  ucgen(c, cx - mw / 2 + 34 * u, y + mh / 2 + 9 * u, 20 * u, yazi);
+  c.fillStyle = yazi; c.font = `600 ${24 * u}px ${HN}`; aralikli(c, mag, cx - mw / 2 + 58 * u, y + mh / 2 + 9 * u, 4 * u);
+  return mh;
+}
+/** Alt şerit: İngilizce satır, çizgi, rozetler ve Macro Online logosu */
+async function qrAlt(S, { renk = SIYAH, gri = GRI } = {}) {
+  const { c, a, W, H, u, m, cx } = S;
+  const altY = H - m;
+  if (a.ingilizce !== false) { c.fillStyle = gri; c.font = `300 ${25 * u}px ${HN}`; ortala(c, a.enOzel || (tiklaGelAl(a) ? 'Scan to order online and pick up in store' : 'Scan with your phone camera'), cx, altY - 104 * u); }
+  c.fillStyle = renk; c.fillRect(m, altY - 80 * u, W - 2 * m, 1.5 * u);
+  if (tiklaGelAl(a)) {
+    c.fillStyle = gri; c.font = `600 ${16 * u}px ${HN}`; aralikli(c, 'MIGROS UYGULAMASI', m, altY - 46 * u, 3 * u);
+    rozetler(c, m, altY - 34 * u, u, { hiza: 'sol', h: 46 });
+    const mo = await resim('img/macroonline_siyah.png');
+    if (mo) c.drawImage(mo, W - m - 26 * u * mo.width / mo.height, altY - 26 * u, 26 * u * mo.width / mo.height, 26 * u);
+  } else {
+    const lg = await resim('img/logo_siyah.png');
+    if (lg) c.drawImage(lg, cx - 13 * u * lg.width / lg.height, altY - 34 * u, 26 * u * lg.width / lg.height, 26 * u);
+  }
+}
+const QR_ALT_YUK = 150; // qrAlt'ın kapladığı yükseklik (u)
+
 async function cizQr(a, canvas, olcek = 1) {
   const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
   const dpi = a.boyut === 'A3' ? 150 : DPI;
   const W = Math.round(mmW / 25.4 * dpi * olcek), H = Math.round(mmH / 25.4 * dpi * olcek);
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
-  const u = W / 1000, m = 60 * u, cx = W / 2, k = H / u / 1414; // A serisi oranı; dikey ölçek
+  const u = W / 1000, m = 60 * u, cx = W / 2;
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+  const S = { c, a, W, H, u, m, cx };
+  const bas = buyuk(a.urun || 'Tıkla Gel Al');
+  const altMetin = a.urunAlt || (tiklaGelAl(a) ? "Macro Online'dan sipariş verin, mağazadan teslim alın." : '');
+  const mag = buyuk(a.magaza || 'Bornova Macrocenter');
+  const ustEt = tiklaGelAl(a) ? 'MAĞAZADAN TESLİM' : 'QR KOD';
+  const sablon = QR_KONSEPT[a.qrKonsept] ? a.qrKonsept : 'klasik';
 
-  // üst: logo + "MAĞAZADAN TESLİM" + çizgi
+  if (sablon === 'bant') {
+    const bantH = 600 * u;
+    c.fillStyle = SIYAH; c.fillRect(0, 0, W, bantH);
+    const lb = await resim('img/logo_beyaz.png');
+    if (lb) c.drawImage(lb, m, m, 34 * u * lb.width / lb.height, 34 * u);
+    c.fillStyle = '#fff'; c.font = `600 ${21 * u}px ${HN}`; aralikliSag(c, ustEt, W - m, m + 27 * u, 4 * u);
+    c.fillStyle = '#5A5B5F'; c.fillRect(m, m + 62 * u, W - 2 * m, 1.5 * u);
+    const b = sigdir(c, bas, W - 2 * m, 150 * u, baslikFont, 40 * u);
+    c.fillStyle = '#fff'; ortala(c, bas, cx, 300 * u, baslikFont(c, b.px));
+    let y = 360 * u; c.fillStyle = '#BDBEC2'; c.font = `400 ${29 * u}px ${HN}`;
+    for (const s2 of sar(c, altMetin, W - 2 * m - 80 * u).slice(0, 2)) { ortala(c, s2, cx, y); y += 38 * u; }
+    magazaCip(c, mag, cx, 430 * u, u, { renk: '#fff', yazi: SIYAH });
+    // QR kartı bandın kenarına biner
+    const adimY = H - m - QR_ALT_YUK * u - 190 * u;
+    const ust = bantH - 80 * u;
+    const q = Math.min(430 * u, (adimY - 70 * u - ust) / 1.26);
+    const kutuW = q + 2 * qrBosluk(q, u);
+    c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(cx - kutuW / 2 + 8 * u, ust + 12 * u, kutuW, kutuW);
+    qrKutu(c, a, cx, ust, q, u, { zemin: '#fff', cift: false });
+    c.strokeStyle = SIYAH; c.lineWidth = 2 * u; c.strokeRect(cx - kutuW / 2, ust, kutuW, kutuW);
+    qrAdimlar(S, adimY);
+    await qrAlt(S);
+    return { W, H, mmW, mmH };
+  }
+
+  if (sablon === 'kart') {
+    const lg = await resim('img/logo_siyah.png');
+    if (lg) c.drawImage(lg, cx - 19 * u * lg.width / lg.height, m, 38 * u * lg.width / lg.height, 38 * u);
+    c.fillStyle = SIYAH; c.font = `600 ${20 * u}px ${HN}`; aralikliOrta(c, ustEt, cx, m + 92 * u, 5 * u);
+    const altBlok = 330 * u;
+    const ust = m + 140 * u, q = Math.min(W - 2 * m - 160 * u, H - ust - altBlok - m - QR_ALT_YUK * u + 40 * u - 2 * qrBosluk(W * 0.6, u));
+    const kh = qrKutu(c, a, cx, ust, q, u, { cift: false });
+    let y = ust + kh + 110 * u;
+    const b = sigdir(c, bas, W - 2 * m, 120 * u, baslikFont, 36 * u);
+    c.fillStyle = SIYAH; ortala(c, bas, cx, y, baslikFont(c, b.px));
+    y += 52 * u;
+    if (altMetin) { c.fillStyle = GRI; c.font = `400 ${27 * u}px ${HN}`; for (const s2 of sar(c, altMetin, W - 2 * m - 60 * u).slice(0, 2)) { ortala(c, s2, cx, y); y += 36 * u; } }
+    c.fillStyle = SIYAH; c.font = `600 ${21 * u}px ${HN}`; aralikliOrta(c, '▲  ' + mag, cx, y + 26 * u, 4 * u);
+    await qrAlt(S);
+    return { W, H, mmW, mmH };
+  }
+
+  // Klasik
   const logo = await resim('img/logo_siyah.png');
   if (logo) c.drawImage(logo, m, m, 34 * u * logo.width / logo.height, 34 * u);
-  c.fillStyle = SIYAH; c.font = `600 ${21 * u}px ${HN}`; aralikliSag(c, 'MAĞAZADAN TESLİM', W - m, m + 27 * u, 4 * u);
+  c.fillStyle = SIYAH; c.font = `600 ${21 * u}px ${HN}`; aralikliSag(c, ustEt, W - m, m + 27 * u, 4 * u);
   c.fillRect(m, m + 62 * u, W - 2 * m, 3 * u);
-
-  // başlık
-  const bas = buyuk(a.urun || 'Tıkla Gel Al');
-  let y = (m + 62 * u) + 170 * u * k;
-  const b = sigdir(c, bas, W - 2 * m, 168 * u, baslikFont, 40 * u);
+  let y = m + 62 * u + 160 * u;
+  const b = sigdir(c, bas, W - 2 * m, 160 * u, baslikFont, 40 * u);
   c.fillStyle = SIYAH; ortala(c, bas, cx, y, baslikFont(c, b.px));
-  // alt satır
-  y += 64 * u * k;
-  c.fillStyle = GRI; c.font = `400 ${31 * u}px ${HN}`;
-  for (const s of sar(c, a.urunAlt || "Macro Online'dan sipariş verin, mağazadan teslim alın.", W - 2 * m - 80 * u).slice(0, 2)) { ortala(c, s, cx, y); y += 40 * u; }
-  // mağaza çipi
-  y += 14 * u * k;
-  const mag = buyuk(a.magaza || 'Bornova Macrocenter');
-  c.font = `600 ${24 * u}px ${HN}`;
-  const mw = aralikGenislik(c, mag, 4 * u) + 96 * u, mh = 56 * u;
-  c.fillStyle = SIYAH; c.fillRect(cx - mw / 2, y, mw, mh);
-  ucgen(c, cx - mw / 2 + 34 * u, y + mh / 2 + 9 * u, 20 * u, '#fff');
-  c.fillStyle = '#fff'; c.font = `600 ${24 * u}px ${HN}`; aralikli(c, mag, cx - mw / 2 + 58 * u, y + mh / 2 + 9 * u, 4 * u);
-  y += mh + 44 * u * k;
-
-  // QR: çift ince çerçeve, köşe işaretleri. Çerçeve QR'ın sessiz alanının (≥4 modül) dışında kalır.
-  const altY = H - m, adimY = altY - (a.ingilizce !== false ? 64 : 20) * u - 190 * u;
+  y += 60 * u;
+  c.fillStyle = GRI; c.font = `400 ${30 * u}px ${HN}`;
+  for (const s2 of sar(c, altMetin, W - 2 * m - 80 * u).slice(0, 2)) { ortala(c, s2, cx, y); y += 40 * u; }
+  y += 10 * u;
+  y += magazaCip(c, mag, cx, y, u) + 40 * u;
   c.fillStyle = SIYAH; c.font = `600 ${19 * u}px ${HN}`; aralikliOrta(c, 'TELEFONUNUZUN KAMERASIYLA OKUTUN', cx, y + 4 * u, 4 * u);
-  const bosluk = 58 * u, cer = y + 34 * u;
-  const q = Math.min(450 * u, adimY - 70 * u - cer - 2 * bosluk), qx = cx - q / 2, qy = cer + bosluk;
-  c.strokeStyle = SIYAH; c.lineWidth = 2 * u; c.strokeRect(qx - bosluk, cer, q + 2 * bosluk, q + 2 * bosluk);
-  c.lineWidth = 1 * u; c.strokeRect(qx - bosluk + 10 * u, cer + 10 * u, q + 2 * bosluk - 20 * u, q + 2 * bosluk - 20 * u);
-  const kk = 30 * u; c.lineWidth = 7 * u;
-  const sol = qx - bosluk, sag = qx + q + bosluk, ust = cer, alt = cer + q + 2 * bosluk;
-  for (const [x0, y0, dx, dy] of [[sol, ust, 1, 1], [sag, ust, -1, 1], [sol, alt, 1, -1], [sag, alt, -1, -1]]) {
-    c.beginPath(); c.moveTo(x0, y0 + dy * kk); c.lineTo(x0, y0); c.lineTo(x0 + dx * kk, y0); c.stroke();
-  }
-  qrCiz(c, qrAdres(a), qx, qy, q);
-  y = adimY;
-
-  // 3 adım
-  const ad = [['OKUTUN', 'Kamerayı QR koda tutun'], ['AÇIN', 'Migros uygulaması\nyoksa indirin'], ['TESLİM ALIN', 'Tıkla Gel Al ile\nmağazadan']];
-  const sw = (W - 2 * m) / 3;
-  ad.forEach(([t, alt2], i) => {
-    const x = m + sw * i + sw / 2;
-    c.fillStyle = SIYAH; c.beginPath(); c.arc(x, y, 30 * u, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#fff'; const bs = baslikFont(c, 36 * u); ortala(c, String(i + 1), x, y + 13 * u, bs);
-    c.fillStyle = SIYAH; c.font = `700 ${23 * u}px ${HN}`; aralikliOrta(c, t, x, y + 74 * u, 3 * u);
-    c.fillStyle = GRI; c.font = `400 ${21 * u}px ${HN}`;
-    alt2.split('\n').forEach((s2, j) => ortala(c, s2, x, y + 106 * u + j * 27 * u));
-    if (i) { c.fillStyle = '#C7C8CB'; c.fillRect(m + sw * i, y - 20 * u, 1.5 * u, 150 * u); }
-  });
-
-  // alt: İngilizce + uygulama bilgisi
-  if (a.ingilizce !== false) { c.fillStyle = GRI; c.font = `300 ${26 * u}px ${HN}`; ortala(c, a.enOzel || 'Scan to order online and pick up in store', cx, altY - 64 * u); }
-  c.fillStyle = SIYAH; c.fillRect(m, altY - 38 * u, W - 2 * m, 1.5 * u);
-  c.font = `500 ${18 * u}px ${HN}`; c.fillStyle = GRI;
-  aralikli(c, 'MIGROS UYGULAMASI · APP STORE · GOOGLE PLAY', m, altY, 3 * u);
-  const mo = await resim('img/macroonline_siyah.png');
-  if (mo) c.drawImage(mo, W - m - 24 * u * mo.width / mo.height, altY - 22 * u, 24 * u * mo.width / mo.height, 24 * u);
+  const adimY = H - m - QR_ALT_YUK * u - 190 * u, ust = y + 34 * u;
+  const q = Math.min(450 * u, (adimY - 60 * u - ust) / 1.26);
+  qrKutu(c, a, cx, ust, q, u);
+  qrAdimlar(S, adimY);
+  await qrAlt(S);
   return { W, H, mmW, mmH };
+}
+
+/** Yalnızca QR kodu: beyaz zemin, 4 modül sessiz alan, yüksek çözünürlük PNG */
+export async function qrPng(a, piksel = 1600) {
+  const { qrMatris } = await import('./qr.js');
+  const mtr = qrMatris(qrAdres(a)), N = mtr.length, mod = Math.floor(piksel / (N + 8)), W = mod * (N + 8);
+  const cv = document.createElement('canvas'); cv.width = cv.height = W;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, W); c.fillStyle = SIYAH;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (mtr[y][x]) c.fillRect((x + 4) * mod, (y + 4) * mod, mod, mod);
+  return new Promise(ok => cv.toBlob(ok, 'image/png'));
 }
 
 /**
