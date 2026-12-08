@@ -24,10 +24,18 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - `araclar/pptx_afis_uret.js` aynı tasarımın düzenlenebilir PowerPoint (A4) sürümünü üretir (pptxgenjs).
 - `js/ayarlar.js` ciro şablonu ayarları + yedekleme
 
+## Yetki (js/yetki.js)
+- Uygulama girişsiz açılmaz; tam ekran giriş (Kullanıcı / Yönetici / Admin sekmeleri). Bir cihazda bir kez giriş yeterli (oturum `macrobusiness.oturum`, kalıcı).
+- Admin (kurucu, yerleşik): her şey + şablon ayarları, yedek, Admin Paneli'nde kişi ekleme/çıkarma. Yönetici: ciro girişi (şifreyle; şifresini admin belirler), şablon ayarı yok. Kullanıcı: yalnızca sicil; Kampanya, Hatırlat, Notlar, Afiş; Ciro kilit ekranı.
+- `YERLESIK` hesaplar kodda yalnızca PBKDF2 özetiyle (tuz `macrobusiness|<sicil>`, 150000 tur, SHA-256). Düz şifre veya isim depoya yazılmaz. Kullanıcı özetlerin herkese açık depoda durmasını kabul etti (rapor aracı, gizli veri yok).
+- Sunucu yok: admin'in eklediği kişiler o telefonda (`macrobusiness.kisiler`) durur; başka telefona "davet kodu" (`MB-…`, base64 JSON: sicil, rol, yönetici için kısaltılmış özet) ile taşınır — giriş ekranında "Davet kodum var". Çıkarma yalnız o telefonda geçerlidir. Bu gerçek güvenlik değil, kullanım yetkisidir.
+- Kampanya karnesi (`js/karne.js`, yalnız ciro yetkilisi): kampanya düzenleme sayfasından; tarih aralığındaki raporlardan toplam ciro, etki, satış, en iyi gün, stok erimesi, günlük çubuklar, ürün bazında; PNG paylaşım. Çizim yardımcıları `grafik.js` › `cizim`, `kapanisBandi`.
+- Notlarda sesle yazma (`js/dikte.js`, Web Speech API, tr-TR): "Sesle yaz" ve listede "Sesli not". Desteklenmezse klavye dikte tuşuna yönlendirir.
+
 ## Hesaplar
 - Gerçekleşen = net ÷ hedef. Ortalama sepet = net ÷ müşteri (otomatik; elle değiştirilebilir).
 - Kampanya ciroya etki = kampanya cirosu ÷ net ciro.
-- Ek ciro "toplam" kalemi (`ekCiro[].toplam`, varsayılan MacroStars; eski kayıtlar `ekToplamV` ile bir kez işaretlenir): diğer ek ciro kalemlerinin toplamıdır. Ciro ekranında Ort. Sepet gibi otomatik/elle (`rapor.ekElle`); değer her yerde `ekDeger()` ile okunur. Grafikte ayrıca toplanmaz: alt kalemler dilim olur, halkada siyah kapsam yayı ve açıklamada ▲ MACROSTARS · TOPLAM başlıklı girintili grup. Elle yazılan toplam alt kalemlerden büyükse fark "(diğer)" dilimi olur.
+- Ek ciro "toplam" kalemi (`ekCiro[].toplam`, varsayılan MacroStars): **ürün takibi gruplarına girilen cirolarının toplamıdır** (`takipToplam`). Ciro ekranında Ort. Sepet gibi otomatik/elle (`rapor.ekElle`); değer her yerde `ekDeger()` ile okunur. Grafikte MacroStars ayrı dilim değildir: ürün takibi grupları dilimdir, dışlarında ince kırmızı (#B5121B) yay ve dışarıda "MACROSTARS %x" etiketi; açıklamada kırmızı ▲ MACROSTARS · ÜRÜN TAKİBİ TOPLAMI başlıklı girintili grup. Elle yazılan toplam fazlaysa fark "(diğer)" dilimi olur. Açıklamadaki her satırın altında yüzde çubuğu var.
 - Kampanyaya ürün eklenebilir (`urunler`: ad, birim AD/KG, stok). Ürün yoksa kampanya tek satırdır: `Satış: 6 AD  |  Ciro: 640₺  |  Stok: 9 AD`. Ürün varsa kampanya cirosu ürün cirolarının toplamıdır ve her ürün ` *Ad*` + satır olarak yazılır.
 - Satış adedi = girilen satış (AD ürünler) ya da kampanya cirosu ÷ birim fiyat. Sepet başına ürün = adet ÷ müşteri (oran olarak %).
 - Kampanyalar mesajda öne çıkan üründen (Balık) sonra gelir; sıra Ayarlar'dan değişir.

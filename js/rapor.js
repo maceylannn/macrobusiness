@@ -6,15 +6,17 @@ const i = s => `_${String(s).trim()}_`;            // italik
 const n = v => sayi(v) ?? 0;
 
 /** Kampanyanın ürün satırları (ürün eklenmemişse kampanyanın kendisi tek satırdır) */
-/** "Toplam" ek ciro kalemi (ör. MacroStars): diğer ek ciro kalemlerinin toplamıdır. Başka kalem yoksa normal kalemdir. */
+/** "Toplam" ek ciro kalemi (ör. MacroStars): ürün takibindeki tüm cirolarının toplamıdır. Ürün takibi yoksa normal kalemdir. */
 export function ekToplamKalem(s) {
   const t = (s.ekCiro || []).find(e => e.toplam);
-  return t && s.ekCiro.some(e => !e.toplam) ? t : null;
+  return t && (s.urunGruplari || []).some(g => g.urunler?.length) ? t : null;
 }
-/** Ek ciro kaleminin değeri: toplam kalem otomatikse alt kalemlerin toplamı, elle ise girilen değer */
+/** Ürün takibi gruplarına girilen cirolarının toplamı */
+export const takipToplam = (r, s) => (s.urunGruplari || []).reduce((a, g) => a + g.urunler.reduce((b, u) => b + n(r.urun?.[u.id]?.ciro), 0), 0);
+/** Ek ciro kaleminin değeri: toplam kalem otomatikse ürün takibi cirolarının toplamı, elle ise girilen değer */
 export function ekDeger(r, s, e) {
   const t = ekToplamKalem(s);
-  if (t && e.id === t.id && !r.ekElle) return s.ekCiro.filter(x => !x.toplam).reduce((a, x) => a + n(r.ek?.[x.id]), 0);
+  if (t && e.id === t.id && !r.ekElle) return takipToplam(r, s);
   return n(r.ek?.[e.id]);
 }
 

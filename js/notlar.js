@@ -1,5 +1,6 @@
 // Notlar: hızlı not, sabitleme, klasörler, arama (tüm klasörlerde), otomatik kayıt
 import { db, kaydet } from './store.js';
+import { dikteBaslat, dikteHataMetni, MIK_IKON } from './dikte.js';
 import { $, $$, esc, id, tarihYazi, tarihStr, altSayfa, altKapat, bildir, kopyala, IKON, onay } from './util.js';
 
 const KLASOR_IKON = '<svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
@@ -32,11 +33,12 @@ export function goster(g) {
     <div class="arama">${IKON.ara}<input id="n-ara" type="search" placeholder="Notlarda ara" value="${esc(arama)}"></div>
     <div class="klasor-serit" id="n-klasor"></div>
     <div class="not-izgara" id="n-izgara"></div>
-    <button class="ekle-btn" id="n-yeni">${IKON.arti} Yeni not</button>
+    <div class="yatay not-ekle"><button class="ekle-btn" id="n-yeni">${IKON.arti} Yeni not</button><button class="ekle-btn" id="n-sesli">${MIK_IKON} Sesli not</button></div>
     <div class="eylem-bar secim-bar" id="n-secim-bar"><span id="n-secim-say"></span>
       <button class="btn ikincil" id="n-secim-vazgec">Vazgeç</button><button class="btn" id="n-tasi">${KLASOR_IKON} Taşı</button></div>`;
   $('#n-ara', g).oninput = e => { arama = e.target.value; ciz(); };
   $('#n-yeni', g).onclick = $('#n-yeni-ust').onclick = () => duzenle(null);
+  $('#n-sesli', g).onclick = () => duzenle(null, true);
   $('#n-sec').onclick = () => { secim = secim ? null : new Set(); ciz(); if (secim) bildir('Taşınacak notlara dokunun'); };
   $('#n-secim-vazgec').onclick = () => { secim = null; ciz(); };
   $('#n-tasi').onclick = () => secim?.size ? klasorSec([...secim]) : bildir('Önce taşınacak notlara dokunun');
@@ -132,8 +134,9 @@ function klasorSec(idler) {
 }
 
 /* ---------- Not düzenleme ---------- */
-function duzenle(n) {
+function duzenle(n, sesli = false) {
   const yeni = !n;
+  let durdur = null;
   if (!n) n = { id: id(), baslik: '', metin: '', sabit: false, guncel: Date.now(), ...(klasor && klasor !== '-' ? { klasor } : {}) };
   let eklendi = !yeni;
   const klasorEt = () => `${KLASOR_IKON}<span>${esc(klasorAdi(n.klasor) || 'Klasöre ekle')}</span>`;
@@ -143,9 +146,11 @@ function duzenle(n) {
       <button class="ikon-btn" id="nf-kopya" aria-label="Kopyala">${IKON.kopya}</button>`,
     govde: `<button class="not-klasor-sec ${n.klasor ? 'dolu' : ''}" id="nf-klasor">${klasorEt()}</button>
       <input id="nf-baslik" value="${esc(n.baslik)}" placeholder="Başlık" style="width:100%;border:0;outline:none;font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:26px;text-transform:uppercase;padding:4px 0 10px">
-      <textarea id="nf-metin" placeholder="Not yazın…" style="width:100%;min-height:42vh;border:0;outline:none;font-size:17px;line-height:1.5;resize:none">${esc(n.metin)}</textarea>`,
-    alt: yeni ? '' : `<button class="btn tehlike" id="nf-sil">${IKON.sil} Sil</button>`,
+      <textarea id="nf-metin" placeholder="Not yazın… ya da aşağıdan sesle yazın" style="width:100%;min-height:42vh;border:0;outline:none;font-size:17px;line-height:1.5;resize:none">${esc(n.metin)}</textarea>
+      <p class="dikte-ara" id="nf-ara" hidden></p>`,
+    alt: `<button class="btn ikincil dikte-btn" id="nf-dikte">${MIK_IKON} <span>Sesle yaz</span></button>${yeni ? '' : `<button class="btn tehlike" id="nf-sil" style="flex:none">${IKON.sil} Sil</button>`}`,
     kapaninca: () => {
+      durdur?.();
       if (!n.baslik.trim() && !n.metin.trim()) { const d = db(); d.notlar = d.notlar.filter(x => x.id !== n.id); kaydet(); }
       setTimeout(yenile, 300);
     },
@@ -156,6 +161,20 @@ function duzenle(n) {
     kaydet();
   };
   $('#nf-baslik').oninput = yaz; $('#nf-metin').oninput = yaz;
+  // sesle yazma: dokununca dinler, tekrar dokununca durur; yazılan metin imlecin olduğu yere eklenir
+  const db2 = $('#nf-dikte'), ara = $('#nf-ara');
+  const durum = (aktif, araMetin) => {
+    db2.classList.toggle('dinliyor', aktif);
+    $('span', db2).textContent = aktif ? 'Dinliyorum · durdur' : 'Sesle yaz';
+    ara.hidden = !(aktif && araMetin); ara.textContent = araMetin || '';
+    if (!aktif) durdur = null;
+  };
+  const dikte = () => {
+    if (durdur) { durdur(); return; }
+    durdur = dikteBaslat($('#nf-metin'), { durum, yazildi: yaz, hata: h => bildir(dikteHataMetni(h)) });
+  };
+  db2.onclick = dikte;
+  if (sesli) dikte();
   $('#nf-pin').onclick = e => { n.sabit = !n.sabit; yaz(); e.currentTarget.style.cssText = n.sabit ? 'background:var(--siyah);color:#fff' : ''; bildir(n.sabit ? 'Sabitlendi' : 'Sabitleme kaldırıldı'); };
   $('#nf-kopya').onclick = () => kopyala((n.baslik ? n.baslik + '\n' : '') + n.metin);
   // Klasör seçimi notun içinde: küçük bir şerit açılır, not ekranı kapanmaz

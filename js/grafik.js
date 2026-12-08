@@ -6,7 +6,7 @@ import { sayi, para, tarihYazi } from './util.js';
 import { kampanyaHesap, ekToplamKalem, ekDeger } from './rapor.js';
 
 const n = v => sayi(v) ?? 0;
-const SIYAH = '#0F0F0F', GRI = '#505050', ACIK = '#C7C8CB', CIZGI = '#E4E4E7', YESIL = '#164230';
+const SIYAH = '#0F0F0F', GRI = '#505050', ACIK = '#C7C8CB', CIZGI = '#E4E4E7', YESIL = '#164230', KIRMIZI = '#B5121B';
 const HN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 
 let yogun = null;
@@ -106,21 +106,21 @@ export function grafikVerisi(r, s, kampanyalar, magaza = '') {
     const p = (s.piyango?.biletler || []).reduce((t, b) => t + n(r.piy?.[b.id]?.adet) * n(b.fiyat), 0);
     if (p > 0) d2.push({ ad: 'Milli Piyango', deger: p });
   }
-  // MacroStars gibi toplam kalem ayrıca toplanmaz: alt kalemleri dilim olur, grafikte kapsamı gösterilir
+  // MacroStars (toplam kalem) = ürün takibi cirolarının toplamı: ayrıca toplanmaz; ürün takibi grupları dilim olur,
+  // grafikte kırmızı yayla MacroStars kapsamı olarak gösterilir
   let grup = null;
-  if (!gizli('ekCiro')) {
-    const tk = ekToplamKalem(s);
-    const alt = tk ? s.ekCiro.filter(e => e.id !== tk.id).map(e => ({ ad: e.ad, deger: n(r.ek?.[e.id]), grup: true })).filter(x => x.deger > 0) : [];
-    if (alt.length) {
-      const top = ekDeger(r, s, tk), altTop = alt.reduce((t, x) => t + x.deger, 0);
-      if (top - altTop >= 1) alt.push({ ad: `${tk.ad} (diğer)`, deger: top - altTop, grup: true }); // elle yazılan toplam alt kalemlerden fazlaysa
-      grup = { ad: tk.ad, toplam: Math.max(top, altTop), uyeler: alt.sort((a, b) => b.deger - a.deger) };
-    } else for (const e of s.ekCiro) { const v = ekDeger(r, s, e); if (v > 0) d2.push({ ad: e.ad, deger: v }); }
+  const tk = gizli('ekCiro') ? null : ekToplamKalem(s);
+  if (!gizli('ekCiro')) for (const e of s.ekCiro) {
+    if (tk && e.id === tk.id) continue;
+    const v = n(r.ek?.[e.id]); if (v > 0) d2.push({ ad: e.ad, deger: v });
   }
-  if (!gizli('urunTakip')) for (const g of s.urunGruplari) {
-    const v = g.urunler.reduce((t, u) => t + n(r.urun?.[u.id]?.ciro), 0);
-    if (v > 0) d2.push({ ad: g.ad, deger: v });
-  }
+  const takip = gizli('urunTakip') ? [] : s.urunGruplari.map(g => ({ ad: g.ad, deger: g.urunler.reduce((t, u) => t + n(r.urun?.[u.id]?.ciro), 0), grup: !!tk })).filter(x => x.deger > 0);
+  if (tk && gizli('urunTakip')) { const v = ekDeger(r, s, tk); if (v > 0) d2.push({ ad: tk.ad, deger: v }); }
+  else if (tk) {
+    const top = ekDeger(r, s, tk), altTop = takip.reduce((t, x) => t + x.deger, 0);
+    if (top - altTop >= 1) takip.push({ ad: `${tk.ad} (diğer)`, deger: top - altTop, grup: true }); // elle yazılan toplam ürün takibinden fazlaysa
+    if (takip.length) grup = { ad: tk.ad, toplam: Math.max(top, altTop), uyeler: takip.sort((a, b) => b.deger - a.deger) };
+  } else d2.push(...takip);
   if (!gizli('delist')) { const v = n(r.delist?.satisTutar); if (v > 0) d2.push({ ad: 'Delist', deger: v }); }
   d2.sort((a, b) => b.deger - a.deger);
   if (grup) { // grup tek parça gibi sıralanır, üyeleri yan yana kalır
@@ -131,7 +131,7 @@ export function grafikVerisi(r, s, kampanyalar, magaza = '') {
   const t2 = d2.reduce((t, x) => t + x.deger, 0);
   const n2 = t2 > 0
     ? `Kampanya, Milli Piyango, ek ciro, ürün takibi grupları ve delist satış cirolarının kendi toplamı (${para(t2)}) içindeki payları. Net ciroya oranı değildir.` +
-      (grup ? ` ${grup.ad}, kapsamındaki kalemlerin toplamıdır; ayrıca toplanmaz.` : '')
+      (grup ? ` Kırmızı yay ${grup.ad}: ürün takibi cirolarının toplamı; ayrıca toplanmaz.` : '')
     : 'Kampanya, Milli Piyango, ek ciro, ürün takibi ve delist için ciro girilmedi.';
 
   return {
@@ -143,7 +143,7 @@ export function grafikVerisi(r, s, kampanyalar, magaza = '') {
 }
 
 /* ---------- Çizim ---------- */
-const G = 1080, P = 72, R = 200, IC = 122, SATIR = 54, KUCUK = 0.07;
+const G = 1080, P = 72, R = 200, IC = 122, SATIR = 66, KUCUK = 0.07;
 const CX = G / 2, HALKA_UST = 86, HALKA_ALT = 70;
 
 /** Dokulu dolgu: düz, çapraz çizgi ya da nokta */
@@ -204,20 +204,21 @@ function cizgiEtiketleri(c, l, cy) {
     for (let i = e.length - 1; i >= 0; i--) { const sinir = i === e.length - 1 ? alt : e[i + 1].y - ara; if (e[i].y > sinir) e[i].y = sinir; }
     for (const x of e) {
       const yon = x.sag ? 1 : -1, d = x.d;
-      const ax = CX + Math.cos(d.orta) * (R + 4), ay = cy + Math.sin(d.orta) * (R + 4);
-      const bx = CX + Math.cos(d.orta) * (R + 26), by = cy + Math.sin(d.orta) * (R + 26);
+      const r0 = d.r0 || R + 4, r1 = Math.max(R + 26, r0 + 14);
+      const ax = CX + Math.cos(d.orta) * r0, ay = cy + Math.sin(d.orta) * r0;
+      const bx = CX + Math.cos(d.orta) * r1, by = cy + Math.sin(d.orta) * r1;
       const ux = CX + yon * (R + 66);
-      c.strokeStyle = GRI; c.lineWidth = 1.6;
+      c.strokeStyle = d.kirmizi ? KIRMIZI : GRI; c.lineWidth = 1.6;
       c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineTo(CX + yon * (R + 44), x.y); c.lineTo(ux, x.y); c.stroke();
-      c.fillStyle = SIYAH; c.beginPath(); c.arc(ax, ay, 3, 0, 7); c.fill();
+      c.fillStyle = d.kirmizi ? KIRMIZI : SIYAH; c.beginPath(); c.arc(ax, ay, 3, 0, 7); c.fill();
       const tx = ux + yon * 10, yz = yuzdeYaz(d.p), maxW = (x.sag ? G - 18 - tx : tx - 18);
       c.font = `700 23px ${HN}`; const yw = c.measureText(yz).width;
-      c.font = `${d.vurgu ? 700 : 500} 21px ${HN}`; const adK = kisalt(c, kisaAd(d.ad), maxW - yw - 10);
+      c.font = `${d.vurgu || d.kirmizi ? 700 : 500} 21px ${HN}`; const adK = kisalt(c, d.kirmizi ? tr(d.ad) : kisaAd(d.ad), maxW - yw - 10);
       const aw = c.measureText(adK).width;
       c.textAlign = 'left'; c.textBaseline = 'middle';
       const bas = x.sag ? tx : tx - aw - 10 - yw;
-      c.fillStyle = d.vurgu ? YESIL : GRI; c.fillText(adK, bas, x.y);
-      c.font = `700 23px ${HN}`; c.fillStyle = d.vurgu ? YESIL : SIYAH; c.fillText(yz, bas + aw + 10, x.y);
+      c.fillStyle = d.kirmizi ? KIRMIZI : d.vurgu ? YESIL : GRI; c.fillText(adK, bas, x.y);
+      c.font = `700 23px ${HN}`; c.fillStyle = d.kirmizi ? KIRMIZI : d.vurgu ? YESIL : SIYAH; c.fillText(yz, bas + aw + 10, x.y);
       c.textBaseline = 'alphabetic';
     }
   }
@@ -251,14 +252,17 @@ function blokCiz(c, b, y) {
       c.fillStyle = koyu ? '#fff' : SIYAH; c.fillText(t, x, yy + 1);
       c.textBaseline = 'alphabetic';
     }
-    const gu = b.dilimler.filter(d => d.grup);
-    if (gu.length && gu.length < b.dilimler.length) { // grubun dış kenarında kapsam yayı
-      const bas = gu[0].orta - gu[0].p * Math.PI, son = gu.at(-1).orta + gu.at(-1).p * Math.PI;
-      c.strokeStyle = SIYAH; c.lineWidth = 7; c.lineCap = 'butt';
-      c.beginPath(); c.arc(CX, cy, R + 13, bas + 0.012, son - 0.012); c.stroke();
-      for (const a of [bas + 0.012, son - 0.012]) { c.lineWidth = 3; c.beginPath(); c.moveTo(CX + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4)); c.lineTo(CX + Math.cos(a) * (R + 17), cy + Math.sin(a) * (R + 17)); c.stroke(); }
+    const gu = b.dilimler.filter(d => d.grup), etiketler = b.dilimler.filter(d => d.p < KUCUK);
+    if (gu.length) { // MacroStars kapsamı: ürün takibi dilimlerinin dışında ince kırmızı yay + dışarıda yüzde
+      const tam = gu.length === b.dilimler.length;
+      const bas = tam ? -Math.PI / 2 : gu[0].orta - gu[0].p * Math.PI, son = tam ? Math.PI * 1.5 : gu.at(-1).orta + gu.at(-1).p * Math.PI;
+      const pay = tam ? 0 : 0.014, RY = R + 12;
+      c.strokeStyle = KIRMIZI; c.lineWidth = 4.5; c.lineCap = 'round';
+      c.beginPath(); c.arc(CX, cy, RY, bas + pay, son - pay); c.stroke(); c.lineCap = 'butt';
+      const gp = gu.reduce((t, d) => t + d.p, 0);
+      etiketler.push({ ad: b.grup.ad, p: gp, orta: (bas + son) / 2, kirmizi: true, r0: RY + 3 });
     }
-    cizgiEtiketleri(c, b.dilimler.filter(d => d.p < KUCUK), cy);
+    cizgiEtiketleri(c, etiketler, cy);
   } else {
     c.beginPath(); c.arc(CX, cy, R, 0, Math.PI * 2); c.fillStyle = '#F4F4F5'; c.fill();
   }
@@ -275,15 +279,16 @@ function blokCiz(c, b, y) {
   c.fillStyle = SIYAH; c.fillRect(P, ly - 2, G - 2 * P, 2);
   const liste = satirlar(c, b);
   for (const { d, s, h, baslik: gb } of liste) {
-    if (gb) { // grup başlığı: ▲ MACROSTARS · toplam · grubun payı; altındaki kalemler siyah çizgiyle çevrilir
+    if (gb) { // grup başlığı (kırmızı): ▲ MACROSTARS · ÜRÜN TAKİBİ TOPLAMI; altındaki kalemler kırmızı çizgiyle çevrilir
       const g = b.grup, gp = toplam > 0 ? g.toplam / toplam : 0;
-      c.fillStyle = SIYAH; c.beginPath(); c.moveTo(P, ly + 38); c.lineTo(P + 9, ly + 22); c.lineTo(P + 18, ly + 38); c.closePath(); c.fill();
-      aralikli(c, tr(g.ad), P + 30, ly + 38, 23, 3, SIYAH, 700);
-      aralikli(c, 'TOPLAM', P + 34 + c.measureText('').width + aralikGen(c, tr(g.ad), 23, 3) + 18, ly + 37, 15, 2.5, GRI, 600);
-      c.font = `700 26px ${HN}`; c.textAlign = 'right'; c.fillStyle = SIYAH; c.fillText(yuzdeYaz(gp), G - P, ly + 38);
-      c.font = `700 23px ${HN}`; c.fillText(para(g.toplam), G - P - 110, ly + 38); c.textAlign = 'left';
-      const son = liste.reduce((t, x, i) => (x.d?.grup ? i : t), 0), yuk = liste.slice(liste.findIndex(x => x.baslik) + 1, son + 1).reduce((t, x) => t + x.h, 0);
-      c.fillRect(P + 7, ly + GRUP_BASLIK, 4, yuk - 10);
+      c.fillStyle = KIRMIZI; c.beginPath(); c.moveTo(P, ly + 40); c.lineTo(P + 9, ly + 24); c.lineTo(P + 18, ly + 40); c.closePath(); c.fill();
+      const aw = aralikli(c, tr(g.ad), P + 30, ly + 40, 23, 3, KIRMIZI, 700);
+      aralikli(c, 'ÜRÜN TAKİBİ TOPLAMI', P + 30 + aw + 16, ly + 39, 14, 2.5, GRI, 600);
+      c.font = `700 26px ${HN}`; c.textAlign = 'right'; c.fillStyle = KIRMIZI; c.fillText(yuzdeYaz(gp), G - P, ly + 40);
+      c.font = `700 23px ${HN}`; c.fillText(para(g.toplam), G - P - 110, ly + 40); c.textAlign = 'left';
+      const ilk = liste.findIndex(x => x.baslik), son = liste.reduce((t, x, i) => (x.d?.grup ? i : t), 0);
+      const yuk = liste.slice(ilk + 1, son + 1).reduce((t, x) => t + x.h, 0);
+      c.fillStyle = KIRMIZI; c.fillRect(P + 7, ly + GRUP_BASLIK - 4, 3, yuk - 6);
       ly += h;
       continue;
     }
@@ -292,6 +297,11 @@ function blokCiz(c, b, y) {
     if (d.renk === CIZGI) { c.strokeStyle = ACIK; c.lineWidth = 1.5; c.strokeRect(P + gx + .75, ly + 15.75, 24.5, 24.5); }
     c.font = `${d.vurgu ? 700 : 500} 25px ${HN}`; c.textAlign = 'left'; c.fillStyle = d.vurgu ? YESIL : SIYAH;
     s.forEach((t, i) => c.fillText(t, P + gx + 42, ly + 37 + i * 30));
+    { // yüzde çubuğu
+      const bx = P + gx + 42, bw = G - P - 250 - bx, byy = ly + h - 17;
+      c.fillStyle = '#EFEFF0'; c.fillRect(bx, byy, bw, 6);
+      c.fillStyle = d.grup ? KIRMIZI : d.vurgu ? YESIL : d.renk === CIZGI ? ACIK : SIYAH; c.fillRect(bx, byy, Math.max(3, bw * p), 6);
+    }
     c.font = `700 26px ${HN}`; c.textAlign = 'right'; c.fillStyle = d.vurgu ? YESIL : SIYAH;
     c.fillText(yuzdeYaz(p), G - P, ly + 37);
     c.font = `400 23px ${HN}`; c.fillStyle = GRI;
@@ -307,7 +317,6 @@ function blokCiz(c, b, y) {
   return y + blokYuksekligi(c, b);
 }
 
-const aralikGen = (c, t, px, harf) => { c.font = `700 ${px}px ${HN}`; return [...t].reduce((s, h) => s + c.measureText(h).width + harf, -harf); };
 let logo;
 function ucgenCiz(c, x, y, k, renk) { // Macrocenter ▲ işareti
   c.fillStyle = renk; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x + k / 2, y); c.lineTo(x + k, y + k); c.closePath(); c.fill();
@@ -315,6 +324,22 @@ function ucgenCiz(c, x, y, k, renk) { // Macrocenter ▲ işareti
 function logoAl() {
   return logo ??= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/logo_siyah.png'; });
 }
+
+/** Kapanış bandı (170px): ▲ MACROBUSINESS · A WEB APPLICATION | FOUNDER · MUHAMMET ALİ CEYLAN */
+export function kapanisBandi(c, by) {
+  const BANT = 170;
+  // kapanış bandı: MACROBUSINESS ve kurucu imzası (WhatsApp sıkıştırmasında da okunur boyutta)
+  c.fillStyle = SIYAH; c.fillRect(0, by, G, BANT);
+  const orta = by + BANT / 2;
+  ucgenCiz(c, P, orta - 22, 18, '#fff');
+  baslik(c, 'MACROBUSINESS', P + 28, orta + 4, 46, 'left', '#fff');
+  aralikli(c, 'A WEB APPLICATION', P, orta + 42, 16, 4, '#8A8B90', 600);
+  c.fillStyle = '#3A3B3F'; c.fillRect(G / 2 + 60, orta - 42, 1.5, 84);
+  aralikli(c, 'FOUNDER', G - P, orta - 14, 16, 5, '#8A8B90', 600, 'right');
+  baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, orta + 30, 36, 'right', '#fff');
+}
+// karne gibi diğer görseller aynı dili kullansın
+export const cizim = { baslik, aralikli, sar, kisalt, tr, logoAl, ucgenCiz, HN, G, P, renk: { SIYAH, GRI, ACIK, CIZGI, YESIL, KIRMIZI } };
 
 /** Görseli çizer; canvas döner */
 export async function grafikCiz(v, canvas = document.createElement('canvas')) {
@@ -337,16 +362,7 @@ export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   y += 44; c.fillStyle = CIZGI; c.fillRect(P, y, G - 2 * P, 2); y += 56;
   y = blokCiz(c, v.iki, y);
 
-  // kapanış bandı: MACROBUSINESS ve kurucu imzası (WhatsApp sıkıştırmasında da okunur boyutta)
-  const BANT = 170, by = canvas.height - BANT;
-  c.fillStyle = SIYAH; c.fillRect(0, by, G, BANT);
-  const orta = by + BANT / 2;
-  ucgenCiz(c, P, orta - 22, 18, '#fff');
-  baslik(c, 'MACROBUSINESS', P + 28, orta + 4, 46, 'left', '#fff');
-  aralikli(c, 'A WEB APPLICATION', P, orta + 42, 16, 4, '#8A8B90', 600);
-  c.fillStyle = '#3A3B3F'; c.fillRect(G / 2 + 60, orta - 42, 1.5, 84);
-  aralikli(c, 'FOUNDER', G - P, orta - 14, 16, 5, '#8A8B90', 600, 'right');
-  baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, orta + 30, 36, 'right', '#fff');
+  kapanisBandi(c, canvas.height - 170);
   return canvas;
 }
 

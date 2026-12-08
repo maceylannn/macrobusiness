@@ -6,6 +6,7 @@ import * as kampanya from './kampanya.js';
 import * as hatirlat from './hatirlat.js';
 import * as notlar from './notlar.js';
 import * as afis from './afis.js';
+import { ciroYetkisi, kilitEkrani, oturumDugmesi, rol, girisEkrani } from './yetki.js';
 
 yukle();
 
@@ -27,7 +28,10 @@ export function git(yol, param) {
     $('#ust-sag').innerHTML = '';
     g.innerHTML = '';
     $$('body > .eylem-bar').forEach(e => e.remove());
-    GORUNUMLER[yol].goster(g, param);
+    if (!rol()) { if (!$('#giris-ekran')) girisEkrani(); } // girişsiz açılmaz (bir kez giriş yeterli)
+    else if (yol === 'ciro' && !ciroYetkisi()) kilitEkrani(g); // Ciro yalnızca yönetici ve admin
+    else GORUNUMLER[yol].goster(g, param);
+    oturumDugmesi();
     eylemTasi(g);
     void g.offsetWidth; g.classList.add('giris');
     if (!ilk) window.scrollTo({ top: 0 });
@@ -52,7 +56,7 @@ if (window.visualViewport) {
 }
 document.addEventListener('focusout', sayiBicimle);
 window.MB = { git };
-git(location.hash.slice(1) || 'ciro');
+git(location.hash.slice(1) || (ciroYetkisi() ? 'ciro' : 'kampanya'));
 setInterval(rozetGuncelle, 60000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -2,6 +2,8 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, bugun, tarihYazi, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
 import { kestirmeCalistir } from './kestirme.js';
+import { karneAc } from './karne.js';
+import { ciroYetkisi } from './yetki.js';
 
 export function kampanyaDurum(c, t = bugun()) {
   if (c.bas && t < c.bas) return 'gelecek';
@@ -43,6 +45,7 @@ export function kampanyaDuzenle(c, bitince) {
   altSayfa({
     baslik: yeni ? 'Yeni Kampanya' : 'Kampanya',
     govde: `<form id="kf" autocomplete="off">
+      ${!yeni && ciroYetkisi() ? `<button type="button" class="btn ${kampanyaDurum(c) === 'bitti' ? '' : 'ikincil'} blok karne-btn" id="kf-karne">${IKON.grafik || IKON.pdf} Kampanya karnesi${kampanyaDurum(c) === 'bitti' ? '' : ' · şimdiye kadar'}</button>` : ''}
       <label class="alan"><span>Kampanya adı (mesajda "… Ciro" olarak yazılır)</span><input name="ad" value="${esc(c.ad)}" placeholder="ör. Caffarel Çikolata %20" required></label>
       <div class="izgara" style="margin-top:10px">
         <label class="alan"><span>Başlangıç</span><input type="date" name="bas" value="${c.bas || ''}"></label>
@@ -121,6 +124,7 @@ export function kampanyaDuzenle(c, bitince) {
     if (!k[t]) { bildir('Tarih girin'); return; }
     kestirmeCalistir({ baslik: `${onEk}: ${k.ad}`, zaman: `${k[t]}T${k.saat}`, not: k.not });
   };
+  $('#kf-karne')?.addEventListener('click', () => { altKapat(); setTimeout(() => karneAc(c), 360); });
   $('#kf-hat-bas').onclick = () => hatirlat('bas', 'Kampanya başlıyor');
   $('#kf-hat-bit').onclick = () => hatirlat('bit', 'Kampanya son gün');
   $('#kf-afis').onclick = () => {

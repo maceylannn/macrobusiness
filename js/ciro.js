@@ -5,6 +5,7 @@ import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml,
 import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri, ekToplamKalem, ekDeger } from './rapor.js';
 import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
+import { adminMi } from './yetki.js';
 import { grafikVerisi, grafikCiz, grafikBlob } from './grafik.js';
 
 let tarih = bugun();
@@ -72,9 +73,9 @@ export function goster(g) {
   rapor = raporAl(tarih);
   $('#ust-sag').innerHTML = `
     <button class="ikon-btn" id="c-gecmis" aria-label="Geçmiş">${IKON.gecmis}</button>
-    <button class="ikon-btn" id="c-ayar" aria-label="Şablon ayarları">${IKON.ayar}</button>`;
+    ${adminMi() ? `<button class="ikon-btn" id="c-ayar" aria-label="Şablon ayarları">${IKON.ayar}</button>` : ''}`;
   $('#c-gecmis').onclick = gecmis;
-  $('#c-ayar').onclick = () => sablonAyarlari(() => goster(temizle(g)));
+  $('#c-ayar')?.addEventListener('click', () => sablonAyarlari(() => goster(temizle(g))));
 
   const bolumHtml = {
     ozet: () => `
@@ -96,15 +97,15 @@ export function goster(g) {
       const kutu = e => `<div>${alan('ek.' + e.id, e.ad + ' Ciro', '₺')}${etki(e)}</div>`;
       const tk = ekToplamKalem(s);
       if (!tk) return bolumKutu('Ek Ciro', 'ciroya etki', `<div class="izgara">${s.ekCiro.map(kutu).join('')}</div>`);
-      // Toplam kalem (ör. MacroStars): alt kalemlerin toplamı, otomatik ya da elle
-      const oto = !rapor.ekElle;
+      // Toplam kalem (ör. MacroStars): ürün takibi cirolarının toplamı, otomatik ya da elle
+      const oto = !rapor.ekElle, digerleri = s.ekCiro.filter(e => e.id !== tk.id);
       return bolumKutu('Ek Ciro', 'ciroya etki', `
         <label class="alan ${oto ? 'oto' : ''}" id="ek-toplam-alan"><span>${esc(tk.ad)} Ciro · <u id="ek-mod">${oto ? 'otomatik' : 'elle'}</u></span>
-          <input data-k="ek.${tk.id}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(girdi(oku('ek.' + tk.id)))}" ${oto ? 'readonly' : ''}><i class="birim">₺</i></label>${etki(tk)}
-        <div class="ek-kapsam"><p class="ek-kapsam-et">${esc(tk.ad)} kapsamındaki kalemler${oto ? ' · toplamı yukarıya yazılır' : ''}</p>
-          <div class="izgara">${s.ekCiro.filter(e => e.id !== tk.id).map(kutu).join('')}</div></div>`);
+          <input data-k="ek.${tk.id}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(girdi(oku('ek.' + tk.id)))}" ${oto ? 'readonly' : ''}><i class="birim">₺</i></label>
+        <p class="ipucu" style="margin:6px 2px 0">${oto ? 'Aşağıdaki ürün takibi cirolarının toplamı' : 'Elle yazılıyor · otomatiğe dönmek için "elle"ye dokunun'}${tk.etki ? ` · Etki: <b data-ek="${tk.id}">—</b>` : ''}</p>
+        ${digerleri.length ? `<div class="izgara" style="margin-top:12px">${digerleri.map(kutu).join('')}</div>` : ''}`);
     },
-    urunTakip: () => s.urunGruplari.filter(x => x.urunler.length).map(gr => bolumKutu(gr.ad, 'ürün takibi', gr.urunler.map(u => urunKutu('urun', u)).join(''))).join(''),
+    urunTakip: () => s.urunGruplari.filter(x => x.urunler.length).map(gr => bolumKutu(gr.ad, ekToplamKalem(s) ? `ürün takibi · <b class="ms-et">${esc(ekToplamKalem(s).ad)}</b>` : 'ürün takibi', gr.urunler.map(u => urunKutu('urun', u)).join(''))).join(''),
     delist: () => bolumKutu('Delist', '', `<div class="izgara">${alan('delist.satisAdet', 'Satış', 'Adet')}${alan('delist.satisTutar', 'Satış Tutarı', '₺')}${alan('delist.kalanAdet', 'Kalan Stok', 'Adet')}${alan('delist.kalanTutar', 'Kalan Tutar', '₺')}</div>`),
     kapanis: () => bolumKutu('Kapanış', '', `<label class="alan"><span>Mesaj sonu</span><textarea data-kapanis rows="2">${esc(rapor.kapanis ?? s.kapanis)}</textarea></label>`),
     gerceklesen: () => '',
