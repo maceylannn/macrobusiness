@@ -429,7 +429,7 @@ body.giris-acik{overflow:hidden}
 .ge-yasal{margin:8px 0 0;font-size:11.5px;line-height:1.55;color:#8A8B90}
 /* Panel: kişiler */
 .kisi-liste{margin-bottom:14px}
-.kisi{display:grid;grid-template-columns:auto auto 1fr auto auto;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--cizgi);transition:opacity .3s,transform .3s var(--egri)}
+.kisi{display:grid;grid-template-columns:auto auto 1fr auto auto auto;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--cizgi);transition:opacity .3s,transform .3s var(--egri)}
 .kisi b{font-size:16px}.kisi small{color:var(--acik);font-size:11px}
 .kisi.yeni{animation:kisiYeni 1.2s var(--egri)}
 @keyframes kisiYeni{0%{background:#F4F4F5;transform:translateX(-8px);opacity:0}30%{opacity:1;transform:none}100%{background:transparent}}
@@ -442,3 +442,35 @@ body.giris-acik{overflow:hidden}
 .kisi-ekle .segment{margin-bottom:10px}
 .rol-rozet.kullanici{background:#fff;color:var(--siyah);border:1.5px solid var(--siyah)}
 .oturum-btn[hidden]{display:none}
+
+/* Bölüm temizle + geri al */
+.bb-sag{display:flex;align-items:center;gap:10px}
+.temizle-btn{display:inline-flex;align-items:center;gap:5px;background:none;border:1px solid var(--cizgi);padding:5px 9px 5px 7px;font-size:10.5px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--gri);transition:color .2s,border-color .2s,transform .15s}
+.temizle-btn:active{transform:scale(.95);color:var(--siyah);border-color:var(--siyah)}
+.temizle-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.temizle-kap{display:flex;justify-content:flex-end;margin:14px 0 8px}
+.temizlendi input{animation:temizlendi .9s var(--egri)}
+@keyframes temizlendi{0%{background:#fff3c4}100%{}}
+.geri-al{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));z-index:70;display:flex;align-items:center;gap:16px;background:var(--siyah);color:#fff;padding:10px 10px 10px 16px;font-size:14.5px;transform:translate(-50%,24px);opacity:0;transition:.35s var(--egri);white-space:nowrap}
+.geri-al.goster{transform:translate(-50%,0);opacity:1}
+.geri-al button{background:#fff;color:var(--siyah);border:0;padding:8px 12px;font-weight:700;font-size:12px;letter-spacing:1.4px;text-transform:uppercase}
+
+/* Kişi bazlı yetkiler */
+.kisi [data-yetki]{position:relative}
+.kisi [data-yetki].ozel::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#B5121B;box-shadow:0 0 0 2px #fff}
+.kisi [data-yetki][aria-expanded="true"]{background:var(--siyah);color:#fff}
+.yetki-duzen .yetki-ic{padding:6px 0 14px;border-bottom:1px solid var(--cizgi)}
+.yetki-sec{display:flex;align-items:center;gap:12px;padding:9px 2px;font-size:15px}
+.yetki-sec input{position:absolute;opacity:0;pointer-events:none}
+.yetki-sec i{flex:none;width:40px;height:24px;border-radius:12px;background:var(--cizgi);position:relative;transition:background .3s var(--egri)}
+.yetki-sec i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .3s var(--egri)}
+.yetki-sec input:checked+i{background:var(--siyah)}
+.yetki-sec input:checked+i::after{transform:translateX(16px)}
+.yetki-sec input:focus-visible+i{outline:2px solid var(--siyah);outline-offset:2px}
+.yetki-sec small{margin-left:auto;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#B5121B}
+.yetki-duzen .yatay{gap:8px;margin-top:6px}.yetki-duzen .yatay .btn{flex:1}
+.yetki-duzen .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.yetki-cipler{display:flex;flex-wrap:wrap;gap:6px}
+.yetki-cip{font-size:12px;padding:6px 10px;border:1px solid var(--cizgi);color:var(--acik);text-decoration:line-through}
+.yetki-cip.var{border-color:var(--siyah);color:var(--siyah);text-decoration:none}
+.bolum-baslik{gap:12px}

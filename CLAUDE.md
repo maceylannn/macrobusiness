@@ -32,6 +32,9 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Kampanya karnesi (`js/karne.js`, yalnız ciro yetkilisi): kampanya düzenleme sayfasından; tarih aralığındaki raporlardan toplam ciro, etki, satış, en iyi gün, stok erimesi, günlük çubuklar, ürün bazında; PNG paylaşım. Çizim yardımcıları `grafik.js` › `cizim`, `kapanisBandi`.
 - Notlarda sesle yazma (`js/dikte.js`, Web Speech API, tr-TR): "Sesle yaz" ve listede "Sesli not". Desteklenmezse klavye dikte tuşuna yönlendirir.
 
+- Kişi bazlı yetkiler: `YETKI` (ciro, sablon, kampanya, hatirlat, notlar, afis); rol varsayılanı `VARSAYILAN`, admin panelinde kişi satırındaki anahtar simgesiyle kişiye özel liste (`kisiler.y`; kırmızı nokta = özel). Davet kodu yetkileri harflerle taşır (`y:"ckhna"`); güncellemeyi kişi Panel › "Güncelleme kodu"na yapıştırır. Sekme erişimi `yetkili(yol)`, şablon dişlisi `sablonYetkisi()`.
+- Ciro: her bölüm başlığında "Temizle" (yalnızca o günün o bölümünü siler, 6 sn "Geri al"); şablon ve diğer günler etkilenmez. Hiçbir zaman otomatik silme yok. Tarih elle seçilmediyse ekran her açılışta bugünün raporuna geçer (dünkü rapor Geçmiş'te durur).
+
 ## Hesaplar
 - Gerçekleşen = net ÷ hedef. Ortalama sepet = net ÷ müşteri (otomatik; elle değiştirilebilir).
 - Kampanya ciroya etki = kampanya cirosu ÷ net ciro.

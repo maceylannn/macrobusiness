@@ -38,7 +38,32 @@ export function kisiler() {
 export const oturum = () => { const o = oku(OTURUM, null); return o && kisiler()[o.sicil]?.rol === o.rol ? o : null; };
 export const rol = () => oturum()?.rol || null;
 export const adminMi = () => rol() === 'admin';
-export const ciroYetkisi = () => rol() === 'admin' || rol() === 'yonetici';
+
+/* ---------- Kişi bazlı yetkiler ---------- */
+// Her yetkinin davet kodundaki tek harfi. Rol varsayılanı admin tarafından kişi kişi açılıp kapatılabilir.
+export const YETKI = {
+  ciro: { ad: 'Ciro girişi', h: 'c' }, sablon: { ad: 'Şablon ayarları & yedek', h: 's' },
+  kampanya: { ad: 'Kampanya', h: 'k' }, hatirlat: { ad: 'Hatırlat', h: 'h' }, notlar: { ad: 'Notlar', h: 'n' }, afis: { ad: 'Afiş', h: 'a' },
+};
+const VARSAYILAN = { yonetici: ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis'], kullanici: ['kampanya', 'hatirlat', 'notlar', 'afis'] };
+/** Kişinin geçerli yetki listesi (admin: hepsi) */
+export function kisiYetkileri(sicil) {
+  const u = kisiler()[sicil]; if (!u) return [];
+  if (u.rol === 'admin') return Object.keys(YETKI);
+  return Array.isArray(u.y) ? u.y.filter(k => YETKI[k]) : VARSAYILAN[u.rol];
+}
+export const yetkili = k => { const o = oturum(); return !!o && kisiYetkileri(o.sicil).includes(k); };
+export const ciroYetkisi = () => yetkili('ciro');
+export const sablonYetkisi = () => yetkili('sablon');
+/** Bu oturumda açılabilecek ilk sekme */
+export const ilkSekme = () => ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis'].find(yetkili) || 'kampanya';
+function yetkiAyarla(sicil, liste) {
+  const l = oku(KISILER, {}), u = kisiler()[sicil]; if (!u || u.rol === 'admin') return;
+  const ozel = [...liste].sort().join() !== [...VARSAYILAN[u.rol]].sort().join();
+  l[sicil] = { ...(l[sicil] || { rol: u.rol }), rol: u.rol };
+  if (ozel) l[sicil].y = Object.keys(YETKI).filter(k => liste.includes(k)); else delete l[sicil].y;
+  yaz(KISILER, l);
+}
 
 async function ozet(sicil, sifre) {
   const enc = new TextEncoder();
@@ -101,6 +126,7 @@ export function davetKodu(sicil) {
   const u = kisiler()[sicil]; if (!u) return null;
   const v = { s: sicil, r: u.rol === 'yonetici' ? 'y' : 'k' };
   if (u.rol === 'yonetici') v.o = (oku(SIFRE, {})[sicil] || u.ozet).slice(0, 32);
+  if (Array.isArray(u.y)) v.y = u.y.map(k => YETKI[k]?.h || '').join('');
   return 'MB-' + b64(JSON.stringify(v));
 }
 /** Davet kodunu bu cihaza işler. {sicil, rol} ya da hata metni döner */
@@ -111,7 +137,8 @@ export function davetIsle(metin) {
     const v = JSON.parse(b64coz(m[0].slice(3)));
     const sicil = String(v.s || '').replace(/\D/g, ''), r = v.r === 'y' ? 'yonetici' : v.r === 'k' ? 'kullanici' : null;
     if (!sicil || !r || YERLESIK[sicil]?.rol === 'admin' || (r === 'yonetici' && !/^[0-9a-f]{32}$/.test(v.o || ''))) throw 0;
-    const l = oku(KISILER, {}); l[sicil] = { rol: r, ...(v.o ? { ozet: v.o } : {}), eklenme: Date.now() }; yaz(KISILER, l);
+    const y = typeof v.y === 'string' ? Object.keys(YETKI).filter(k => v.y.includes(YETKI[k].h)) : null;
+    const l = oku(KISILER, {}); l[sicil] = { rol: r, ...(v.o ? { ozet: v.o } : {}), ...(y ? { y } : {}), eklenme: Date.now() }; yaz(KISILER, l);
     const sif = oku(SIFRE, {}); delete sif[sicil]; yaz(SIFRE, sif);
     yaz(SILINEN, oku(SILINEN, []).filter(x => x !== sicil));
     return { sicil, rol: r };
@@ -119,7 +146,8 @@ export function davetIsle(metin) {
 }
 async function davetPaylas(sicil) {
   const k = davetKodu(sicil), u = kisiler()[sicil]; if (!k) return;
-  const metin = `MacroBusiness davetiniz\nSicil: ${sicil} · ${ROL_AD[u.rol]}\n\n1) Uygulamayı açın: https://maceylannn.github.io/macrobusiness/\n2) Giriş ekranında "Davet kodum var"a dokunun ve bu mesajı yapıştırın\n3) Sicilinizle giriş yapın${u.rol === 'yonetici' ? ' (şifreniz size ayrıca iletilecek)' : ''}\n\n${k}`;
+  const yt = kisiYetkileri(sicil).map(k => YETKI[k].ad).join(', ');
+  const metin = `MacroBusiness davetiniz\nSicil: ${sicil} · ${ROL_AD[u.rol]}\nYetkiler: ${yt}\n\n1) Uygulamayı açın: https://maceylannn.github.io/macrobusiness/\n2) Giriş ekranında "Davet kodum var"a dokunun ve bu mesajı yapıştırın\n3) Sicilinizle giriş yapın${u.rol === 'yonetici' ? ' (şifreniz size ayrıca iletilecek)' : ''}\n(Zaten giriş yaptıysanız: sağ üstteki kişi simgesi › "Güncelleme kodu" bölümüne yapıştırın.)\n\n${k}`;
   try { if (navigator.share) { await navigator.share({ text: metin }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   kopyala(metin);
 }
@@ -128,6 +156,7 @@ async function davetPaylas(sicil) {
 const KILIT_IKON = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const KISI_IKON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 const PAYLAS_IKON = '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v8h14v-8"/></svg>';
+const ANAHTAR_IKON = '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg>';
 const SIL_IKON = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 /** Üst çubuktaki oturum düğmesi */
@@ -214,7 +243,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     if (h) { hata(h); f.sifre.value = ''; return; }
     el.classList.add('basarili');
     bildir(`Hoş geldiniz · ${ROL_AD[rol()]}`);
-    setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git(location.hash.slice(1) || (ciroYetkisi() ? 'ciro' : 'kampanya')); }, 380);
+    setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git(location.hash.slice(1) || ilkSekme()); }, 380);
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
   $('#ge-davet-ac', el).onclick = () => { const k = $('#ge-davet-kap', el); k.classList.toggle('acik'); if (k.classList.contains('acik')) setTimeout(() => $('#ge-davet', el).focus(), 300); };
@@ -235,7 +264,7 @@ export function panel() {
   const tarih = t => new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const kisiListe = () => Object.entries(kisiler()).sort(([, a], [, b]) => ['admin', 'yonetici', 'kullanici'].indexOf(a.rol) - ['admin', 'yonetici', 'kullanici'].indexOf(b.rol))
     .map(([s, u]) => `<div class="kisi" data-sicil="${esc(s)}"><b>${esc(s)}</b><span class="rol-cip ${u.rol}">${ROL_AD[u.rol].split(' ·')[0]}</span>${u.yerlesik ? '<small>yerleşik</small>' : '<small></small>'}
-      ${u.rol === 'admin' ? '' : `<button type="button" class="ikon-btn" data-davet="${esc(s)}" aria-label="Davet kodunu paylaş">${PAYLAS_IKON}</button><button type="button" class="ikon-btn" data-cikar="${esc(s)}" aria-label="Çıkar">${SIL_IKON}</button>`}</div>`).join('');
+      ${u.rol === 'admin' ? '' : `<button type="button" class="ikon-btn ${Array.isArray(u.y) ? 'ozel' : ''}" data-yetki="${esc(s)}" aria-label="Yetkiler${Array.isArray(u.y) ? ' (özel)' : ''}" aria-expanded="false">${ANAHTAR_IKON}</button><button type="button" class="ikon-btn" data-davet="${esc(s)}" aria-label="Davet kodunu paylaş">${PAYLAS_IKON}</button><button type="button" class="ikon-btn" data-cikar="${esc(s)}" aria-label="Çıkar">${SIL_IKON}</button>`}</div>`).join('');
   const kayitlar = oku(KAYIT, []);
   altSayfa({
     baslik: admin ? 'Admin Paneli' : ROL_AD[o.rol],
@@ -250,7 +279,8 @@ export function panel() {
           <button class="btn blok" style="margin-top:10px">Ekle ve davet kodunu paylaş</button>
         </form>
         <p class="ipucu">Eklenen kişi bu telefonda hemen girebilir. Kendi telefonunda girebilmesi için davet kodunu bir kez yapıştırması yeterlidir. Çıkarma bu telefonda geçerlidir.</p></div>
-      <div class="bolum"><div class="bolum-baslik"><h2>Yetkiler</h2><span class="etiket">özet</span></div>
+      <div class="bolum"><div class="bolum-baslik"><h2>Yetkiler</h2><span class="etiket">varsayılan</span></div>
+        <p class="ipucu" style="margin-top:0">Kişi listesindeki anahtar simgesiyle her sicile ayrı yetki verip alabilirsiniz; kırmızı noktalı anahtar özel yetkili kişidir. Değişikliği kişinin kendi telefonuna iletmek için "Telefonuna ilet"e dokunun.</p>
         <table class="yetki-tablo"><tr><th></th><th>Ciro</th><th>Şablon & yedek</th><th>Diğer sekmeler</th></tr>
           <tr><td><b>Admin</b></td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><td><b>Yönetici</b></td><td>✓</td><td>—</td><td>✓</td></tr>
@@ -259,6 +289,11 @@ export function panel() {
         <button type="button" class="btn ikincil blok" id="pn-sablon">Şablon ayarları & yedek</button></div>
       <div class="bolum"><div class="bolum-baslik"><h2>Bu cihazdaki girişler</h2><span class="etiket">son ${Math.min(kayitlar.length, 30)}</span></div>
         <div class="giris-liste">${kayitlar.map(k => `<div><b>${esc(k.sicil)}</b><span>${ROL_AD[k.rol] || k.rol}</span><i>${tarih(k.zaman)}</i></div>`).join('') || '<p class="ipucu">Kayıt yok</p>'}</div></div>` : ''}
+      ${!admin ? `<div class="bolum"><div class="bolum-baslik"><h2>Yetkilerim</h2><span class="etiket">bu cihazda</span></div>
+        <div class="yetki-cipler">${Object.keys(YETKI).map(k => `<span class="yetki-cip ${kisiYetkileri(o.sicil).includes(k) ? 'var' : ''}">${YETKI[k].ad}</span>`).join('')}</div>
+        <button type="button" class="ge-davet-ac" id="pn-kod-ac" style="padding-bottom:4px">Güncelleme kodu</button>
+        <div class="ge-acilir" id="pn-kod-kap"><div><label class="alan"><span>Admin'in gönderdiği kod (mesajın tamamı)</span><textarea id="pn-kod" rows="2" placeholder="MB-…"></textarea></label>
+          <button type="button" class="btn ikincil blok" id="pn-kod-isle" style="margin-top:10px">Kodu uygula</button></div></div></div>` : ''}
       ${o.rol !== 'kullanici' ? `<div class="bolum"><div class="bolum-baslik"><h2>Şifre değiştir</h2><span class="etiket">bu cihazda</span></div>
         <form id="pn-sifre" autocomplete="off">
           <label class="alan"><span>Mevcut şifre</span><input name="eski" type="password" autocomplete="current-password"></label>
@@ -284,6 +319,14 @@ export function panel() {
     const { sablonAyarlari } = await import('./ayarlar.js');
     altKapat(); setTimeout(() => sablonAyarlari(() => window.MB.git(location.hash.slice(1) || 'ciro')), 360);
   });
+  $('#pn-kod-ac')?.addEventListener('click', () => $('#pn-kod-kap').classList.toggle('acik'));
+  $('#pn-kod-isle')?.addEventListener('click', () => {
+    const r = davetIsle($('#pn-kod').value);
+    if (typeof r === 'string') { bildir(r); return; }
+    if (r.sicil !== o.sicil) { bildir(`Kod ${r.sicil} sicili için kaydedildi`); return; }
+    altKapat(); oturumDugmesi(); bildir('Yetkiler güncellendi');
+    setTimeout(() => oturum() ? window.MB.git(location.hash.slice(1) || ilkSekme()) : girisEkrani(), 360);
+  });
   if (!admin) return;
   // kişi ekle / çıkar / davet
   let yeniRol = 'kullanici';
@@ -308,7 +351,36 @@ export function panel() {
     bildir(`${sicil} eklendi · ${ROL_AD[yeniRol]}`);
     davetPaylas(sicil);
   };
+  // kişi bazlı yetki düzenleyici (satırın altında açılır)
+  const yetkiAc = (sicil, btn) => {
+    const satir = btn.closest('.kisi'), acik = satir.nextElementSibling?.classList.contains('yetki-duzen');
+    $$('#pn-kisiler .yetki-duzen').forEach(x => { x.classList.remove('acik'); setTimeout(() => x.remove(), 380); });
+    $$('#pn-kisiler [data-yetki]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    if (acik) return;
+    const u = kisiler()[sicil];
+    const d = document.createElement('div'); d.className = 'yetki-duzen ge-acilir';
+    const ciz = () => {
+      const liste = kisiYetkileri(sicil);
+      d.innerHTML = `<div><div class="yetki-ic">
+        ${Object.keys(YETKI).map(k => `<label class="yetki-sec"><input type="checkbox" data-k="${k}" ${liste.includes(k) ? 'checked' : ''}><i></i><span>${YETKI[k].ad}</span>${VARSAYILAN[u.rol].includes(k) ? '' : '<small>ek</small>'}</label>`).join('')}
+        <p class="ipucu">${ROL_AD[u.rol]} varsayılanı: ${VARSAYILAN[u.rol].map(k => YETKI[k].ad).join(', ')}.${u.rol === 'kullanici' ? ' Kullanıcılar şifresiz (yalnızca sicille) girer; ciro yetkisini bunu bilerek verin.' : ''}</p>
+        <div class="yatay"><button type="button" class="btn ikincil" data-varsayilan>Varsayılan</button><button type="button" class="btn" data-ilet>${PAYLAS_IKON} Telefona ilet</button></div></div></div>`;
+    };
+    ciz();
+    satir.after(d); requestAnimationFrame(() => d.classList.add('acik'));
+    btn.setAttribute('aria-expanded', 'true');
+    d.onchange = () => {
+      yetkiAyarla(sicil, $$('input[data-k]', d).filter(x => x.checked).map(x => x.dataset.k));
+      btn.classList.toggle('ozel', Array.isArray(kisiler()[sicil].y));
+      bildir(`${sicil} yetkileri kaydedildi`);
+    };
+    d.onclick = ev => {
+      if (ev.target.closest('[data-varsayilan]')) { yetkiAyarla(sicil, VARSAYILAN[u.rol]); ciz(); btn.classList.remove('ozel'); bildir('Varsayılan yetkiler'); }
+      if (ev.target.closest('[data-ilet]')) davetPaylas(sicil);
+    };
+  };
   $('#pn-kisiler').onclick = e => {
+    const yb = e.target.closest('[data-yetki]'); if (yb) { yetkiAc(yb.dataset.yetki, yb); return; }
     const d = e.target.closest('[data-davet]'), c = e.target.closest('[data-cikar]');
     if (d) davetPaylas(d.dataset.davet);
     if (c) {
@@ -321,13 +393,14 @@ export function panel() {
 }
 
 /** Ciro sekmesi yetkisizken (kullanıcı) gösterilen ekran */
-export function kilitEkrani(g) {
+export function kilitEkrani(g, yol = 'ciro') {
+  const acik = ['kampanya', 'hatirlat', 'notlar', 'afis'].filter(yetkili).map(k => YETKI[k].ad);
   g.innerHTML = `<div class="kilit-ekran">
     <div class="kilit-simge">${KILIT_IKON}</div>
     <div class="etiket">Yetkili bölüm</div>
-    <h1>Ciro</h1>
-    <p>Ciro girişleri yalnızca yönetici ve admin içindir.</p>
+    <h1>${YETKI[yol]?.ad.replace(' girişi', '') || 'Bölüm'}</h1>
+    <p>Bu bölüm için yetkiniz yok. Yetki için admin ile görüşün.</p>
     <button class="btn blok" id="kilit-giris">Yönetici olarak giriş</button>
-    <p class="ipucu">Kampanya, Hatırlat, Notlar ve Afiş'i kullanabilirsiniz.</p></div>`;
+    ${acik.length ? `<p class="ipucu">Açık bölümleriniz: ${acik.join(', ')}.</p>` : ''}</div>`;
   $('#kilit-giris', g).onclick = () => girisEkrani({ rol: 'yonetici', kapatilabilir: true });
 }
