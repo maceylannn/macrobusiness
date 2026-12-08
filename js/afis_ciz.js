@@ -1,6 +1,7 @@
 // Afiş çizimi (canvas). Macrocenter formatı: siyah & beyaz, Helvetica Neue Condensed, küçük sezon/Money dokunuşları.
 import { sayi, fiyat as fiyatYaz } from './util.js';
 import { fotoResim } from './foto.js';
+import { qrCiz } from './qr.js';
 
 export const BOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148] };
 export const MARKA = {
@@ -634,6 +635,84 @@ async function cizKampanya(a, canvas, olcek = 1) {
   return { W, H, mmW, mmH };
 }
 
+
+/* ======================= QR afişi: Tıkla Gel Al ======================= */
+/** QR'ın açtığı karşılama sayfası (al/index.html): uygulamayı aç / indir + mağaza seçimi tarifi */
+export const QR_SAYFA = 'https://maceylannn.github.io/macrobusiness/al/';
+export const qrAdres = a => (a.qrLink || '').trim() || `${QR_SAYFA}?m=${encodeURIComponent((a.magaza || 'Bornova Macrocenter').trim())}`;
+
+async function cizQr(a, canvas, olcek = 1) {
+  const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
+  const dpi = a.boyut === 'A3' ? 150 : DPI;
+  const W = Math.round(mmW / 25.4 * dpi * olcek), H = Math.round(mmH / 25.4 * dpi * olcek);
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  const u = W / 1000, m = 60 * u, cx = W / 2, k = H / u / 1414; // A serisi oranı; dikey ölçek
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+
+  // üst: logo + "MAĞAZADAN TESLİM" + çizgi
+  const logo = await resim('img/logo_siyah.png');
+  if (logo) c.drawImage(logo, m, m, 34 * u * logo.width / logo.height, 34 * u);
+  c.fillStyle = SIYAH; c.font = `600 ${21 * u}px ${HN}`; aralikliSag(c, 'MAĞAZADAN TESLİM', W - m, m + 27 * u, 4 * u);
+  c.fillRect(m, m + 62 * u, W - 2 * m, 3 * u);
+
+  // başlık
+  const bas = buyuk(a.urun || 'Tıkla Gel Al');
+  let y = (m + 62 * u) + 170 * u * k;
+  const b = sigdir(c, bas, W - 2 * m, 168 * u, baslikFont, 40 * u);
+  c.fillStyle = SIYAH; ortala(c, bas, cx, y, baslikFont(c, b.px));
+  // alt satır
+  y += 64 * u * k;
+  c.fillStyle = GRI; c.font = `400 ${31 * u}px ${HN}`;
+  for (const s of sar(c, a.urunAlt || "Macro Online'dan sipariş verin, mağazadan teslim alın.", W - 2 * m - 80 * u).slice(0, 2)) { ortala(c, s, cx, y); y += 40 * u; }
+  // mağaza çipi
+  y += 14 * u * k;
+  const mag = buyuk(a.magaza || 'Bornova Macrocenter');
+  c.font = `600 ${24 * u}px ${HN}`;
+  const mw = aralikGenislik(c, mag, 4 * u) + 96 * u, mh = 56 * u;
+  c.fillStyle = SIYAH; c.fillRect(cx - mw / 2, y, mw, mh);
+  ucgen(c, cx - mw / 2 + 34 * u, y + mh / 2 + 9 * u, 20 * u, '#fff');
+  c.fillStyle = '#fff'; c.font = `600 ${24 * u}px ${HN}`; aralikli(c, mag, cx - mw / 2 + 58 * u, y + mh / 2 + 9 * u, 4 * u);
+  y += mh + 44 * u * k;
+
+  // QR: çift ince çerçeve, köşe işaretleri. Çerçeve QR'ın sessiz alanının (≥4 modül) dışında kalır.
+  const altY = H - m, adimY = altY - (a.ingilizce !== false ? 64 : 20) * u - 190 * u;
+  c.fillStyle = SIYAH; c.font = `600 ${19 * u}px ${HN}`; aralikliOrta(c, 'TELEFONUNUZUN KAMERASIYLA OKUTUN', cx, y + 4 * u, 4 * u);
+  const bosluk = 58 * u, cer = y + 34 * u;
+  const q = Math.min(450 * u, adimY - 70 * u - cer - 2 * bosluk), qx = cx - q / 2, qy = cer + bosluk;
+  c.strokeStyle = SIYAH; c.lineWidth = 2 * u; c.strokeRect(qx - bosluk, cer, q + 2 * bosluk, q + 2 * bosluk);
+  c.lineWidth = 1 * u; c.strokeRect(qx - bosluk + 10 * u, cer + 10 * u, q + 2 * bosluk - 20 * u, q + 2 * bosluk - 20 * u);
+  const kk = 30 * u; c.lineWidth = 7 * u;
+  const sol = qx - bosluk, sag = qx + q + bosluk, ust = cer, alt = cer + q + 2 * bosluk;
+  for (const [x0, y0, dx, dy] of [[sol, ust, 1, 1], [sag, ust, -1, 1], [sol, alt, 1, -1], [sag, alt, -1, -1]]) {
+    c.beginPath(); c.moveTo(x0, y0 + dy * kk); c.lineTo(x0, y0); c.lineTo(x0 + dx * kk, y0); c.stroke();
+  }
+  qrCiz(c, qrAdres(a), qx, qy, q);
+  y = adimY;
+
+  // 3 adım
+  const ad = [['OKUTUN', 'Kamerayı QR koda tutun'], ['AÇIN', 'Migros uygulaması\nyoksa indirin'], ['TESLİM ALIN', 'Tıkla Gel Al ile\nmağazadan']];
+  const sw = (W - 2 * m) / 3;
+  ad.forEach(([t, alt2], i) => {
+    const x = m + sw * i + sw / 2;
+    c.fillStyle = SIYAH; c.beginPath(); c.arc(x, y, 30 * u, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff'; const bs = baslikFont(c, 36 * u); ortala(c, String(i + 1), x, y + 13 * u, bs);
+    c.fillStyle = SIYAH; c.font = `700 ${23 * u}px ${HN}`; aralikliOrta(c, t, x, y + 74 * u, 3 * u);
+    c.fillStyle = GRI; c.font = `400 ${21 * u}px ${HN}`;
+    alt2.split('\n').forEach((s2, j) => ortala(c, s2, x, y + 106 * u + j * 27 * u));
+    if (i) { c.fillStyle = '#C7C8CB'; c.fillRect(m + sw * i, y - 20 * u, 1.5 * u, 150 * u); }
+  });
+
+  // alt: İngilizce + uygulama bilgisi
+  if (a.ingilizce !== false) { c.fillStyle = GRI; c.font = `300 ${26 * u}px ${HN}`; ortala(c, a.enOzel || 'Scan to order online and pick up in store', cx, altY - 64 * u); }
+  c.fillStyle = SIYAH; c.fillRect(m, altY - 38 * u, W - 2 * m, 1.5 * u);
+  c.font = `500 ${18 * u}px ${HN}`; c.fillStyle = GRI;
+  aralikli(c, 'MIGROS UYGULAMASI · APP STORE · GOOGLE PLAY', m, altY, 3 * u);
+  const mo = await resim('img/macroonline_siyah.png');
+  if (mo) c.drawImage(mo, W - m - 24 * u * mo.width / mo.height, altY - 22 * u, 24 * u * mo.width / mo.height, 24 * u);
+  return { W, H, mmW, mmH };
+}
+
 /**
  * Afiş türüne göre çizer. tur yoksa eski ürün afişi (fiyat / indirim).
  * kayit verilirse metinler çizilmez, bu diziye yazılır (PowerPoint çıktısı için).
@@ -641,6 +720,7 @@ async function cizKampanya(a, canvas, olcek = 1) {
 export async function ciz(a, canvas, olcek = 1, kayit = null) {
   const c = canvas.getContext('2d');
   if (kayit) { c.__kayit = kayit; c.fillText = function (t, x, y) { kayitEkle(this, t, x, y); }; }
+  if (a.tur === 'qr') return cizQr(a, canvas, olcek);
   if (a.tur && a.tur !== 'urun') return cizKampanya(a, canvas, olcek);
   return cizUrun(a, canvas, olcek);
 }

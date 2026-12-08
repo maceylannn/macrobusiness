@@ -41,6 +41,7 @@ function varsayilan() {
       sepetOtomatik: true,
       stokTasi: true,
       grafik: true,
+      magaza: 'Bornova Macrocenter',
     },
     kampanyalar: [],
     raporlar: {},

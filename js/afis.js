@@ -2,13 +2,14 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, KONSEPT, kosulMetni, tarihAraligi, etiketler } from './afis_ciz.js';
+import { ciz, TURLER, MARKA, BOYUT, KONSEPT, kosulMetni, tarihAraligi, etiketler, qrAdres } from './afis_ciz.js';
 import { fotoKaydet, fotoSil } from './foto.js';
 import { afisPptx } from './pptx.js';
 const KONSEPT_SIRA = Object.keys(KONSEPT);
 
-const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'urun'];
-const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi' };
+const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'urun'];
+const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al' };
+const QR_VARS = () => ({ urun: 'Tıkla Gel Al', urunAlt: "Macro Online'dan sipariş verin, mağazadan teslim alın.", magaza: db().sablon?.magaza || 'Bornova Macrocenter', qrLink: '', enOzel: '' });
 // Hazır etiketler (afişte üstte çip olarak görünür; birden fazlası seçilebilir)
 const HAZIR_ETIKET = {
   'Kampanya': ['Yeni', 'Haftanın fırsatı', 'Sınırlı sayıda', "Sadece Macrocenter'da", "Sadece Macro Online'da", 'Çok satan', 'Fiyatı düştü'],
@@ -26,13 +27,14 @@ export function goster(g, param) {
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
     <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı afişler</h2><span class="etiket">${liste.length}</span></div>
     <div class="liste">${liste.map(a => `<button class="kart" data-ac="${a.id}"><div class="govde"><div class="bas">${esc(a.urun || 'Adsız afiş')}</div>
-      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + KONSEPT[a.konsept || 'klasik'].ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' && a.tur !== 'qr' ? ' · ' + KONSEPT[a.konsept || 'klasik'].ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
       || `<div class="bos"><b>Henüz afiş yok</b>Yukarıdan bir kampanya türü seçin.</div>`}</div></div>`;
   $$('[data-ac]', g).forEach(b => b.onclick = () => editor(d.afisler.find(a => a.id === b.dataset.ac)));
   $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
   if (param?.yeniAfis) setTimeout(() => editor(null, { tur: 'hediye', urun: param.yeniAfis.urun, bas: param.yeniAfis.kampanyaBas, bit: param.yeniAfis.kampanyaBit }), 200);
 }
 function ornekVurgu(t) {
+  if (t === 'qr') return '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2M6 6h1M17 6h1M6 17h1"/></svg>';
   const x = TURLER[t]; if (!x) return '';
   if (t === 'carpili') return '<s style="opacity:.45;font-size:.7em">99</s> 79';
   if (t === 'fiyat') return '79<small style="font-size:.55em">,95₺</small>';
@@ -48,7 +50,7 @@ function yeniAfis(ek = {}) {
     bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
-    ...(TURLER[tur]?.vars || {}), ...ek,
+    ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? QR_VARS() : {}), ...ek,
   };
 }
 
@@ -73,7 +75,25 @@ function konseptHtml(a) {
   return `<div class="konsept-serit" id="konsept-serit">${KONSEPT_SIRA.map(k => `<button type="button" data-konsept="${k}" class="${k === sec ? 'secili' : ''}"><span class="kc"><canvas data-kc="${k}"></canvas></span><b>${esc(KONSEPT[k].ad)}</b></button>`).join('')}<i class="konsept-isaret"></i></div>
     <div class="konsept-alt"><span id="konsept-aciklama">${esc(KONSEPT[sec].alt)}</span><span>‹ kaydırarak değiştirin ›</span></div>`;
 }
+function qrFormHtml(a) {
+  return `
+    <div class="tur-serit">${TUR_SIRA.map(t => `<button type="button" data-tur="${t}" class="${t === a.tur ? 'secili' : ''}">${esc(TUR_AD[t])}</button>`).join('')}</div>
+    <form id="af" class="izgara" autocomplete="off">
+      <div class="tam">${alanH(a, 'urun', 'Başlık', 'Tıkla Gel Al')}</div>
+      <div class="tam">${alanH(a, 'urunAlt', 'Alt satır', "Macro Online'dan sipariş verin, mağazadan teslim alın.")}</div>
+      <div class="tam">${alanH(a, 'magaza', 'Mağaza adı (afişte ve açılan sayfada)', 'Bornova Macrocenter')}</div>
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>QR bağlantısı</h2><span class="etiket">okutunca açılır</span></div></div>
+      <div class="tam">${alanH(a, 'qrLink', 'Bağlantı (boşsa karşılama sayfası)', qrAdres({ ...a, qrLink: '' }))}</div>
+      <p class="ipucu tam" style="margin:0">Okutan müşteriye büyük düğmelerle "Uygulamayı aç" ya da "App Store / Google Play'den indir" seçeneği ve Tıkla Gel Al'da mağazayı seçme tarifi gösterilir.
+        <a href="${esc(qrAdres(a))}" target="_blank" rel="noopener" id="qr-sayfa" style="color:var(--siyah)">Sayfayı aç</a></p>
+      ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Scan to order online and pick up in store')}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
+      ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
+      ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
+    </form>`;
+}
 function formHtml(a) {
+  if (a.tur === 'qr') return qrFormHtml(a);
   const k = a.tur === 'urun';
   const turAlan = {
     x: alanH(a, 'x', a.tur === 'hediye' ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
@@ -137,7 +157,7 @@ function editor(a, ek) {
   let bekle, tamBekle, kucukBekle;
 
   // ---- Konsept seçimi: küçük önizlemeler, yumuşak geçiş, önizlemede kaydırma
-  const kampanyaMi = () => a.tur && a.tur !== 'urun';
+  const kampanyaMi = () => a.tur && a.tur !== 'urun' && a.tur !== 'qr';
   const konseptCiz = () => {
     const alan = $('#af-konsept');
     alan.innerHTML = kampanyaMi() ? konseptHtml(a) : '';
@@ -204,6 +224,7 @@ function editor(a, ek) {
       const t = b.dataset.tur; if (t === a.tur) return;
       oku(); a.tur = t;
       for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
+      if (t === 'qr') Object.assign(a, QR_VARS());
       formCiz(); konseptCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
@@ -218,6 +239,7 @@ function editor(a, ek) {
   };
   function etiketBagla() {
     const alanE = $('#etk-alan');
+    if (!alanE) return;
     const yeniden = () => { alanE.innerHTML = etiketHtml(a); etiketBagla(); yenile(); };
     $$('[data-etk]', alanE).forEach(b => b.onclick = () => {
       const e = b.dataset.etk, l = a.etiketler ||= [];
@@ -246,7 +268,7 @@ function editor(a, ek) {
   const yenile = () => {
     hazir = null;
     clearTimeout(bekle); clearTimeout(tamBekle);
-    bekle = setTimeout(async () => { oku(); const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (kampanyaMi()) kucukler(); }, 120);
+    bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (kampanyaMi()) kucukler(); }, 120);
     tamBekle = setTimeout(hazirla, 900);
   };
   const kaydetA = () => {

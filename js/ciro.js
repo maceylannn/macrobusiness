@@ -232,7 +232,7 @@ function onizle() {
 
 /* Grafik görseli önizleme açılırken hazırlanır; böylece paylaş düğmesi dokunuş anında dosyayı verebilir (iPhone kuralı). */
 async function grafikHazirla() {
-  const v = grafikVerisi(rapor, db().sablon, db().kampanyalar);
+  const v = grafikVerisi(rapor, db().sablon, db().kampanyalar, db().sablon.magaza);
   const cv = await grafikCiz(v);
   const blob = await grafikBlob(cv);
   const kutu = $('#o-grafik'); if (!kutu) return;

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Tıkla Gel Al · Mağazadan teslim</title>
+<meta name="description" content="Macro Online'dan sipariş verin, mağazadan teslim alın.">
+<style>
+  :root{--siyah:#0F0F0F;--gri:#505050;--acik:#C7C8CB;--zemin:#F4F4F5;--cizgi:#E4E4E7;--yesil:#1E8E3E;--egri:cubic-bezier(.2,.8,.2,1);
+    --baslik:"HelveticaNeue-CondensedBold","Helvetica Neue Condensed Bold","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --govde:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:#fff;color:var(--siyah);font-family:var(--govde);font-size:18px;line-height:1.45;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  main{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 22px calc(36px + env(safe-area-inset-bottom))}
+  .ust{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:2px solid var(--siyah)}
+  .ust img{height:20px;display:block}
+  .ust .etiket{white-space:nowrap;font-size:11px;letter-spacing:2px}
+  .etiket{font-size:12px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;color:var(--gri)}
+  h1{font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:58px;line-height:.92;text-transform:uppercase;margin:26px 0 10px;letter-spacing:.3px}
+  .magaza{display:inline-flex;align-items:center;gap:8px;background:var(--siyah);color:#fff;padding:8px 12px;font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
+  .magaza::before{content:"";width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #fff}
+  .giris{font-size:19px;margin:16px 0 26px}
+  .soru{background:var(--zemin);padding:20px 18px 18px;animation:gel .5s var(--egri) both}
+  .soru h2{font-size:20px;margin:0 0 14px;line-height:1.3}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;padding:12px 16px;border:2px solid var(--siyah);font-size:19px;font-weight:700;letter-spacing:.5px;text-decoration:none;text-align:center;transition:transform .15s,opacity .2s}
+  .btn:active{transform:scale(.98);opacity:.85}
+  .btn.dolu{background:var(--siyah);color:#fff}
+  .btn.bos{background:#fff;color:var(--siyah)}
+  .btn+.btn{margin-top:12px}
+  .btn small{display:block;font-weight:500;font-size:13px;letter-spacing:.3px;opacity:.75}
+  .btn svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .not{font-size:14px;color:var(--gri);margin:12px 2px 0}
+  h3{font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:28px;text-transform:uppercase;margin:38px 0 4px}
+  .adim{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:18px 0;border-bottom:1px solid var(--cizgi);animation:gel .5s var(--egri) both}
+  .adim:nth-of-type(2){animation-delay:.06s}.adim:nth-of-type(3){animation-delay:.12s}.adim:nth-of-type(4){animation-delay:.18s}
+  .no{width:44px;height:44px;border-radius:50%;background:var(--siyah);color:#fff;display:grid;place-items:center;font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:24px}
+  .adim p{margin:8px 0 10px;font-size:18px}
+  /* Uygulama ekranı çizimleri (basit, temsilî) */
+  .tel{border:1px solid var(--cizgi);border-radius:18px;padding:12px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.06);font-size:15px}
+  .tel .bar{display:flex;align-items:center;gap:8px;font-weight:600}
+  .tel .bar .ok{font-size:12px;color:var(--gri)}
+  .tel .ara{margin-top:10px;background:var(--zemin);border-radius:20px;padding:9px 14px;color:#8A8B90;font-size:14px}
+  .tel .satir{display:flex;align-items:center;gap:10px;border:1px solid var(--cizgi);border-radius:12px;padding:12px;margin-top:8px}
+  .tel .satir b{display:block}
+  .tel .satir span{font-size:13px;color:var(--yesil)}
+  .tel .satir i{margin-left:auto;font-style:normal;color:var(--gri)}
+  .vurgu{position:relative;outline:3px solid var(--siyah);outline-offset:3px}
+  .vurgu::after{content:"";position:absolute;right:-6px;top:-6px;width:14px;height:14px;border-radius:50%;background:var(--siyah);animation:nabiz 1.6s ease-out infinite}
+  @keyframes nabiz{0%{box-shadow:0 0 0 0 rgba(15,15,15,.45)}100%{box-shadow:0 0 0 16px rgba(15,15,15,0)}}
+  @keyframes gel{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .kopyala{margin-top:10px;background:none;border:1px dashed var(--acik);padding:10px 12px;font-size:15px;width:100%;color:var(--siyah)}
+  footer{margin-top:34px;font-size:13px;color:var(--gri);line-height:1.6}
+  footer a{color:var(--siyah)}
+  .bildirim{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--siyah);color:#fff;padding:12px 16px;font-size:15px;opacity:0;transition:.3s var(--egri);pointer-events:none}
+  .bildirim.goster{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<main>
+  <div class="ust"><img src="../img/logo_siyah.png" alt="macrocenter"><span class="etiket">Mağazadan teslim</span></div>
+
+  <h1>Tıkla<br>Gel Al</h1>
+  <span class="magaza" id="magaza">Bornova Macrocenter</span>
+  <p class="giris">Siparişinizi telefondan verin, hazır olunca <b id="magaza2">Bornova Macrocenter</b>'dan teslim alın.</p>
+
+  <section class="soru">
+    <h2>Migros uygulaması telefonunuzda yüklü mü?</h2>
+    <a class="btn dolu" id="ac" href="https://www.macrocenter.com.tr/">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      <span>Evet, uygulamayı aç<small>Macro Online açılır</small></span></a>
+    <a class="btn bos" id="indir-ios" href="https://apps.apple.com/tr/app/migros-market-yemek/id397585390?l=tr">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span>Hayır, indir<small>App Store</small></span></a>
+    <a class="btn bos" id="indir-android" href="https://play.google.com/store/apps/details?id=com.inomera.sm">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span>Hayır, indir<small>Google Play</small></span></a>
+    <p class="not">İndirdikten sonra QR kodu <b>tekrar okutun</b> ve "Evet, uygulamayı aç"a dokunun.</p>
+  </section>
+
+  <h3>Uygulamada 3 adım</h3>
+  <div class="etiket">Macro Online açıldıktan sonra</div>
+
+  <div class="adim"><div class="no">1</div><div>
+    <p>Sol üstteki <b>Teslimat Yöntemi</b> yazısına dokunun.</p>
+    <div class="tel"><div class="bar"><span class="vurgu">Teslimat Yöntemi <span class="ok">▼</span></span></div><div class="ara">macro online içinde ara</div></div>
+  </div></div>
+
+  <div class="adim"><div class="no">2</div><div>
+    <p><b>Tıkla Gel Al</b> seçeneğini seçin.</p>
+    <div class="tel"><div class="satir"><div><b>Adresime Gelsin</b></div><i>›</i></div>
+      <div class="satir vurgu"><div><b>Tıkla Gel Al</b><span>Mağazadan teslim</span></div><i>›</i></div></div>
+  </div></div>
+
+  <div class="adim"><div class="no">3</div><div>
+    <p>Mağaza listesinden <b id="magaza3">Bornova Macrocenter</b>'ı seçin, siparişinizi verin.</p>
+    <div class="tel"><div class="satir vurgu"><div><b id="magaza4">Bornova Macrocenter</b><span>Teslim alınacak mağaza</span></div><i>✓</i></div></div>
+    <button class="kopyala" id="kopyala">Mağaza adını kopyala (listede aramak için)</button>
+  </div></div>
+
+  <footer>
+    Siparişiniz hazır olduğunda mağazamızdan teslim alabilirsiniz. Yardım için kasadaki ekip arkadaşlarımıza sorabilirsiniz.<br>
+    Bu sayfa <span id="magaza5">Bornova Macrocenter</span> ekibi tarafından hazırlanmıştır. Uygulama: Migros (Market &amp; Yemek).
+  </footer>
+</main>
+<div class="bildirim" id="bildirim"></div>
+<script>
+  // Mağaza adı adresten gelir: al/?m=Bornova%20Macrocenter
+  const q = new URLSearchParams(location.search);
+  const magaza = (q.get('m') || 'Bornova Macrocenter').trim().slice(0, 60);
+  for (const id of ['magaza', 'magaza2', 'magaza3', 'magaza4', 'magaza5']) document.getElementById(id).textContent = magaza;
+  document.title = `Tıkla Gel Al · ${magaza}`;
+
+  // Telefona göre yalnızca doğru mağaza düğmesi
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  if (ios) document.getElementById('indir-android').remove();
+  else if (android) document.getElementById('indir-ios').remove();
+
+  document.getElementById('kopyala').onclick = async () => {
+    try { await navigator.clipboard.writeText(magaza); } catch { const t = document.createElement('textarea'); t.value = magaza; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+    const b = document.getElementById('bildirim'); b.textContent = 'Mağaza adı kopyalandı'; b.classList.add('goster');
+    setTimeout(() => b.classList.remove('goster'), 2000);
+  };
+</script>
+</body>
+</html>

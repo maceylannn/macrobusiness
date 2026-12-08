@@ -65,29 +65,38 @@ function parlak(renk) {
   const m = renk.startsWith('#') ? [1, 3, 5].map(i => parseInt(renk.slice(i, i + 2), 16)) : renk.match(/\d+/g).map(Number);
   return (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255;
 }
+/**
+ * Dilimleri ayırt etmek için: komşu dilimlere birbirinden uzak tonlar (koyu-açık sırayla)
+ * ve dönüşümlü doku (düz · çapraz çizgi · nokta) verilir. Renk paleti siyah-gri kalır.
+ */
+function stilVer(l, son = [175, 176, 180]) {
+  const t = tonlar(l.length, [15, 15, 15], son), yari = Math.ceil(l.length / 2);
+  l.forEach((x, i) => {
+    x.renk = t[i % 2 ? yari + (i >> 1) : i >> 1];
+    x.desen = ['duz', 'cizgi', 'nokta'][i % 3];
+  });
+}
 
 /* ---------- Veri ---------- */
-export function grafikVerisi(r, s, kampanyalar) {
+export function grafikVerisi(r, s, kampanyalar, magaza = '') {
   const gizli = b => s.gizli?.includes(b);
   const net = n(r.net);
 
-  // 1) Net ciro dağılımı
+  // 1) Net ciro dağılımı: kategoriler + öne çıkan ürün(ler) adıyla + Diğer
   const kat = gizli('kategoriler') ? [] : s.kategoriler.map(c => ({ ad: c.ad, deger: n(r.kat?.[c.id]) })).filter(x => x.deger > 0).sort((a, b) => b.deger - a.deger);
-  const one = gizli('oneCikan') ? [] : s.oneCikan.map(u => ({ ad: 'Öne Çıkan · ' + kisaAd(u.ad), deger: n(r.one?.[u.id]?.ciro), vurgu: true })).filter(x => x.deger > 0);
+  const one = gizli('oneCikan') ? [] : s.oneCikan.map(u => ({ ad: u.ad, deger: n(r.one?.[u.id]?.ciro), vurgu: true })).filter(x => x.deger > 0);
   const toplanan = [...kat, ...one].reduce((t, x) => t + x.deger, 0);
   const diger = net - toplanan;
-  const katRenk = tonlar(kat.length, [15, 15, 15], [150, 151, 155]);
-  kat.forEach((x, i) => x.renk = katRenk[i]);
-  one.forEach((x, i) => x.renk = i ? '#3C6B55' : YESIL);
+  stilVer(kat);
+  one.forEach((x, i) => { x.renk = i ? '#3C6B55' : YESIL; x.desen = 'duz'; });
   const d1 = [...kat, ...one];
-  if (diger > 0) d1.push({ ad: 'Diğer', deger: diger, renk: CIZGI });
-  const katSay = kat.length;
+  if (diger > 0) d1.push({ ad: 'Diğer', deger: diger, renk: CIZGI, desen: 'duz' });
   const n1 = net > 0
-    ? `Net ciro (${para(net)}) içindeki paylar: ${katSay} kategori cirosu${one.length ? ', öne çıkan ürün cirosu' : ''} ve "Diğer". Diğer = net ciro − kategoriler${one.length ? ' − öne çıkan' : ''}.` +
+    ? `Net ciro (${para(net)}) içindeki paylar: ${kat.length} kategori cirosu${one.length ? ', öne çıkan ürün cirosu (yeşil)' : ''} ve "Diğer". Diğer = net ciro − kategoriler${one.length ? ' − öne çıkan ürün' : ''}.` +
       (diger < 0 ? ` Girilen kalemler net ciroyu ${para(-diger)} aşıyor; Diğer 0 alındı.` : '')
     : 'Net ciro girilmediği için dağılım hesaplanamadı.';
 
-  // 2) Ek kalemler
+  // 2) Ek kalemler (kendi toplamı içinde)
   const d2 = [];
   if (!gizli('kampanyalar')) {
     const k = (r.kamp || []).reduce((t, g) => { const c = kampanyalar.find(x => x.id === g.id); return c ? t + kampanyaHesap(c, g, r).ciro : t; }, 0);
@@ -104,90 +113,157 @@ export function grafikVerisi(r, s, kampanyalar) {
   }
   if (!gizli('delist')) { const v = n(r.delist?.satisTutar); if (v > 0) d2.push({ ad: 'Delist', deger: v }); }
   d2.sort((a, b) => b.deger - a.deger);
-  const r2 = tonlar(d2.length, [15, 15, 15], [199, 200, 203]);
-  d2.forEach((x, i) => x.renk = r2[i]);
+  stilVer(d2, [190, 191, 195]);
   const t2 = d2.reduce((t, x) => t + x.deger, 0);
   const n2 = t2 > 0
     ? `Kampanya, Milli Piyango, ek ciro, ürün takibi grupları ve delist satış cirolarının kendi toplamı (${para(t2)}) içindeki payları. Net ciroya oranı değildir.`
     : 'Kampanya, Milli Piyango, ek ciro, ürün takibi ve delist için ciro girilmedi.';
 
   return {
-    tarih: r.tarih,
-    bir: { ust: 'Net ciro dağılımı', baslik: 'Kategoriler & Öne Çıkan', merkezEt: 'NET CİRO', toplam: net, dilimler: d1, not: n1 },
+    tarih: r.tarih, magaza: (magaza || '').trim(),
+    bir: { ust: 'Net ciro dağılımı', baslik: 'Kategoriler & Ürün', merkezEt: 'NET CİRO', toplam: net, dilimler: d1, not: n1 },
     iki: { ust: 'Ek kalemler', baslik: 'Kampanya & Takip', merkezEt: 'TOPLAM', toplam: t2, dilimler: d2, not: n2 },
     bos: !(net > 0) && !(t2 > 0),
   };
 }
 
 /* ---------- Çizim ---------- */
-const G = 1080, P = 72, R = 196, IC = 118, SATIR = 50;
+const G = 1080, P = 72, R = 200, IC = 122, SATIR = 54, KUCUK = 0.07;
+const CX = G / 2, HALKA_UST = 86, HALKA_ALT = 70;
+
+/** Dokulu dolgu: düz, çapraz çizgi ya da nokta */
+const desenler = new Map();
+function dolgu(c, d) {
+  if (!d.desen || d.desen === 'duz') return d.renk;
+  const k = d.renk + d.desen;
+  if (!desenler.has(k)) {
+    const t = document.createElement('canvas'); t.width = t.height = 14;
+    const x = t.getContext('2d');
+    x.fillStyle = d.renk; x.fillRect(0, 0, 14, 14);
+    const izRenk = parlak(d.renk) < 0.5 ? 'rgba(255,255,255,.42)' : 'rgba(15,15,15,.32)';
+    if (d.desen === 'cizgi') {
+      x.strokeStyle = izRenk; x.lineWidth = 2.6;
+      x.beginPath(); for (const o of [-14, 0, 14]) { x.moveTo(o, 14); x.lineTo(o + 14, 0); } x.stroke();
+    } else { x.fillStyle = izRenk; x.beginPath(); x.arc(3.5, 3.5, 2, 0, 7); x.arc(10.5, 10.5, 2, 0, 7); x.fill(); }
+    desenler.set(k, c.createPattern(t, 'repeat'));
+  }
+  return desenler.get(k);
+}
+
+/** Açıklama listesindeki satırlar (uzun ad 2 satıra bölünür) */
+function satirlar(c, b) {
+  const adW = G - 2 * P - 40 - 250;
+  return b.dilimler.map(d => {
+    c.font = `${d.vurgu ? 700 : 500} 25px ${HN}`;
+    let s = sar(c, d.ad, adW);
+    if (s.length > 2) s = [s[0], kisalt(c, s.slice(1).join(' '), adW)];
+    return { d, s, h: s.length > 1 ? SATIR + 30 : SATIR };
+  });
+}
 
 function blokYuksekligi(c, b) {
   c.font = `400 25px ${HN}`;
   const notSatir = sar(c, b.not, G - 2 * P).length;
-  return 110 + Math.max(2 * R, b.dilimler.length * SATIR) + 40 + notSatir * 36;
+  const liste = satirlar(c, b).reduce((t, x) => t + x.h, 0);
+  return 110 + HALKA_UST + 2 * R + HALKA_ALT + liste + 34 + notSatir * 36;
+}
+
+const yuzdeYaz = p => '%' + (p * 100).toLocaleString('tr-TR', { maximumFractionDigits: p < 0.1 ? 1 : 0 });
+
+/** Küçük dilimlerin etiketleri: dilimden dışarı çizgi, yatay uzatma, ad + yüzde */
+function cizgiEtiketleri(c, l, cy) {
+  const yanlar = { sag: [], sol: [] };
+  for (const d of l) {
+    const sag = Math.cos(d.orta) >= 0;
+    yanlar[sag ? 'sag' : 'sol'].push({ d, sag, y0: cy + Math.sin(d.orta) * (R + 26) });
+  }
+  for (const [ad, e] of Object.entries(yanlar)) {
+    e.sort((a, b) => a.y0 - b.y0);
+    const ust = cy - R - 50, alt = cy + R + 50, ara = 34;
+    e.forEach((x, i) => x.y = Math.max(x.y0, i ? e[i - 1].y + ara : ust));
+    for (let i = e.length - 1; i >= 0; i--) { const sinir = i === e.length - 1 ? alt : e[i + 1].y - ara; if (e[i].y > sinir) e[i].y = sinir; }
+    for (const x of e) {
+      const yon = x.sag ? 1 : -1, d = x.d;
+      const ax = CX + Math.cos(d.orta) * (R + 4), ay = cy + Math.sin(d.orta) * (R + 4);
+      const bx = CX + Math.cos(d.orta) * (R + 26), by = cy + Math.sin(d.orta) * (R + 26);
+      const ux = CX + yon * (R + 66);
+      c.strokeStyle = GRI; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.lineTo(CX + yon * (R + 44), x.y); c.lineTo(ux, x.y); c.stroke();
+      c.fillStyle = SIYAH; c.beginPath(); c.arc(ax, ay, 3, 0, 7); c.fill();
+      const tx = ux + yon * 10, yz = yuzdeYaz(d.p), maxW = (x.sag ? G - 18 - tx : tx - 18);
+      c.font = `700 23px ${HN}`; const yw = c.measureText(yz).width;
+      c.font = `${d.vurgu ? 700 : 500} 21px ${HN}`; const adK = kisalt(c, kisaAd(d.ad), maxW - yw - 10);
+      const aw = c.measureText(adK).width;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      const bas = x.sag ? tx : tx - aw - 10 - yw;
+      c.fillStyle = d.vurgu ? YESIL : GRI; c.fillText(adK, bas, x.y);
+      c.font = `700 23px ${HN}`; c.fillStyle = d.vurgu ? YESIL : SIYAH; c.fillText(yz, bas + aw + 10, x.y);
+      c.textBaseline = 'alphabetic';
+    }
+  }
 }
 
 function blokCiz(c, b, y) {
   aralikli(c, tr(b.ust), P, y + 26, 21, 4);
   baslik(c, tr(b.baslik), P, y + 84, 52);
-  const ust = y + 110, cy = ust + Math.max(R, (b.dilimler.length * SATIR) / 2), cx = P + R;
+  const cy = y + 110 + HALKA_UST + R;
   const toplam = b.dilimler.reduce((t, x) => t + x.deger, 0);
 
-  // halka
   if (toplam > 0) {
     let a = -Math.PI / 2;
     for (const d of b.dilimler) {
-      const aci = (d.deger / toplam) * Math.PI * 2;
-      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a, a + aci); c.closePath();
-      c.fillStyle = d.renk; c.fill();
+      d.p = d.deger / toplam;
+      const aci = d.p * Math.PI * 2;
+      c.beginPath(); c.moveTo(CX, cy); c.arc(CX, cy, R, a, a + aci); c.closePath();
+      c.fillStyle = dolgu(c, d); c.fill();
       if (b.dilimler.length > 1) { c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
       d.orta = a + aci / 2; a += aci;
     }
-    // yüzde etiketleri (büyük dilimlerde)
+    // büyük dilim: yüzde dilimin içinde (okunur kutucukta)
     for (const d of b.dilimler) {
-      const p = d.deger / toplam; if (p < 0.07) continue;
-      const rr = (R + IC) / 2, x = cx + Math.cos(d.orta) * rr, yy = cy + Math.sin(d.orta) * rr;
-      c.font = `700 24px ${HN}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillStyle = parlak(d.renk) < 0.55 ? '#fff' : SIYAH;
-      c.fillText('%' + Math.round(p * 100), x, yy);
+      if (d.p < KUCUK) continue;
+      const rr = (R + IC) / 2, x = CX + Math.cos(d.orta) * rr, yy = cy + Math.sin(d.orta) * rr;
+      const t = '%' + Math.round(d.p * 100);
+      c.font = `700 25px ${HN}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const koyu = parlak(d.renk) < 0.55;
+      c.fillStyle = koyu ? 'rgba(15,15,15,.55)' : 'rgba(255,255,255,.75)';
+      const w = c.measureText(t).width + 14; c.fillRect(x - w / 2, yy - 16, w, 32);
+      c.fillStyle = koyu ? '#fff' : SIYAH; c.fillText(t, x, yy + 1);
       c.textBaseline = 'alphabetic';
     }
+    cizgiEtiketleri(c, b.dilimler.filter(d => d.p < KUCUK), cy);
   } else {
-    c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fillStyle = '#F4F4F5'; c.fill();
+    c.beginPath(); c.arc(CX, cy, R, 0, Math.PI * 2); c.fillStyle = '#F4F4F5'; c.fill();
   }
-  c.beginPath(); c.arc(cx, cy, IC, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
-  aralikli(c, b.merkezEt, cx, cy - 22, 17, 3.5, GRI, 500, 'center');
-  baslik(c, b.toplam > 0 ? para(b.toplam) : '—', cx, cy + 30, b.toplam >= 1e6 ? 44 : 52, 'center');
+  c.beginPath(); c.arc(CX, cy, IC, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill();
+  aralikli(c, b.merkezEt, CX, cy - 24, 17, 3.5, GRI, 500, 'center');
+  baslik(c, b.toplam > 0 ? para(b.toplam) : '—', CX, cy + 30, b.toplam >= 1e6 ? 44 : 52, 'center');
 
-  // açıklama listesi
-  const lx = P + 2 * R + 52, lw = G - P - lx;
+  // açıklama listesi (tam genişlik)
+  let ly = cy + R + HALKA_ALT;
   if (!b.dilimler.length) {
-    c.font = `400 26px ${HN}`; c.fillStyle = GRI; c.textAlign = 'left';
-    c.fillText('Bu gün için veri yok', lx, cy + 8);
+    c.font = `400 26px ${HN}`; c.fillStyle = GRI; c.textAlign = 'center';
+    c.fillText('Bu gün için veri yok', CX, ly - 20); c.textAlign = 'left';
   }
-  let ly = cy - (b.dilimler.length * SATIR) / 2;
-  for (const d of b.dilimler) {
+  c.fillStyle = SIYAH; c.fillRect(P, ly - 2, G - 2 * P, 2);
+  for (const { d, s, h } of satirlar(c, b)) {
     const p = toplam > 0 ? d.deger / toplam : 0;
-    c.fillStyle = d.renk; c.fillRect(lx, ly + 13, 22, 22);
-    if (d.renk === CIZGI) { c.strokeStyle = ACIK; c.lineWidth = 1.5; c.strokeRect(lx + .75, ly + 13.75, 20.5, 20.5); }
-    c.font = `700 25px ${HN}`; c.textAlign = 'right'; c.fillStyle = SIYAH;
-    const yz = '%' + (p * 100).toLocaleString('tr-TR', { maximumFractionDigits: p < 0.1 ? 1 : 0 });
-    c.fillText(yz, G - P, ly + 33);
-    const yw = 92;
+    c.fillStyle = dolgu(c, d); c.fillRect(P, ly + 15, 26, 26);
+    if (d.renk === CIZGI) { c.strokeStyle = ACIK; c.lineWidth = 1.5; c.strokeRect(P + .75, ly + 15.75, 24.5, 24.5); }
     c.font = `${d.vurgu ? 700 : 500} 25px ${HN}`; c.textAlign = 'left'; c.fillStyle = d.vurgu ? YESIL : SIYAH;
-    const ad = kisalt(c, d.ad, lw - 36 - yw - 150);
-    c.fillText(ad, lx + 36, ly + 33);
-    c.font = `400 22px ${HN}`; c.fillStyle = GRI; c.textAlign = 'right';
-    c.fillText(para(d.deger), G - P - yw, ly + 33);
-    c.fillStyle = CIZGI; c.fillRect(lx + 36, ly + SATIR - 1, lw - 36, 1);
-    ly += SATIR;
+    s.forEach((t, i) => c.fillText(t, P + 42, ly + 37 + i * 30));
+    c.font = `700 26px ${HN}`; c.textAlign = 'right'; c.fillStyle = d.vurgu ? YESIL : SIYAH;
+    c.fillText(yuzdeYaz(p), G - P, ly + 37);
+    c.font = `400 23px ${HN}`; c.fillStyle = GRI;
+    c.fillText(para(d.deger), G - P - 110, ly + 37);
+    c.textAlign = 'left';
+    ly += h;
+    c.fillStyle = CIZGI; c.fillRect(P, ly - 1, G - 2 * P, 1);
   }
 
-  // açıklama metni
-  let ny = ust + Math.max(2 * R, b.dilimler.length * SATIR) + 52;
+  let ny = ly + 50;
   c.font = `400 25px ${HN}`; c.fillStyle = GRI; c.textAlign = 'left';
-  for (const s of sar(c, b.not, G - 2 * P)) { c.fillText(s, P, ny); ny += 36; }
+  for (const t of sar(c, b.not, G - 2 * P)) { c.fillText(t, P, ny); ny += 36; }
   return y + blokYuksekligi(c, b);
 }
 
@@ -199,8 +275,8 @@ function logoAl() {
 /** Görseli çizer; canvas döner */
 export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   const olc = canvas.getContext('2d');
-  const ustY = 210;
-  const h = ustY + blokYuksekligi(olc, v.bir) + 90 + blokYuksekligi(olc, v.iki) + 130;
+  const ustY = v.magaza ? 290 : 210;
+  const h = ustY + blokYuksekligi(olc, v.bir) + 100 + blokYuksekligi(olc, v.iki) + 170;
   canvas.width = G; canvas.height = Math.ceil(h);
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, G, canvas.height);
@@ -209,14 +285,21 @@ export async function grafikCiz(v, canvas = document.createElement('canvas')) {
   if (l) { const lh = 40, lw2 = l.width * lh / l.height; c.drawImage(l, P, 64, lw2, lh); }
   aralikli(c, tr(tarihYazi(v.tarih, true)), G - P, 96, 21, 4, SIYAH, 600, 'right');
   c.fillStyle = SIYAH; c.fillRect(P, 132, G - 2 * P, 3);
-  aralikli(c, 'GÜNLÜK CİRO GRAFİĞİ', P, 180, 20, 5, GRI);
+  aralikli(c, 'GÜNLÜK CİRO GRAFİĞİ', P, 182, 20, 5, GRI);
+  if (v.magaza) baslik(c, tr(v.magaza), P, 252, 62);
 
   let y = ustY;
   y = blokCiz(c, v.bir, y);
-  y += 38; c.fillStyle = CIZGI; c.fillRect(P, y, G - 2 * P, 2); y += 52;
+  y += 44; c.fillStyle = CIZGI; c.fillRect(P, y, G - 2 * P, 2); y += 56;
   y = blokCiz(c, v.iki, y);
-  c.fillStyle = SIYAH; c.fillRect(P, canvas.height - 72, G - 2 * P, 1.5);
-  aralikli(c, 'MACROBUSINESS', P, canvas.height - 34, 17, 4, GRI);
+
+  // alt imza
+  const fy = canvas.height - 96;
+  c.fillStyle = SIYAH; c.fillRect(P, fy, G - 2 * P, 1.5);
+  aralikli(c, 'MACROBUSINESS', P, fy + 48, 17, 4, GRI);
+  if (v.magaza) aralikli(c, tr(v.magaza), P, fy + 76, 15, 3, ACIK);
+  const w = baslik(c, 'MUHAMMET ALİ CEYLAN', G - P, fy + 56, 30, 'right');
+  aralikli(c, 'KURUCU', G - P - w - 16, fy + 54, 15, 3.5, GRI, 500, 'right');
   return canvas;
 }
 
