@@ -299,3 +299,40 @@ input[type=checkbox]{accent-color:#0F0F0F}
 .ks-izin-3 span:first-child{font-weight:700}
 .ks-izin.koyu .ks-izin-3 span+span{border-left:0}
 .ks-detay{margin-top:8px;font-size:13px;color:var(--gri)}
+
+/* ---------- Not klasörleri ---------- */
+.klasor-serit{display:flex;gap:8px;overflow-x:auto;margin:-4px -18px 14px;padding:2px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.klasor-serit::-webkit-scrollbar{display:none}
+.klasor-serit button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border:1px solid var(--cizgi);font-size:13px;font-weight:500;white-space:nowrap;transition:background .25s var(--egri),color .25s var(--egri),border-color .25s}
+.klasor-serit button svg{width:15px;height:15px}
+.klasor-serit button i{font-style:normal;font-size:11px;color:var(--gri)}
+.klasor-serit button.secili{background:var(--siyah);color:var(--beyaz);border-color:var(--siyah)}
+.klasor-serit button.secili i{color:var(--acik)}
+.klasor-serit button.yeni{border-style:dashed;color:var(--gri)}
+.klasor-serit button.duz{padding:0 10px;letter-spacing:1px;color:var(--gri)}
+.klasor-serit.not-ici{margin:0 0 6px;padding:0;flex-wrap:wrap;animation:giris .3s var(--egri) both}
+.not-kart{position:relative}
+.not-kart small{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.not-klasor{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;background:rgba(15,15,15,.06);letter-spacing:.6px}
+.not-klasor svg{width:11px;height:11px}
+.not-kart.sabit .not-klasor{background:rgba(255,255,255,.14)}
+.not-kart.secimde{transition:transform .15s,box-shadow .2s}
+.not-kart.isaretli{box-shadow:inset 0 0 0 2px var(--siyah)}
+.not-tik{position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--acik);display:grid;place-items:center;font-size:13px;background:var(--beyaz);color:var(--beyaz)}
+.not-kart.isaretli .not-tik{background:var(--siyah);border-color:var(--siyah)}
+.not-kart.sabit.isaretli{box-shadow:inset 0 0 0 2px var(--acik)}
+.ikon-btn.aktif{background:var(--siyah);color:var(--beyaz)}
+.secim-bar{align-items:center;transform:translateY(120%);opacity:0;pointer-events:none;transition:transform .35s var(--egri),opacity .25s}
+.secim-bar.acik{transform:none;opacity:1;pointer-events:auto}
+.secim-bar span{flex:1.2;font-size:13px;color:var(--gri);letter-spacing:.4px}
+.not-klasor-sec{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;margin-bottom:6px;border:1px dashed var(--acik);font-size:12px;color:var(--gri);letter-spacing:.6px;text-transform:uppercase}
+.not-klasor-sec svg{width:14px;height:14px}
+.not-klasor-sec.dolu{border-style:solid;border-color:var(--siyah);color:var(--siyah)}
+.klasor-ikon{width:38px;height:38px;display:grid;place-items:center;background:var(--zemin);flex:none;color:var(--gri)}
+.klasor-ikon svg{width:18px;height:18px}
+
+/* ---------- Ciro grafikleri (önizleme) ---------- */
+.grafik-kutu{margin-top:22px;animation:giris .45s var(--egri) both}
+.grafik-resim{background:#fff;border:1px solid var(--cizgi);min-height:180px;display:grid;place-items:center}
+.grafik-resim img{width:100%;display:block;animation:giris .4s var(--egri) both}
+.grafik-yukleniyor{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--gri)}

@@ -5,6 +5,7 @@ import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml,
 import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri } from './rapor.js';
 import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
+import { grafikVerisi, grafikCiz, grafikBlob } from './grafik.js';
 
 let tarih = bugun();
 let rapor;
@@ -210,17 +211,43 @@ function hesaplariGuncelle() {
 
 /* ---------- Önizleme & gönderim ---------- */
 function onizle() {
-  const t = mesajUret(rapor, db().sablon, db().kampanyalar);
+  const d = db(), t = mesajUret(rapor, d.sablon, d.kampanyalar);
+  const grafikAcik = d.sablon.grafik !== false;
   altSayfa({
     baslik: 'Önizleme',
     govde: `<div class="wa-onizleme"><div class="wa-balon">${waHtml(t)}</div></div>
-      <p class="ipucu">Kalın yazılar *yıldız* işaretleriyle gönderilir; WhatsApp bunları otomatik olarak kalın gösterir.</p>`,
+      <p class="ipucu">Kalın yazılar *yıldız* işaretleriyle gönderilir; WhatsApp bunları otomatik olarak kalın gösterir.</p>
+      ${grafikAcik ? `<section class="grafik-kutu" id="o-grafik">
+        <div class="bolum-baslik"><h2>Grafikler</h2><span class="etiket">metinden ayrı paylaşılır</span></div>
+        <div class="grafik-resim"><div class="grafik-yukleniyor">Grafik hazırlanıyor…</div></div>
+        <div class="yatay" style="margin-top:10px"><button class="btn ikincil" id="o-grafik-kaydet">${IKON.pdf} Kaydet</button><button class="btn wa" id="o-grafik-paylas">${IKON.wa} Grafiği paylaş</button></div>
+        <p class="ipucu">Önce metni gönderin, ardından grafiği ayrıca paylaşın. Paylaş ekranında WhatsApp'ı seçin.</p></section>` : ''}`,
     alt: `<button class="btn ikincil" id="o-kopya">${IKON.kopya} Kopyala</button><button class="btn ikincil" id="o-paylas">${IKON.paylas}</button><button class="btn wa" id="o-wa">${IKON.wa} Gönder</button>`,
   });
   $('#o-kopya').onclick = () => kopyala(t);
   $('#o-paylas').onclick = async () => { try { await navigator.share({ text: t }); } catch {} };
   $('#o-wa').onclick = () => whatsapp(t);
+  if (grafikAcik) grafikHazirla();
 }
+
+/* Grafik görseli önizleme açılırken hazırlanır; böylece paylaş düğmesi dokunuş anında dosyayı verebilir (iPhone kuralı). */
+async function grafikHazirla() {
+  const v = grafikVerisi(rapor, db().sablon, db().kampanyalar);
+  const cv = await grafikCiz(v);
+  const blob = await grafikBlob(cv);
+  const kutu = $('#o-grafik'); if (!kutu) return;
+  const url = URL.createObjectURL(blob);
+  $('.grafik-resim', kutu).innerHTML = `<img src="${url}" alt="Ciro grafikleri">`;
+  const ad = `Ciro_grafik_${rapor.tarih}.png`;
+  const dosya = new File([blob], ad, { type: 'image/png' });
+  if (v.bos) bildir('Grafik için önce net ciroyu girin');
+  $('#o-grafik-paylas').onclick = async () => {
+    if (navigator.canShare?.({ files: [dosya] })) { try { await navigator.share({ files: [dosya] }); } catch {} return; }
+    indir(url, ad);
+  };
+  $('#o-grafik-kaydet').onclick = () => indir(url, ad);
+}
+function indir(url, ad) { const a = document.createElement('a'); a.href = url; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); }
 
 export function whatsapp(t) {
   if (!(sayi(rapor?.net) > 0) && !onay('Net ciro boş görünüyor. Yine de gönderilsin mi?')) return;

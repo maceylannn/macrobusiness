@@ -40,11 +40,13 @@ function varsayilan() {
       kapanis: 'Elinize sağlık, iyi akşamlar.',
       sepetOtomatik: true,
       stokTasi: true,
+      grafik: true,
     },
     kampanyalar: [],
     raporlar: {},
     hatirlaticilar: [],
     notlar: [],
+    klasorler: [],
     afisler: [],
     ayar: {},
   };

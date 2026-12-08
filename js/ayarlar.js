@@ -42,6 +42,7 @@ export function sablonAyarlari(bitince) {
       + bolum('Genel', '', `
         <label class="anahtar"><span>Ortalama sepeti otomatik hesapla<small>Net ciro ÷ müşteri sayısı (ekranda elle değiştirilebilir)</small></span><input type="checkbox" data-p="sepetOtomatik" ${w.sepetOtomatik ? 'checked' : ''}></label>
         <label class="anahtar"><span>Stokları ertesi güne taşı<small>Yeni günün raporu bir önceki günün stoklarıyla açılır</small></span><input type="checkbox" data-p="stokTasi" ${w.stokTasi ? 'checked' : ''}></label>
+        <label class="anahtar"><span>Ciro grafikleri<small>Önizlemede metnin altında iki pasta grafik; WhatsApp'a metinden ayrı görsel olarak paylaşılır</small></span><input type="checkbox" data-p="grafik" ${w.grafik ? 'checked' : ''}></label>
         <label class="alan" style="margin-top:12px"><span>Kapanış mesajı</span><textarea data-p="kapanis" rows="2">${esc(w.kapanis)}</textarea></label>`)
       + bolum('Yedek', 'yalnızca bu cihazda', `
         <p class="ipucu" style="margin-top:0">Tüm veriler bu telefonda saklanır. Ara sıra yedek alıp Dosyalar'a kaydedin.</p>
