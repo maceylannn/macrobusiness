@@ -1,11 +1,11 @@
 // Ciro ekranı: günlük değerleri girme, canlı hesaplar, WhatsApp çıktısı
-import { db, kaydet } from './store.js';
+import { db, kaydet, yedekGun, yedekPaylas } from './store.js';
 import { eylemTasi } from './util.js';
 import { $, $$, esc, sayi, para, miktar, yuzde, girdi, bugun, tarihYazi, waHtml, altSayfa, altKapat, bildir, kopyala, IKON, onay } from './util.js';
 import { mesajUret, kampanyaHesap, sepetHesap, kampanyaUrunleri, ekToplamKalem, ekDeger } from './rapor.js';
 import { kampanyaDuzenle, kampanyaDurum } from './kampanya.js';
 import { sablonAyarlari } from './ayarlar.js';
-import { sablonYetkisi } from './yetki.js';
+import { sablonYetkisi, ciroYetkisi } from './yetki.js';
 import { grafikVerisi, grafikCiz, grafikBlob } from './grafik.js';
 
 let tarih = bugun();
@@ -117,6 +117,7 @@ export function goster(g) {
     <div class="sayfa-baslik"><div><div class="etiket">Günlük rapor</div><h1>Ciro</h1></div>
       <label class="link-btn" style="position:relative">${IKON.takvim}<span id="tarih-yazi">${tarihYazi(tarih, true)}</span>
         <input type="date" id="tarih" value="${tarih}" style="position:absolute;inset:0;opacity:0"></label></div>
+    ${yedekSerit()}
     <div class="olcer">
       <div class="ust-satir"><div><div class="etiket">Gerçekleşen</div><div class="yuzde" id="o-yuzde">—</div></div><div class="fark" id="o-fark"></div></div>
       <div class="cubuk"><i id="o-cubuk" style="width:0"></i></div>
@@ -132,6 +133,7 @@ export function goster(g) {
   // olaylar
   g.addEventListener('input', e => {
     const t = e.target;
+    t.closest('.bos-uyari')?.classList.remove('bos-uyari');
     if (t.dataset.k) { ata(t.dataset.k, t.value.trim() === '' ? undefined : t.value.trim()); degisti(); }
     else if (t.hasAttribute('data-kapanis')) { rapor.kapanis = t.value; degisti(); }
   });
@@ -180,11 +182,59 @@ export function goster(g) {
   });
   eylemTasi(g);
   $('#c-onizle').onclick = onizle;
-  $('#c-wa').onclick = () => whatsapp(mesajUret(rapor, s, db().kampanyalar));
+  $('#c-wa').onclick = () => gonderKontrol(() => whatsapp(mesajUret(rapor, s, db().kampanyalar), true));
+  $('#c-yedek', g)?.addEventListener('click', async e => {
+    if (e.target.closest('[data-ertele]')) { (db().ayar ??= {}).yedekErtele = Date.now(); kaydet(); e.currentTarget.remove(); bildir('3 gün sonra tekrar hatırlatılır'); return; }
+    await yedekPaylas(); $('#c-yedek')?.remove();
+  });
   hesaplariGuncelle();
 }
 
 function temizle(g) { const y = g.cloneNode(false); g.replaceWith(y); return y; }
+
+/* ---------- Haftalık yedek hatırlatması (yalnızca ciro yetkilisine, 7 günde bir; "sonra" 3 gün erteler) ---------- */
+function yedekSerit() {
+  const gun = yedekGun(), ert = db().ayar?.yedekErtele || 0;
+  if (gun === null || gun < 7 || !ciroYetkisi() || Date.now() - ert < 3 * 864e5) return '';
+  return `<button type="button" class="yedek-serit" id="c-yedek">${IKON.paylas}<span><b>Yedek alma zamanı</b>${db().ayar?.sonYedek ? `Son yedek ${gun} gün önce` : 'Henüz yedek alınmadı'} · dosyayı kendinize gönderin (≈1 MB)</span><i data-ertele aria-label="Sonra">Sonra</i></button>`;
+}
+
+/* ---------- Göndermeden önce boş alan kontrolü ---------- */
+function eksikler() {
+  const g = $('#gorunum'), grup = new Map();
+  for (const i of $$('input[data-k]:not([readonly])', g)) {
+    if (i.value.trim() !== '') continue;
+    const bol = i.closest('.bolum')?.querySelector('h2')?.textContent || (/^(hedef|net)$/.test(i.dataset.k) ? 'Hedef & net' : 'Müşteri & sepet');
+    const urun = i.closest('.satir-urun')?.querySelector('.ad')?.childNodes[0]?.textContent.trim() || i.closest('.kamp-kart')?.querySelector('.ust-k b')?.childNodes[0]?.textContent.trim();
+    const et = i.closest('label')?.querySelector('span')?.textContent.split('·')[0].trim() || '';
+    const anahtar = bol.toLocaleUpperCase('tr-TR');
+    if (!grup.has(anahtar)) grup.set(anahtar, []);
+    grup.get(anahtar).push({ i, t: urun ? `${urun} · ${et.toLocaleLowerCase('tr-TR')}` : et });
+  }
+  return grup;
+}
+function gonderKontrol(gonder) {
+  const gr = eksikler();
+  const toplam = [...gr.values()].reduce((a, l) => a + l.length, 0);
+  if (!toplam) { gonder(); return; }
+  altSayfa({
+    baslik: 'Göndermeden önce',
+    govde: `<div class="eksik-bas"><b>${toplam}</b><span>alan boş kaldı. Bilerek boş bıraktıysanız gönderebilirsiniz; değilse dokunun, o alana götüreyim.</span></div>
+      ${[...gr].map(([b, l]) => `<div class="eksik-grup"><div class="etiket">${esc(b)}</div>${l.map((x, j) => `<button type="button" class="eksik-satir" data-eksik="${esc(b)}|${j}">${esc(x.t)}${IKON.ok}</button>`).join('')}</div>`).join('')}`,
+    alt: `<button class="btn ikincil" id="ek-doldur">Doldur</button><button class="btn wa" id="ek-gonder">${IKON.wa} Gönder</button>`,
+  });
+  const git = el => {
+    altKapat();
+    setTimeout(() => {
+      $$('.alan.bos-uyari').forEach(x => x.classList.remove('bos-uyari'));
+      for (const l of gr.values()) for (const x of l) x.i.closest('.alan')?.classList.add('bos-uyari');
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => el.focus({ preventScroll: true }), 350);
+    }, 320);
+  };
+  $('#ek-doldur').onclick = () => git([...gr.values()][0][0].i);
+  $$('[data-eksik]').forEach(b => b.onclick = () => { const [bol, j] = b.dataset.eksik.split('|'); git(gr.get(bol)[+j].i); });
+  $('#ek-gonder').onclick = () => { altKapat(); gonder(); };
+}
 
 function bolumKutu(baslik, sag, icerik, temizleAnahtar = '') {
   const tb = temizleAnahtar ? `<button type="button" class="temizle-btn" data-temizle="${esc(temizleAnahtar)}" data-ad="${esc(baslik)}" aria-label="${esc(baslik)} girişlerini temizle">${SILGI} Temizle</button>` : '';
@@ -294,7 +344,7 @@ function onizle() {
   });
   $('#o-kopya').onclick = () => kopyala(t);
   $('#o-paylas').onclick = async () => { try { await navigator.share({ text: t }); } catch {} };
-  $('#o-wa').onclick = () => whatsapp(t);
+  $('#o-wa').onclick = () => gonderKontrol(() => whatsapp(t, true));
   if (grafikAcik) grafikHazirla();
 }
 
@@ -317,8 +367,8 @@ async function grafikHazirla() {
 }
 function indir(url, ad) { const a = document.createElement('a'); a.href = url; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); }
 
-export function whatsapp(t) {
-  if (!(sayi(rapor?.net) > 0) && !onay('Net ciro boş görünüyor. Yine de gönderilsin mi?')) return;
+export function whatsapp(t, kontrolEdildi = false) {
+  if (!kontrolEdildi && !(sayi(rapor?.net) > 0) && !onay('Net ciro boş görünüyor. Yine de gönderilsin mi?')) return;
   const u = encodeURIComponent(t);
   const once = Date.now();
   location.href = `whatsapp://send?text=${u}`;

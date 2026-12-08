@@ -49,6 +49,9 @@ function varsayilan() {
     notlar: [],
     klasorler: [],
     afisler: [],
+    musteriler: [],    // müşteriye geri dönüş listesi (yalnızca bu cihazda)
+    belgeler: [],      // belge ve süre takibi
+    notSablonlari: [], // tikli liste / not şablonları
     ayar: {},
   };
 }
@@ -81,6 +84,20 @@ export function kaydet(hemen = false) {
 window.addEventListener('pagehide', () => kaydet(true));
 document.addEventListener('visibilitychange', () => document.hidden && kaydet(true));
 
+/** Yedeği paylaşır ve zamanını kaydeder (haftalık hatırlatma için) */
+export async function yedekPaylas() {
+  const { dosyaPaylas, bugun } = await import('./util.js');
+  (veri.ayar ??= {}).sonYedek = Date.now(); kaydet(true);
+  return dosyaPaylas(yedekAl(), `MacroBusiness_yedek_${bugun()}.json`);
+}
+/** Son yedekten bu yana geçen gün (hiç alınmadıysa ilk kullanımdan beri); veri azsa null */
+export function yedekGun() {
+  const v = veri; if (!v) return null;
+  const doluluk = Object.keys(v.raporlar || {}).length + v.notlar.length + v.kampanyalar.length + v.afisler.length;
+  if (doluluk < 3) return null;
+  const son = v.ayar?.sonYedek || (v.ayar.ilkKullanim ??= Date.now());
+  return Math.floor((Date.now() - son) / 864e5);
+}
 export function yedekAl() {
   return new Blob([JSON.stringify(veri, null, 2)], { type: 'application/json' });
 }

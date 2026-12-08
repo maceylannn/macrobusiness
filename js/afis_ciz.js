@@ -3,7 +3,9 @@ import { sayi, fiyat as fiyatYaz } from './util.js';
 import { fotoResim } from './foto.js';
 import { qrCiz } from './qr.js';
 
-export const BOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148] };
+export const BOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148], HIKAYE: [108, 192], EKRAN: [192, 108] };
+// Ekran ölçüleri (Instagram hikâyesi 1080×1920, yatay ekran 1920×1080) için dpi
+const EKRAN_DPI = 254;
 export const MARKA = {
   macrocenter: 'Macrocenter', macroonline: 'Macro Online', butcher: 'The Butcher', homemade: 'Homemade', the_bakery: 'The Bakery',
   delicatessen: 'Delicatessen', macropicks: 'Macropicks', macrostyle: 'Macrostyle', macrocooks: 'Macrocooks', macrobalance: 'Macrobalance',
@@ -892,10 +894,172 @@ export async function qrPng(a, piksel = 1600) {
  * Afiş türüne göre çizer. tur yoksa eski ürün afişi (fiyat / indirim).
  * kayit verilirse metinler çizilmez, bu diziye yazılır (PowerPoint çıktısı için).
  */
+/* ======================= Duyuru afişi ======================= */
+export const DUYURU_KONSEPT = {
+  klasik: { ad: 'Klasik', alt: 'Beyaz zemin, siyah bilgi kutusu' },
+  siyah: { ad: 'Siyah', alt: 'Siyah zemin, ekran ve vitrin için' },
+};
+export const DUYURU_SABLON = {
+  envanter: { ad: 'Envanter sayımı', alanlar: ['tarih', 'saat1', 'saat2', 'tarih2'] },
+  erken: { ad: 'Erken kapanış', alanlar: ['tarih', 'saat1', 'neden'] },
+  gec: { ad: 'Geç açılış', alanlar: ['tarih', 'saat1', 'neden'] },
+  saatler: { ad: 'Özel gün çalışma saatleri', alanlar: ['neden', 'saatler'] },
+  tadilat: { ad: 'Yenileme çalışması', alanlar: ['neden', 'tarih', 'tarih2'] },
+  genel: { ad: 'Serbest duyuru', alanlar: ['tarih', 'saat1', 'saat2'] },
+};
+const GUN = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const EN_AY = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const gunYazi = t => { if (!t) return '…'; const d = new Date(t + 'T12:00'); return `${d.getDate()} ${AY_K[d.getMonth()]} ${GUN[d.getDay()]}`; };
+const enGun = t => { if (!t) return '…'; const d = new Date(t + 'T12:00'); return `${d.getDate()} ${EN_AY[d.getMonth()]}`; };
+const saatYaz = s => (s || '…').replace(':', '.');
+/** Duyuru metni (TR + EN) seçilen şablondan; kullanıcı düzenlediyse a.metin / a.enOzel esas alınır */
+export function duyuruMetni(a) {
+  const T = gunYazi(a.tarih), s1 = saatYaz(a.saat1), s2 = a.saat2 ? saatYaz(a.saat2) : '', neden = (a.neden || '').trim();
+  const tesekkur = 'Anlayışınız için teşekkür eder, sizleri yeniden ağırlamaktan mutluluk duyarız.';
+  switch (a.duyuruSablon) {
+    case 'envanter': {
+      const ayri = a.tarih2 && a.tarih2 !== a.tarih;
+      return {
+        tr: ayri ? `Mağazamız envanter sayımı nedeniyle ${T} günü saat ${s1} itibarıyla satışa kapanacak, ${gunYazi(a.tarih2)} günü saat ${s2 || '…'} itibarıyla yeniden hizmetinizde olacaktır. ${tesekkur}`
+          : s2 ? `Mağazamız ${T} günü, envanter sayımı nedeniyle saat ${s1} ile ${s2} arasında satışa kapalı olacaktır. ${tesekkur}`
+          : `Mağazamız ${T} günü, envanter sayımı nedeniyle saat ${s1} itibarıyla satışa kapanacaktır. ${tesekkur}`,
+        en: `Dear guests, our store will be closed for an inventory count on ${enGun(a.tarih)}${s2 && !ayri ? ` between ${s1} and ${s2}` : ` from ${s1}`}. Thank you for your understanding.`,
+        panel: { ust: gunYazi(a.tarih), alt: ayri ? `SAAT ${s1} İTİBARIYLA KAPALI` : s2 ? `${s1} – ${s2} · SATIŞA KAPALI` : `SAAT ${s1} İTİBARIYLA KAPALI`, ek: ayri ? `${gunYazi(a.tarih2)} · ${s2 || '…'} AÇIK` : '' },
+      };
+    }
+    case 'erken': return {
+      tr: `Mağazamız ${T} günü${neden ? `, ${neden} nedeniyle` : ''} saat ${s1} itibarıyla kapanacaktır. ${tesekkur}`,
+      en: `Dear guests, our store will close early at ${s1} on ${enGun(a.tarih)}. Thank you for your understanding.`,
+      panel: { ust: gunYazi(a.tarih), alt: `SAAT ${s1} İTİBARIYLA KAPALI` },
+    };
+    case 'gec': return {
+      tr: `Mağazamız ${T} günü${neden ? `, ${neden} nedeniyle` : ''} saat ${s1} itibarıyla hizmet vermeye başlayacaktır. ${tesekkur}`,
+      en: `Dear guests, our store will open at ${s1} on ${enGun(a.tarih)}. Thank you for your understanding.`,
+      panel: { ust: gunYazi(a.tarih), alt: `SAAT ${s1} İTİBARIYLA AÇIK` },
+    };
+    case 'saatler': return {
+      tr: `${neden || 'Özel günler'} süresince mağazamızın çalışma saatleri aşağıdaki gibidir. Keyifli alışverişler dileriz.`,
+      en: `Our opening hours during ${neden ? 'the holiday' : 'special days'} are listed below.`,
+      satirlar: (a.saatler || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.match(/^(.*?)[\s·:|-]+(\d{1,2}[.:]\d{2}\s*[-–]\s*\d{1,2}[.:]\d{2}|kapalı)$/i); return m ? [m[1].trim(), m[2].replace(/:/g, '.').replace(/\s*[-–]\s*/, ' – ')] : [x, '']; }),
+    };
+    case 'tadilat': return {
+      tr: `Sizlere daha iyi hizmet verebilmek için ${neden || 'mağazamızda'} yenileme çalışması yapılmaktadır. Çalışmalar süresince yaşanabilecek aksaklıklar için anlayışınıza teşekkür ederiz.`,
+      en: 'We are renovating to serve you better. Thank you for your understanding.',
+      panel: a.tarih ? { ust: a.tarih2 ? `${gunYazi(a.tarih)} – ${gunYazi(a.tarih2)}`.replace(/ (Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar)/g, '') : gunYazi(a.tarih), alt: 'YENİLEME ÇALIŞMASI' } : null,
+    };
+    default: return {
+      tr: '', en: '',
+      panel: a.tarih ? { ust: gunYazi(a.tarih), alt: a.saat1 ? (a.saat2 ? `${saatYaz(a.saat1)} – ${saatYaz(a.saat2)}` : `SAAT ${saatYaz(a.saat1)}`) : '' } : null,
+    };
+  }
+}
+const ADRES_TABLO = { 'bornova macrocenter': 'Evka 3 Mah., 113 Sk., No: 56/A, Bornova/İzmir · Utopia Suit' };
+
+async function cizDuyuru(a, canvas, olcek = 1) {
+  const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
+  const ekran = a.boyut === 'HIKAYE' || a.boyut === 'EKRAN';
+  const dpi = ekran ? EKRAN_DPI : a.boyut === 'A3' ? 150 : DPI;
+  const W = Math.round(mmW / 25.4 * dpi * olcek), H = Math.round(mmH / 25.4 * dpi * olcek);
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  const yatay = W > H;
+  const u = (yatay ? H * 1.25 : W) / 1000, m = 64 * u;
+  const koyu = a.duyuruKonsept === 'siyah';
+  const ON = koyu ? '#fff' : SIYAH, ARKA = koyu ? SIYAH : '#fff', SOLUK = koyu ? '#A9AAAE' : GRI;
+  c.fillStyle = ARKA; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+  const v = duyuruMetni(a);
+  const metin = ((a.metinElle || a.duyuruSablon === 'genel') && (a.metin || '').trim()) ? a.metin.trim() : (v.tr || 'Duyuru metnini yazın.');
+  const en = a.ingilizce !== false ? ((a.enOzel || '').trim() || v.en) : '';
+  const mag = (a.magaza || 'Bornova Macrocenter').trim();
+  const adres = (a.adres ?? ADRES_TABLO[mag.toLocaleLowerCase('tr-TR')] ?? '').trim();
+  const hitap = (a.urun ?? 'Sevgili misafirlerimiz,').trim();
+
+  // Üst: logo + DUYURU + çizgi
+  const logo = await resim(koyu ? 'img/logo_beyaz.png' : 'img/logo_siyah.png');
+  if (logo) c.drawImage(logo, m, m, 36 * u * logo.width / logo.height, 36 * u);
+  c.fillStyle = ON; c.font = `600 ${22 * u}px ${HN}`; aralikliSag(c, (a.etiketUst || 'DUYURU').toLocaleUpperCase('tr-TR'), W - m, m + 28 * u, 5 * u);
+  c.fillRect(m, m + 66 * u, W - 2 * m, 3 * u);
+
+  // Alt: mağaza künyesi
+  const altH = (adres ? 150 : 110) * u + (en ? 60 * u : 0);
+  const altY = H - m - altH;
+  // Sütunlar: yatayda metin solda, bilgi kutusu sağda
+  const solW = yatay ? (W - 2 * m) * 0.56 : W - 2 * m;
+  const panelX = yatay ? m + solW + 50 * u : m, panelW = yatay ? W - m - panelX : W - 2 * m;
+  const icerikUst = m + 66 * u + 70 * u, icerikAlt = altY - 40 * u;
+
+  // Bilgi kutusu yüksekliği
+  const satirlar = v.satirlar || [];
+  const panel = v.panel && (v.panel.ust || v.panel.alt) ? v.panel : null;
+  const panelH = satirlar.length ? (70 + satirlar.length * 74) * u : panel ? (panel.ek ? 300 : 240) * u : 0;
+
+  // Metin boyutu: sığana kadar küçült
+  let f = 44 * u, bas, sat;
+  for (let i = 0; i < 30; i++) {
+    const hb = sigdir(c, buyuk(hitap), solW, Math.min(120 * u, f * 2.6), baslikFont, 30 * u);
+    c.font = `400 ${f}px ${HN}`;
+    sat = metin.split('\n').flatMap(p => p.trim() ? sar(c, p, solW) : ['']);
+    bas = hb;
+    const yuk = hb.px + 40 * u + sat.length * f * 1.38 + (yatay ? 0 : panelH + 60 * u);
+    if (yuk <= icerikAlt - icerikUst || f < 22 * u) break;
+    f *= 0.93;
+  }
+  const govdeH = bas.px + 40 * u + sat.length * f * 1.38;
+  const toplam = govdeH + (yatay ? 0 : panelH + 60 * u);
+  let y = icerikUst + Math.max(0, (icerikAlt - icerikUst - toplam) * (ekran ? 0.45 : 0.3));
+  if (yatay) y = icerikUst + Math.max(0, (icerikAlt - icerikUst - govdeH) * 0.4);
+  c.fillStyle = ON; const sx = baslikFont(c, bas.px); yaz(c, buyuk(hitap), m, y + bas.px * 0.8, sx);
+  y += bas.px + 40 * u;
+  c.font = `400 ${f}px ${HN}`; c.fillStyle = ON;
+  for (const s2 of sat) { y += f * 1.1; if (s2) yaz(c, s2, m, y); y += f * 0.28; }
+
+  // Bilgi kutusu
+  if (panelH) {
+    const py = yatay ? icerikUst + Math.max(0, (icerikAlt - icerikUst - panelH) * 0.4) : y + 60 * u;
+    c.fillStyle = ON; c.fillRect(panelX, py, panelW, panelH);
+    c.fillStyle = ARKA;
+    if (satirlar.length) {
+      c.font = `600 ${20 * u}px ${HN}`; aralikli(c, 'ÇALIŞMA SAATLERİ', panelX + 36 * u, py + 52 * u, 4 * u);
+      satirlar.forEach(([g, s2], i) => {
+        const sy = py + 70 * u + i * 74 * u;
+        c.fillStyle = koyu ? '#D4D5D8' : '#3A3B3F'; c.fillRect(panelX + 36 * u, sy, panelW - 72 * u, 1.5 * u);
+        c.fillStyle = ARKA; c.font = `400 ${30 * u}px ${HN}`; yaz(c, g, panelX + 36 * u, sy + 48 * u);
+        const ksx = baslikFont(c, 40 * u); const w = c.measureText(s2.toLocaleUpperCase('tr-TR')).width * ksx;
+        yaz(c, s2.toLocaleUpperCase('tr-TR'), panelX + panelW - 36 * u - w, sy + 50 * u, ksx);
+      });
+    } else {
+      const ust = buyuk(panel.ust || ''), pcx = panelX + panelW / 2;
+      const b2 = sigdir(c, ust, panelW - 80 * u, 96 * u, baslikFont, 30 * u);
+      c.fillStyle = ARKA; ortala(c, ust, pcx, py + 64 * u + b2.px * 0.8, baslikFont(c, b2.px));
+      c.font = `600 ${26 * u}px ${HN}`; c.fillStyle = ARKA;
+      const alt = (panel.alt || '').toLocaleUpperCase('tr-TR');
+      let ah = 26 * u; while (aralikGenislik(c, alt, 4 * u) > panelW - 60 * u && ah > 14 * u) { ah *= 0.94; c.font = `600 ${ah}px ${HN}`; }
+      aralikliOrta(c, alt, pcx, py + 200 * u + b2.px * 0.25, 4 * u);
+      if (panel.ek) { c.font = `400 ${24 * u}px ${HN}`; c.fillStyle = koyu ? '#3A3B3F' : '#C7C8CB'; ortala(c, panel.ek.toLocaleUpperCase('tr-TR'), pcx, py + 254 * u + b2.px * 0.25); }
+    }
+  }
+
+  // Alt künye
+  let ay = altY;
+  if (en) { c.fillStyle = SOLUK; c.font = `300 ${24 * u}px ${HN}`; for (const s2 of sar(c, en, W - 2 * m).slice(0, 2)) { ay += 30 * u; yaz(c, s2, m, ay); } ay += 30 * u; }
+  c.fillStyle = ON; c.fillRect(m, ay, W - 2 * m, 1.5 * u);
+  ay += 30 * u;
+  const imza = (a.imza ?? `${mag} ailesi`).trim();
+  c.font = `600 ${24 * u}px ${HN}`;
+  const mw = aralikGenislik(c, buyuk(mag), 4 * u) + 96 * u, mh = 56 * u;
+  c.fillStyle = ON; c.fillRect(m, ay, mw, mh);
+  ucgen(c, m + 34 * u, ay + mh / 2 + 9 * u, 20 * u, ARKA);
+  c.fillStyle = ARKA; aralikli(c, buyuk(mag), m + 58 * u, ay + mh / 2 + 9 * u, 4 * u);
+  if (imza) { c.fillStyle = SOLUK; c.font = `italic 300 ${26 * u}px ${HN}`; const iw = c.measureText(imza).width; if (m + mw + 30 * u + iw < W - m) yaz(c, imza, W - m - iw, ay + mh / 2 + 9 * u); }
+  if (adres) { c.fillStyle = SOLUK; c.font = `400 ${22 * u}px ${HN}`; yaz(c, adres, m, ay + mh + 40 * u); }
+  return { W, H, mmW, mmH };
+}
+
 export async function ciz(a, canvas, olcek = 1, kayit = null) {
   const c = canvas.getContext('2d');
   if (kayit) { c.__kayit = kayit; c.fillText = function (t, x, y) { kayitEkle(this, t, x, y); }; }
   if (a.tur === 'qr') return cizQr(a, canvas, olcek);
+  if (a.tur === 'duyuru') return cizDuyuru(a, canvas, olcek);
   if (a.tur && a.tur !== 'urun') return cizKampanya(a, canvas, olcek);
   return cizUrun(a, canvas, olcek);
 }

@@ -4,6 +4,8 @@ import { $, $$, esc, id, sayi, girdi, bugun, tarihYazi, altSayfa, altKapat, bild
 import { kestirmeCalistir } from './kestirme.js';
 import { karneAc } from './karne.js';
 import { ciroYetkisi } from './yetki.js';
+import { metindenKampanya, TARA_IKON } from './kampanya_metin.js';
+import { listeMetni } from './ayikla.js';
 
 export function kampanyaDurum(c, t = bugun()) {
   if (c.bas && t < c.bas) return 'gelecek';
@@ -27,10 +29,12 @@ export function goster(g) {
         <div class="alt">${c.bas ? tarihYazi(c.bas) : 'Başlangıç yok'} – ${c.bit ? tarihYazi(c.bit) : 'süresiz'}${sayi(c.birimFiyat) ? ' · ' + girdi(c.birimFiyat) + ' ₺/ad.' : ''}</div></div>
         <span class="durum ${kampanyaDurum(c)}">${DURUM[kampanyaDurum(c)]}</span>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
       || `<div class="bos"><b>${filtre === 'aktif' ? 'Aktif kampanya yok' : 'Liste boş'}</b>Kampanyayı önceden tanımlayın; tarih aralığında ciro raporuna kendiliğinden eklenir.</div>`}</div>
-    <button class="ekle-btn" id="k-yeni">${IKON.arti} Yeni kampanya</button>`;
+    <div class="yatay not-ekle"><button class="ekle-btn" id="k-yeni">${IKON.arti} Yeni kampanya</button><button class="ekle-btn" id="k-metin">${TARA_IKON} Metinden kur</button></div>
+    <p class="ipucu" style="margin-top:2px">Metinden kur: ekrandaki ya da kâğıttaki kampanya listesini iPhone'un "Metni Tara" özelliğiyle okutun; maddeler kendiliğinden ayrılır, düzenleyip afişe gönderebilirsiniz.</p>`;
   $$('[data-f]', g).forEach(b => b.onclick = () => { filtre = b.dataset.f; yenile(); });
   $$('[data-ac]', g).forEach(b => b.onclick = () => kampanyaDuzenle(d.kampanyalar.find(c => c.id === b.dataset.ac), yenile));
   $('#k-yeni', g).onclick = () => kampanyaDuzenle(null, yenile);
+  $('#k-metin', g).onclick = () => metindenKampanya(yenile);
 }
 function yenile() { window.MB.git('kampanya'); }
 
@@ -75,6 +79,9 @@ export function kampanyaDuzenle(c, bitince) {
         <label class="alan" style="margin-top:12px"><span>Not</span><input name="not" value="${esc(c.not)}" placeholder="ör. 2. ürün %50"></label>
         ${anahtar('notGoster', 'Notu mesaja italik ekle', c.notGoster, 'WhatsApp\'ta _italik_ görünür')}
       </div>
+      ${c.maddeler?.length ? `<div class="bolum"><div class="bolum-baslik"><h2>Kampanya listesi</h2><span class="etiket">${c.maddeler.length} madde</span></div>
+        <div class="km-liste">${esc(listeMetni(c)).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div>
+        <div class="yatay" style="margin-top:10px"><button type="button" class="btn ikincil" id="kf-liste-kopya">${IKON.kopya} Kopyala</button><button type="button" class="btn ikincil" id="kf-liste-afis">${IKON.pdf} Tüm afişler</button></div></div>` : ''}
       <div class="bolum"><div class="bolum-baslik"><h2>Hatırlat & afiş</h2><span class="etiket">iPhone · PDF</span></div>
         <div class="yatay"><label class="alan"><span>Hatırlatma saati</span><input type="time" name="saat" value="${c.saat || '09:00'}"></label></div>
         <div class="yatay" style="margin-top:10px">
@@ -131,6 +138,12 @@ export function kampanyaDuzenle(c, bitince) {
     const k = oku(); altKapat();
     setTimeout(() => window.MB.git('afis', { yeniAfis: { urun: k.ad, kampanyaBas: k.bas, kampanyaBit: k.bit } }), 350);
   };
+  $('#kf-liste-kopya')?.addEventListener('click', async () => { const { kopyala } = await import('./util.js'); kopyala(listeMetni(c)); });
+  $('#kf-liste-afis')?.addEventListener('click', async () => {
+    const { kampanyaAfisleri } = await import('./afis.js');
+    const idler = kampanyaAfisleri(c, c.maddeler); altKapat(); bildir(`${idler.length} taslak afiş hazırlandı`);
+    setTimeout(() => window.MB.git('afis', { toplu: idler, kampanya: c.ad }), 340);
+  });
   $('#kf-sil')?.addEventListener('click', () => {
     if (!onay(`"${c.ad}" silinsin mi? Geçmiş raporlarda da görünmez.`)) return;
     const d = db(); d.kampanyalar = d.kampanyalar.filter(x => x.id !== c.id); kaydet();

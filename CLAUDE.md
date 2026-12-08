@@ -71,3 +71,11 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Ortak parçalar: `baslik`, `cipSatirlari`, `urunAdi`, `panelIcerik`, `yasal`. Yeni konsept bunlarla kurulur.
 - Seçilen konsept yeni afişlerde varsayılan olur (`ayar.sonKonsept`). Editörde canlı küçük önizlemeler, önizlemede sağa-sola kaydırma ve kayarak geçiş var.
 - PowerPoint: `ciz(a, canvas, olcek, kayit)` kayıt modunda metinleri çizmez, `kayit` dizisine yazar. Metin çizen her yeni yardımcı `kayitEkle` desteklemeli (yaz/aralikli/ortala/aralikliOrta/aralikliSag zaten destekliyor).
+
+## v16 özellikleri (13 bekleyen madde yapıldı; alt 5 sekme değişmedi)
+- Kampanya › **Metinden kur** (`js/kampanya_metin.js`, `js/ayikla.js`): iPhone "Metni Tara" / yapıştır → `ayikla()` maddelere ayırır (fiyat, çarpılı, %, 2. üründe %, X al Y öde/iade, 1+1, tarih aralığı). Sonuç düzenlenebilir; `listeMetni()` WhatsApp için alt alta liste. "Afişe gönder": kampanyayı kaydeder, `kampanyaAfisleri()` ile madde başına taslak afiş açar, `MB.git('afis', {toplu, kampanya})`. Kampanya `maddeler` alanını tutar.
+- Afiş: **Duyuru** türü (`cizDuyuru`, `DUYURU_SABLON` envanter/erken/geç/saatler/tadilat/genel, konsept klasik/siyah, boyut A4/A3/A5/HIKAYE/EKRAN). **Afiş arşivi**: küçük resim, arama (>5), kopya, seçim modu → `topluBaski` (A4 / 2'li A5 / 4'lü A6, çok sayfalı PDF, `jpeglerPdf`).
+- Hatırlat: **Bugün** kartı (kampanya başlangıç/bitiş görevleri `ayar.kampGorev`, bugünkü/geciken hatırlatıcı, müşteri, belge, yedek). Segment: Yaklaşan / Müşteri (`js/musteri.js`) / Belgeler (`js/belge.js`) / Biten.
+- Ciro: göndermeden önce **boş alan kontrolü** (`gonderKontrol`), haftalık **yedek şeridi** (`yedekGun`, `yedekPaylas`, `ayar.yedekErtele`).
+- Notlar: **tikli liste** (`n.tur='liste'`, `n.maddeler`), **şablon** (`db().notSablonlari`), **fotoğraf** (`n.fotolar`, IndexedDB), **tutanak** (`js/tutanak.js`, `n.tur='tutanak'`, A4 PDF/JPG, imza alanları).
+- Müşteri ad/telefonu yalnızca cihazda; yasal metin buna göre güncellendi. Yedek ~1 MB/yıl; fotoğraflar yedeğe dahil değil.

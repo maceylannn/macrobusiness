@@ -55,7 +55,7 @@ if (window.visualViewport) {
   vv.addEventListener('resize', () => document.body.classList.toggle('klavye', vv.height < window.innerHeight * 0.75));
 }
 document.addEventListener('focusout', sayiBicimle);
-window.MB = { git };
+window.MB = { git, rozet: () => rozetGuncelle() };
 git(location.hash.slice(1) || ilkSekme());
 setInterval(rozetGuncelle, 60000);
 

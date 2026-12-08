@@ -1,5 +1,5 @@
 // Ciro şablonu ayarları: kategoriler, ürünler, bölüm sırası, yedekleme
-import { db, kaydet, BOLUMLER, yedekAl, yedekYukle, sifirla } from './store.js';
+import { db, kaydet, BOLUMLER, yedekPaylas, yedekYukle, sifirla } from './store.js';
 import { $, esc, id, sayi, girdi, altSayfa, altKapat, bildir, dosyaPaylas, bugun, IKON, onay } from './util.js';
 
 const al = (o, yol) => yol.split('.').reduce((x, k) => x?.[k], o);
@@ -47,7 +47,7 @@ export function sablonAyarlari(bitince) {
         <label class="alan" style="margin-top:12px"><span>Mağaza adı (grafik ve QR afişinde)</span><input data-p="magaza" value="${esc(w.magaza || '')}" placeholder="ör. Bornova Macrocenter"></label>
         <label class="alan" style="margin-top:12px"><span>Kapanış mesajı</span><textarea data-p="kapanis" rows="2">${esc(w.kapanis)}</textarea></label>`)
       + bolum('Yedek', 'yalnızca bu cihazda', `
-        <p class="ipucu" style="margin-top:0">Tüm veriler bu telefonda saklanır. Ara sıra yedek alıp Dosyalar'a kaydedin.</p>
+        <p class="ipucu" style="margin-top:0">Tüm veriler bu telefonda saklanır. Haftada bir yedek alın: dosyayı kendinize WhatsApp'tan ya da e-postayla gönderin, telefonda yer kaplamaz (bir yıllık rapor ≈ 1 MB). Afiş ve not fotoğrafları yedeğe dahil değildir.</p>
         <div class="yatay" style="margin-top:10px"><button type="button" class="btn ikincil" id="ay-yedek">${IKON.paylas} Yedek al</button>
         <label class="btn ikincil" style="position:relative">Yedeği yükle<input type="file" id="ay-yukle" accept="application/json,.json" style="position:absolute;inset:0;opacity:0"></label></div>
         <button type="button" class="btn tehlike blok" id="ay-sifirla" style="margin-top:12px">Tüm verileri sıfırla</button>`)
@@ -85,7 +85,7 @@ export function sablonAyarlari(bitince) {
     ciz();
   });
 
-  $('#ay-yedek').onclick = () => dosyaPaylas(yedekAl(), `MacroBusiness_yedek_${bugun()}.json`);
+  $('#ay-yedek').onclick = () => yedekPaylas();
   $('#ay-yukle').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     if (!onay('Yedek yüklenirse bu cihazdaki mevcut veriler değişir. Devam edilsin mi?')) return;

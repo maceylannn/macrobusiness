@@ -2,6 +2,10 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, tarihYazi, saatYazi, tarihStr, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
 import { kestirmeCalistir, kurulumRehberi, kestirmeKurulu } from './kestirme.js';
+import { musteriHtml, musteriBagla, bekleyenMusteri } from './musteri.js';
+import { belgeHtml, belgeBagla, uyarilanBelgeler, belgeDurum } from './belge.js';
+import { yedekGun, yedekPaylas } from './store.js';
+import { bugun } from './util.js';
 
 const TEKRAR = { yok: 'Tek sefer', gunluk: 'Her gün', haftaici: 'Hafta içi', haftalik: 'Her hafta', aylik: 'Her ay' };
 const HAZIR = [
@@ -23,7 +27,41 @@ export function sonraki(h, simdi = new Date()) {
   return t;
 }
 const gecikti = h => !h.tamam && h.tekrar === 'yok' && new Date(h.zaman) < new Date();
-export const bekleyenSayi = () => (db()?.hatirlaticilar || []).filter(gecikti).length;
+export const bekleyenSayi = () => {
+  if (!db()) return 0;
+  return db().hatirlaticilar.filter(gecikti).length + kampanyaGorevleri().filter(x => !x.tamam).length + uyarilanBelgeler().filter(b => belgeDurum(b).k === 'gecti').length;
+};
+
+/* ---------- Kampanya görevleri (kampanya tarihlerinden kendiliğinden) ---------- */
+const gunFark = (t, n) => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() + n); return tarihStr(d); };
+export function kampanyaGorevleri() {
+  const d = db(), b = bugun(), yarin = gunFark(b, 1), dun = gunFark(b, -1), yapilan = d.ayar?.kampGorev || {};
+  const l = [];
+  for (const c of d.kampanyalar) {
+    if (c.bas === b) l.push({ k: `${c.id}:bas:${b}`, t: 'Bugün başladı: afişleri as, etiketleri değiştir', ad: c.ad });
+    else if (c.bas === yarin) l.push({ k: `${c.id}:hazir:${b}`, t: 'Yarın başlıyor: afişleri bas, etiketleri hazırla', ad: c.ad });
+    if (c.bit === b) l.push({ k: `${c.id}:son:${b}`, t: 'Bugün son gün: kapanışta afişleri indir', ad: c.ad });
+    else if (c.bit === dun) l.push({ k: `${c.id}:bitti:${b}`, t: 'Dün bitti: afişlerin kalktığından emin olun, etiketleri eski fiyata çevirin', ad: c.ad });
+  }
+  return l.map(x => ({ ...x, tamam: !!yapilan[x.k] }));
+}
+const BUGUN_IKON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+function bugunKarti(tum) {
+  const b = bugun();
+  const bugunkuler = tum.filter(x => !x.h.tamam && tarihStr(x.t) === b);
+  const gec = tum.filter(x => gecikti(x.h)).length;
+  const gorev = kampanyaGorevleri(), mus = bekleyenMusteri().length, bel = uyarilanBelgeler(), yd = yedekGun();
+  const satirlar = [
+    ...gorev.map(x => `<button class="bugun-satir gorev ${x.tamam ? 'yapildi' : ''}" data-gorev="${esc(x.k)}"><i class="tikkutu">${x.tamam ? '✓' : ''}</i><span><b>${esc(x.ad)}</b>${esc(x.t)}</span></button>`),
+    bugunkuler.length ? `<button class="bugun-satir" data-git="yaklasan-liste"><i class="sayi">${bugunkuler.length}</i><span><b>Bugünkü hatırlatıcılar</b>${bugunkuler.slice(0, 3).map(x => `${x.t.toTimeString().slice(0, 5)} ${esc(x.h.baslik)}`).join(' · ')}</span></button>` : '',
+    gec ? `<button class="bugun-satir uyari" data-git="yaklasan-liste"><i class="sayi">${gec}</i><span><b>Geciken hatırlatıcı</b>Aşağıdaki listede "Gecikti" olarak işaretli</span></button>` : '',
+    mus ? `<button class="bugun-satir" data-git="musteri"><i class="sayi">${mus}</i><span><b>Haber bekleyen müşteri</b>Ürünü gelenleri arayın ya da WhatsApp'tan yazın</span></button>` : '',
+    bel.length ? `<button class="bugun-satir ${bel.some(x => belgeDurum(x).k === 'gecti') ? 'uyari' : ''}" data-git="belge"><i class="sayi">${bel.length}</i><span><b>Süresi yaklaşan belge</b>${bel.slice(0, 2).map(x => esc(x.tur) + ' · ' + belgeDurum(x).uzun.toLocaleLowerCase('tr-TR')).join(' · ')}</span></button>` : '',
+    yd !== null && yd >= 7 ? `<button class="bugun-satir" data-yedek><i class="sayi">${IKON.paylas}</i><span><b>Yedek alma zamanı</b>${db().ayar?.sonYedek ? `Son yedek ${yd} gün önce` : 'Henüz yedek alınmadı'} · dokunun, dosyayı kendinize gönderin</span></button>` : '',
+  ].filter(Boolean);
+  return `<section class="bugun-kart"><div class="bugun-bas"><span>${BUGUN_IKON}Bugün</span><small>${tarihYazi(b, true)}</small></div>
+    ${satirlar.join('') || '<p class="bugun-bos">Bugün için bekleyen iş yok. Kampanya başlangıç ve bitişleri, belge süreleri ve müşteri dönüşleri burada görünür.</p>'}</section>`;
+}
 
 function grupAdi(t) {
   const b = tarihStr(new Date()), y = new Date(); y.setDate(y.getDate() + 1);
@@ -37,7 +75,7 @@ function grupAdi(t) {
 export function goster(g) {
   const d = db();
   const tum = d.hatirlaticilar.map(h => ({ h, t: sonraki(h) })).filter(x => x.t);
-  const liste = (sekme === 'yaklasan' ? tum.filter(x => !x.h.tamam) : tum.filter(x => x.h.tamam)).sort((a, b) => a.t - b.t);
+  const liste = (sekme === 'tamam' ? tum.filter(x => x.h.tamam) : tum.filter(x => !x.h.tamam)).sort((a, b) => a.t - b.t);
   let son = '';
   const satirlar = liste.map(({ h, t }) => {
     const gr = grupAdi(t), bas = gr !== son ? `<div class="etiket" style="margin:18px 0 2px">${gr}</div>` : '';
@@ -54,9 +92,11 @@ export function goster(g) {
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
     ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone bildirimlerini bağlayın</div><div class="alt" style="color:#BDBEC2">Hazır kestirmeyi tek dokunuşla yükleyin (yaklaşık 1 dakika). Sonrasında her hatırlatıcı zamanında bildirim olarak gelir.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
-    <div class="segment"><button data-s="yaklasan" class="${sekme === 'yaklasan' ? 'secili' : ''}">Yaklaşan</button><button data-s="tamam" class="${sekme === 'tamam' ? 'secili' : ''}">Tamamlanan</button></div>
-    <div class="liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Yeni bir hatırlatıcı ekleyin; kaydettiğinizde iPhone'unuza bildirim olarak kurulur.</div>`}</div>
-    <button class="ekle-btn" id="h-yeni">${IKON.arti} Yeni hatırlatıcı</button>
+    ${sekme === 'yaklasan' ? bugunKarti(tum) : ''}
+    <div class="segment">${[['yaklasan', 'Yaklaşan'], ['musteri', 'Müşteri', bekleyenMusteri().length], ['belge', 'Belgeler', uyarilanBelgeler().length], ['tamam', 'Biten']].map(([k, t, n]) => `<button data-s="${k}" class="${sekme === k ? 'secili' : ''}">${t}${n ? ` · ${n}` : ''}</button>`).join('')}</div>
+    ${sekme === 'musteri' ? musteriHtml() : sekme === 'belge' ? belgeHtml() : `
+    <div class="liste" id="h-liste">${satirlar || `<div class="bos"><b>Hatırlatıcı yok</b>Yeni bir hatırlatıcı ekleyin; kaydettiğinizde iPhone'unuza bildirim olarak kurulur.</div>`}</div>
+    <button class="ekle-btn" id="h-yeni">${IKON.arti} Yeni hatırlatıcı</button>`}
     ${sekme === 'yaklasan' ? `<div class="bolum"><div class="bolum-baslik"><h2>Hızlı ekle</h2><span class="etiket">dokunup düzenleyin</span></div>
       <div class="liste">${HAZIR.map((x, i) => `<button class="kart" data-hazir="${i}"><div class="govde"><div class="bas">${x.baslik}</div><div class="alt">${x.saat} · ${TEKRAR[x.tekrar]}</div></div>${IKON.arti.replace('<svg', '<svg class="ok"')}</button>`).join('')}</div></div>` : ''}`;
   $$('[data-s]', g).forEach(b => b.onclick = () => { sekme = b.dataset.s; yenile(); });
@@ -70,7 +110,19 @@ export function goster(g) {
     const [hh, mm] = x.saat.split(':'); z.setHours(+hh, +mm, 0, 0); if (z < new Date()) z.setDate(z.getDate() + 1);
     duzenle(null, { baslik: x.baslik, tekrar: x.tekrar, zaman: `${tarihStr(z)}T${x.saat}` });
   });
-  $('#h-yeni', g).onclick = () => duzenle(null);
+  $('#h-yeni', g)?.addEventListener('click', () => duzenle(null));
+  if (sekme === 'musteri') musteriBagla(g, yenile);
+  if (sekme === 'belge') belgeBagla(g, yenile);
+  $$('[data-gorev]', g).forEach(b => b.onclick = () => {
+    const k = ((db().ayar ??= {}).kampGorev ??= {});
+    if (k[b.dataset.gorev]) delete k[b.dataset.gorev]; else k[b.dataset.gorev] = Date.now();
+    kaydet(); b.classList.toggle('yapildi', !!k[b.dataset.gorev]); $('.tikkutu', b).textContent = k[b.dataset.gorev] ? '✓' : ''; window.MB.rozet?.();
+  });
+  $$('[data-git]', g).forEach(b => b.onclick = () => {
+    if (b.dataset.git === 'yaklasan-liste') { $('#h-liste')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    sekme = b.dataset.git; yenile();
+  });
+  $('[data-yedek]', g)?.addEventListener('click', async () => { await yedekPaylas(); yenile(); });
   $('#h-kur', g)?.addEventListener('click', () => kurulumRehberi());
 }
 function yenile() { window.MB.git('hatirlat'); }

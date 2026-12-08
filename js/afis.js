@@ -1,17 +1,20 @@
 // Afiş ekranı: kampanya & fiyat afişleri, canlı önizleme, PDF / JPG / WhatsApp-Outlook paylaşımı
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
-import { canvasPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng } from './afis_ciz.js';
+import { canvasPdf, sayfaJpeg, jpeglerPdf } from './pdf.js';
+import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng } from './afis_ciz.js';
 import { fotoKaydet, fotoSil } from './foto.js';
 import { afisPptx } from './pptx.js';
 const KONSEPT_SIRA = Object.keys(KONSEPT);
 // QR afişlerinin kendi şablonları var (a.qrKonsept); kampanya konseptleri (a.konsept) etkilenmez
-const sablonListe = a => a.tur === 'qr' ? QR_KONSEPT : KONSEPT;
-const sablonAnahtar = a => a.tur === 'qr' ? 'qrKonsept' : 'konsept';
+const sablonListe = a => a.tur === 'qr' ? QR_KONSEPT : a.tur === 'duyuru' ? DUYURU_KONSEPT : KONSEPT;
+const sablonAnahtar = a => a.tur === 'qr' ? 'qrKonsept' : a.tur === 'duyuru' ? 'duyuruKonsept' : 'konsept';
+const sonAyar = a => a.tur === 'qr' ? 'sonQrKonsept' : a.tur === 'duyuru' ? 'sonDuyuruKonsept' : 'sonKonsept';
 
-const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'urun'];
-const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al' };
+const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'urun'];
+const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al', duyuru: 'Duyuru' };
+const DUYURU_VARS = () => ({ duyuruSablon: 'envanter', urun: 'Sevgili misafirlerimiz,', tarih: '', saat1: '', saat2: '', tarih2: '', neden: '', saatler: '', metin: '', metinElle: false, enOzel: '', imza: '', magaza: db().sablon?.magaza || 'Bornova Macrocenter', duyuruKonsept: db().ayar?.sonDuyuruKonsept || 'klasik', ingilizce: true, boyut: 'A4' });
+const DUYURU_IKON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const QR_VARS = () => ({ urun: 'Tıkla Gel Al', urunAlt: "Macro Online'dan sipariş verin, mağazadan teslim alın.", magaza: db().sablon?.magaza || 'Bornova Macrocenter', qrLink: '', enOzel: '' });
 // Hazır etiketler (afişte üstte çip olarak görünür; birden fazlası seçilebilir)
 const HAZIR_ETIKET = {
@@ -21,22 +24,157 @@ const HAZIR_ETIKET = {
 };
 const TUM_HAZIR = Object.values(HAZIR_ETIKET).flat();
 
+let arama = '', secim = null;
 export function goster(g, param) {
   const d = db();
-  const liste = [...d.afisler].sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
+  secim = null;
+  const tum = [...d.afisler].sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
+  const q = arama.trim().toLocaleLowerCase('tr-TR');
+  const liste = q ? tum.filter(a => `${a.urun} ${TUR_AD[a.tur || 'urun']} ${a.neden || ''}`.toLocaleLowerCase('tr-TR').includes(q)) : tum;
+  const toplu = (param?.toplu || []).filter(i => d.afisler.some(a => a.id === i));
+  $('#ust-sag').innerHTML = tum.length ? `<button class="ikon-btn" id="a-sec" aria-label="Seç ve toplu bas">${TOPLU_IKON}</button>` : '';
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Kampanya & fiyat</div><h1>Afişler</h1></div></div>
+    ${toplu.length ? `<div class="toplu-afis"><div><div class="etiket" style="color:#BDBEC2">Kampanyadan hazırlandı</div><b>${esc(param.kampanya || 'Kampanya')} · ${toplu.length} afiş</b><p>Taslaklar aşağıda en üstte. Tek tek açıp kontrol edin ya da hepsini birlikte basın.</p></div>
+      <button class="btn" id="a-toplu-bas">${IKON.pdf} Hepsini bas</button></div>` : ''}
     <div class="tur-izgara">${TUR_SIRA.filter(t => t !== 'urun').map(t => `<button class="tur-kart" data-yeni="${t}"><b>${ornekVurgu(t)}</b><span>${esc(TUR_AD[t])}</span></button>`).join('')}
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
-    <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı afişler</h2><span class="etiket">${liste.length}</span></div>
-    <div class="liste">${liste.map(a => `<button class="kart" data-ac="${a.id}"><div class="govde"><div class="bas">${esc(a.urun || 'Adsız afiş')}</div>
-      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a).klasik).ad : ''} · ${a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div></div>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
-      || `<div class="bos"><b>Henüz afiş yok</b>Yukarıdan bir kampanya türü seçin.</div>`}</div></div>`;
-  $$('[data-ac]', g).forEach(b => b.onclick = () => editor(d.afisler.find(a => a.id === b.dataset.ac)));
+    <div class="bolum"><div class="bolum-baslik"><h2>Afiş arşivi</h2><span class="etiket">${tum.length} kayıtlı</span></div>
+    ${tum.length > 5 ? `<div class="arama" style="margin-bottom:10px">${IKON.ara}<input id="a-ara" type="search" placeholder="Afişlerde ara" value="${esc(arama)}"></div>` : ''}
+    <div class="liste" id="a-liste">${liste.map(a => `<div class="kart afis-kart ${toplu.includes(a.id) ? 'yeni-taslak' : ''}" data-kart="${a.id}"><button class="afis-kucuk" data-ac="${a.id}" aria-label="Aç"><canvas data-kucuk="${a.id}"></canvas></button>
+      <button class="govde" data-ac="${a.id}" style="text-align:left"><div class="bas">${esc(afisAdi(a))}</div>
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a).klasik).ad : ''} · ${BOYUT_AD[a.boyut] || a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div>
+      <div class="alt" style="color:var(--acik)">${a.guncel ? new Date(a.guncel).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}</div></button>
+      <button class="ikon-btn" data-yinele="${a.id}" aria-label="Kopyasını oluştur">${IKON.kopya}</button><span class="secim-tik"></span></div>`).join('')
+      || `<div class="bos"><b>${q ? 'Sonuç yok' : 'Henüz afiş yok'}</b>${q ? `"${esc(arama)}" hiçbir afişte geçmiyor.` : 'Yukarıdan bir tür seçin.'}</div>`}</div></div>
+    <div class="eylem-bar secim-bar" id="a-secim-bar"><span id="a-secim-say"></span>
+      <button class="btn ikincil" id="a-secim-vazgec">Vazgeç</button><button class="btn" id="a-secim-bas">${IKON.pdf} Toplu bas</button></div>`;
+  $('#a-ara', g)?.addEventListener('input', e => { arama = e.target.value; clearTimeout(araT); araT = setTimeout(() => { goster(temizle(g), param); $('#a-ara')?.focus(); }, 250); });
+  $('#a-liste', g).addEventListener('click', e => {
+    const kart = e.target.closest('[data-kart]');
+    if (secim && kart) { const i = kart.dataset.kart; secim.has(i) ? secim.delete(i) : secim.add(i); secimCiz(); return; }
+    const y = e.target.closest('[data-yinele]');
+    if (y) { const k = { ...d.afisler.find(a => a.id === y.dataset.yinele), id: id(), guncel: Date.now() }; k.urun = (k.urun || '') + ' (kopya)'; d.afisler.push(k); kaydet(); bildir('Kopyası oluşturuldu'); editor(k); return; }
+    const b = e.target.closest('[data-ac]'); if (b) editor(d.afisler.find(a => a.id === b.dataset.ac));
+  });
+  const secimCiz = () => {
+    $$('[data-kart]', g).forEach(k => k.classList.toggle('isaretli', !!secim?.has(k.dataset.kart)));
+    g.classList.toggle('secimde', !!secim);
+    $('#a-secim-bar').classList.toggle('acik', !!secim);
+    $('#a-sec')?.classList.toggle('aktif', !!secim);
+    if (secim) $('#a-secim-say').textContent = `${secim.size} afiş seçili`;
+  };
+  $('#a-sec')?.addEventListener('click', () => { secim = secim ? null : new Set(toplu); secimCiz(); if (secim) bildir('Basılacak afişlere dokunun'); });
+  $('#a-secim-vazgec', g).onclick = () => { secim = null; secimCiz(); };
+  $('#a-secim-bas', g).onclick = () => secim?.size ? topluBaski([...secim]) : bildir('Önce afiş seçin');
+  $('#a-toplu-bas', g)?.addEventListener('click', () => topluBaski(toplu));
+  kucukResimler(g);
   $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
   if (param?.yeniAfis) setTimeout(() => editor(null, { tur: 'hediye', urun: param.yeniAfis.urun, bas: param.yeniAfis.kampanyaBas, bit: param.yeniAfis.kampanyaBit }), 200);
 }
+let araT;
+function temizle(g) { const y = g.cloneNode(false); g.replaceWith(y); return y; }
+const TOPLU_IKON = '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="14"/><path d="M8 21h12V7"/></svg>';
+const BOYUT_AD = { HIKAYE: 'Hikâye', EKRAN: 'Ekran' };
+const afisAdi = a => a.tur === 'duyuru' ? (DUYURU_SABLON[a.duyuruSablon]?.ad || 'Duyuru') + (a.tarih ? ' · ' + new Date(a.tarih + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : '') : (a.urun || 'Adsız afiş');
+
+/** Arşivde küçük önizlemeler: görünür oldukça sırayla çizilir */
+const kucukOnbellek = new Map();
+function kucukResimler(g) {
+  const kuyruk = [];
+  let calisiyor = false;
+  const isle = async () => {
+    if (calisiyor) return; calisiyor = true;
+    while (kuyruk.length) {
+      const cv = kuyruk.shift(), a = db().afisler.find(x => x.id === cv.dataset.kucuk); if (!a || !cv.isConnected) continue;
+      const anahtar = a.id + ':' + (a.guncel || 0), hazirR = kucukOnbellek.get(anahtar);
+      if (hazirR) { cv.width = hazirR.width; cv.height = hazirR.height; cv.getContext('2d').drawImage(hazirR, 0, 0); continue; }
+      try { await ciz(a, cv, 0.07); const k = document.createElement('canvas'); k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); kucukOnbellek.set(anahtar, k); } catch {}
+    }
+    calisiyor = false;
+  };
+  const gozcu = 'IntersectionObserver' in window ? new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { gozcu.unobserve(e.target); kuyruk.push(e.target); } isle(); }, { rootMargin: '200px' }) : null;
+  $$('[data-kucuk]', g).forEach(cv => gozcu ? gozcu.observe(cv) : kuyruk.push(cv));
+  if (!gozcu) isle();
+}
+
+/** Kampanya maddelerinden taslak afişler (aynı kampanyanın aynı ürünü varsa günceller). id listesi döner. */
+export function kampanyaAfisleri(c, maddeler) {
+  const d = db(), idler = [], simdi = Date.now();
+  maddeler.forEach((m, i) => {
+    const tur = m.tur && TURLER[m.tur] ? m.tur : 'ozel';
+    const alan = { tur, urun: m.ad, bas: c.bas || '', bit: c.bit || '', kampanyaId: c.id, guncel: simdi - i };
+    if (tur === 'fiyat' || tur === 'carpili') Object.assign(alan, { fiyat: m.fiyat ?? '', eskiFiyat: tur === 'carpili' ? m.eskiFiyat ?? '' : '', birim: m.birim === 'KG' ? 'KG' : '' });
+    if (tur === 'yuzde' || tur === 'ikinci') alan.yuzde = m.yuzde || 25;
+    if (['hediye', 'al_ode', 'al_iade'].includes(tur)) Object.assign(alan, { x: m.x || 1, y: m.y || 1 });
+    if (tur === 'ozel') Object.assign(alan, { vurgu: 'KAMPANYALI ÜRÜN', vurguAlt: '' });
+    const var_ = d.afisler.find(a => a.kampanyaId === c.id && (a.urun || '').trim() === m.ad.trim());
+    if (var_) { Object.assign(var_, alan); idler.push(var_.id); }
+    else { const a = yeniAfis(alan); Object.assign(a, alan); d.afisler.push(a); idler.push(a.id); }
+  });
+  kaydet(true);
+  return idler;
+}
+
+/** Toplu baskı: seçilen afişler tek PDF'te; A4'e 1, 2'li (A5) ya da 4'lü (A6) */
+function topluBaski(idler) {
+  const d = db(), afisler = idler.map(i => d.afisler.find(a => a.id === i)).filter(Boolean);
+  if (!afisler.length) return;
+  const ekranlar = afisler.filter(a => a.boyut === 'HIKAYE' || a.boyut === 'EKRAN').length;
+  let duzen = afisler.length >= 4 ? 'a6' : afisler.length >= 2 ? 'a5' : 'a4';
+  const sayfa = () => Math.ceil(afisler.length / { a4: 1, a5: 2, a6: 4 }[duzen]);
+  altSayfa({
+    baslik: `Toplu baskı · ${afisler.length} afiş`,
+    govde: `<div class="toplu-duzen" id="tb-duzen">
+        ${[['a4', 'A4 · tam sayfa', 'Her afiş ayrı A4 sayfa', 1], ['a5', "A4'e 2'li", 'A5 boyutunda, yatay A4', 2], ['a6', "A4'e 4'lü", 'A6 boyutunda, raf ve tezgâh için', 4]].map(([k, ad, alt, n]) => `<button type="button" data-d="${k}" class="${k === duzen ? 'secili' : ''}"><span class="tb-sema n${n}">${'<i></i>'.repeat(n)}</span><b>${ad}</b><small>${alt}</small></button>`).join('')}</div>
+      <p class="ipucu" id="tb-ozet"></p>
+      ${ekranlar ? `<p class="ipucu">${ekranlar} afiş ekran/hikâye boyutunda; baskıda seçilen kâğıt boyutuna uyarlanır.</p>` : ''}
+      <div class="tb-liste">${afisler.map(a => `<span>${esc(afisAdi(a))}</span>`).join('')}</div>
+      <div class="tb-ilerleme" id="tb-ilerleme" hidden><i></i></div>`,
+    alt: `<button class="btn blok" id="tb-olustur">${IKON.pdf} PDF oluştur</button>`,
+  });
+  const ozet = () => { $('#tb-ozet').textContent = `${sayfa()} sayfa A4 · kesim çizgileri kesikli gri`; };
+  ozet();
+  $('#tb-duzen').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; duzen = b.dataset.d; $$('#tb-duzen [data-d]').forEach(x => x.classList.toggle('secili', x === b)); ozet(); };
+  let hazirPdf = null;
+  $('#tb-olustur').onclick = async () => {
+    const btn = $('#tb-olustur'), ad = `Afisler_${afisler.length}_${duzen.toUpperCase()}.pdf`;
+    if (hazirPdf) return dosyaPaylas(hazirPdf, ad, 'Afişler');
+    btn.disabled = true; const il = $('#tb-ilerleme'); il.hidden = false;
+    try {
+      const boy = { a4: 'A4', a5: 'A5', a6: 'A6' }[duzen], n = { a4: 1, a5: 2, a6: 4 }[duzen];
+      const sayfalar = [], o = 0.75; // 150 dpi: baskı için yeterli, telefonda hafif
+      let sayfaCv = null, c = null, tw = 0, th = 0;
+      for (let i = 0; i < afisler.length; i++) {
+        const tek = document.createElement('canvas');
+        await ciz({ ...afisler[i], boyut: boy, baski: 'tek' }, tek, o);
+        if (n === 1) { sayfalar.push(await sayfaJpeg(tek)); }
+        else {
+          if (i % n === 0) {
+            tw = tek.width; th = tek.height;
+            sayfaCv = document.createElement('canvas'); sayfaCv.width = tw * 2; sayfaCv.height = n === 2 ? th : th * 2;
+            c = sayfaCv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, sayfaCv.width, sayfaCv.height);
+          }
+          const k = i % n; c.drawImage(tek, (k % 2) * tw, Math.floor(k / 2) * th, tw, th);
+          if (k === n - 1 || i === afisler.length - 1) {
+            c.strokeStyle = '#C7C8CB'; c.setLineDash([12, 12]); c.lineWidth = 2;
+            c.beginPath(); c.moveTo(tw, 0); c.lineTo(tw, sayfaCv.height); if (n === 4) { c.moveTo(0, th); c.lineTo(sayfaCv.width, th); } c.stroke();
+            sayfalar.push(await sayfaJpeg(sayfaCv));
+          }
+        }
+        $('#tb-ilerleme i').style.width = Math.round((i + 1) / afisler.length * 100) + '%';
+      }
+      const [wPt, hPt] = duzen === 'a5' ? [297 / 25.4 * 72, 210 / 25.4 * 72] : [210 / 25.4 * 72, 297 / 25.4 * 72];
+      hazirPdf = jpeglerPdf(sayfalar, wPt, hPt);
+      btn.innerHTML = `${IKON.paylas} Paylaş / yazdır`; btn.disabled = false;
+      bildir('PDF hazır');
+      dosyaPaylas(hazirPdf, ad, 'Afişler').catch(() => {});
+    } catch (e) { console.error(e); btn.disabled = false; bildir('PDF oluşturulamadı'); }
+  };
+}
+
 function ornekVurgu(t) {
+  if (t === 'duyuru') return DUYURU_IKON;
   if (t === 'qr') return '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2M6 6h1M17 6h1M6 17h1"/></svg>';
   const x = TURLER[t]; if (!x) return '';
   if (t === 'carpili') return '<s style="opacity:.45;font-size:.7em">99</s> 79';
@@ -53,7 +191,7 @@ function yeniAfis(ek = {}) {
     bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
-    ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? { ...QR_VARS(), qrKonsept: db().ayar?.sonQrKonsept || 'klasik' } : {}), ...ek,
+    ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? { ...QR_VARS(), qrKonsept: db().ayar?.sonQrKonsept || 'klasik' } : {}), ...(tur === 'duyuru' ? DUYURU_VARS() : {}), ...ek,
   };
 }
 
@@ -97,8 +235,34 @@ function qrFormHtml(a) {
       ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
     </form>`;
 }
+function duyuruFormHtml(a) {
+  const ds = DUYURU_SABLON[a.duyuruSablon] ? a.duyuruSablon : 'envanter', al = DUYURU_SABLON[ds].alanlar;
+  const v = duyuruMetni(a);
+  const NEDEN = { erken: ['Neden (isteğe bağlı)', 'ör. yılbaşı'], gec: ['Neden (isteğe bağlı)', 'ör. sayım'], saatler: ['Özel gün', 'ör. Kurban Bayramı'], tadilat: ['Çalışmanın yeri', 'ör. şarküteri reyonumuzda'] }[ds] || ['Neden', ''];
+  const zaman = { tarih: ['Tarih', 'date'], tarih2: [ds === 'envanter' ? 'Açılış tarihi (ertesi gün açılıyorsa)' : 'Bitiş tarihi', 'date'], saat1: [ds === 'envanter' ? 'Kapanış saati' : ds === 'gec' ? 'Açılış saati' : ds === 'erken' ? 'Kapanış saati' : 'Saat', 'time'], saat2: [ds === 'envanter' ? 'Açılış saati (isteğe bağlı)' : 'Bitiş saati', 'time'] };
+  return `
+    <div class="tur-serit">${TUR_SIRA.map(t => `<button type="button" data-tur="${t}" class="${t === a.tur ? 'secili' : ''}">${esc(TUR_AD[t])}</button>`).join('')}</div>
+    <form id="af" class="izgara" autocomplete="off">
+      <div class="tam duyuru-sablon">${Object.entries(DUYURU_SABLON).map(([k, x]) => `<label class="${k === ds ? 'secili' : ''}"><input type="radio" name="duyuruSablon" value="${k}" ${k === ds ? 'checked' : ''}>${esc(x.ad)}</label>`).join('')}</div>
+      ${al.filter(x => zaman[x]).map(x => `<label class="alan"><span>${zaman[x][0]}</span><input type="${zaman[x][1]}" name="${x}" value="${esc(a[x] || '')}"></label>`).join('')}
+      ${al.includes('neden') ? `<div class="tam">${alanH(a, 'neden', NEDEN[0], NEDEN[1])}</div>` : ''}
+      ${al.includes('saatler') ? `<label class="alan tam"><span>Günler ve saatler (her satıra bir gün)</span><textarea name="saatler" rows="4" placeholder="Arife · 08.00 – 14.00&#10;1. gün · Kapalı&#10;2. gün · 10.00 – 22.00">${esc(a.saatler || '')}</textarea></label>` : ''}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Metin</h2><span class="etiket">${a.metinElle || ds === 'genel' ? 'elle düzenlendi' : 'otomatik · dokunup düzenleyin'}</span></div></div>
+      <div class="tam">${alanH(a, 'urun', 'Hitap', 'Sevgili misafirlerimiz,')}</div>
+      <label class="alan tam"><span>Duyuru metni</span><textarea name="metin" rows="5" placeholder="${ds === 'genel' ? 'Duyurunuzu yazın' : ''}">${esc(a.metinElle || ds === 'genel' ? a.metin : v.tr)}</textarea></label>
+      ${a.metinElle && ds !== 'genel' ? `<div class="tam"><button type="button" class="btn hafif" id="dy-yeniden" style="width:100%">Metni şablondan yeniden yaz</button></div>` : ''}
+      ${anahtarH('ingilizce', 'İngilizce satır', a.ingilizce !== false, 'Yabancı misafirler için kısa çeviri')}
+      ${a.ingilizce !== false ? `<div class="tam">${alanH(a, 'enOzel', 'İngilizce metin (boşsa otomatik)', v.en || 'Dear guests, …')}</div>` : ''}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>İmza & künye</h2><span class="etiket">otomatik</span></div></div>
+      <div class="tam">${alanH(a, 'magaza', 'Mağaza adı', 'Bornova Macrocenter')}</div>
+      ${alanH(a, 'imza', 'İmza (boşsa "… ailesi")', `${a.magaza || 'Bornova Macrocenter'} ailesi`)}${alanH(a, 'etiketUst', 'Üst etiket', 'DUYURU')}
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Boyut</h2><span class="etiket">baskı & ekran</span></div></div>
+      ${secH(a, 'boyut', 'Boyut', { A4: 'A4 · kapı / pano', A3: 'A3 · büyük', A5: 'A5 · kasa', HIKAYE: 'Hikâye · 1080×1920', EKRAN: 'Yatay ekran · 1920×1080' }, 'tam')}
+    </form>`;
+}
 function formHtml(a) {
   if (a.tur === 'qr') return qrFormHtml(a);
+  if (a.tur === 'duyuru') return duyuruFormHtml(a);
   const k = a.tur === 'urun';
   const turAlan = {
     x: alanH(a, 'x', a.tur === 'hediye' ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
@@ -205,7 +369,7 @@ function editor(a, ek) {
     if (!L()[k] || k === secili()) return;
     oku();
     const yon = SIRA().indexOf(k) > SIRA().indexOf(secili()) ? 1 : -1;
-    a[ANH()] = k; (db().ayar ??= {})[a.tur === 'qr' ? 'sonQrKonsept' : 'sonKonsept'] = k;
+    a[ANH()] = k; (db().ayar ??= {})[sonAyar(a)] = k;
     $$('#konsept-serit [data-konsept]').forEach(b => b.classList.toggle('secili', b.dataset.konsept === k));
     $('#konsept-aciklama').textContent = L()[k].alt;
     isaretKoy();
@@ -235,6 +399,8 @@ function editor(a, ek) {
       oku(); a.tur = t;
       for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
       if (t === 'qr') Object.assign(a, QR_VARS(), a.qrKonsept ? {} : { qrKonsept: db().ayar?.sonQrKonsept || 'klasik' });
+      if (t === 'duyuru' && !a.duyuruSablon) Object.assign(a, DUYURU_VARS());
+      if (t !== 'duyuru' && ['HIKAYE', 'EKRAN'].includes(a.boyut)) a.boyut = 'A4';
       formCiz(); konseptCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
@@ -245,6 +411,7 @@ function editor(a, ek) {
       catch { bildir('Fotoğraf okunamadı. Başka bir fotoğraf deneyin.'); }
     });
     $('#af-foto-sil')?.addEventListener('click', () => { oku(); a.foto = ''; formCiz(); yenile(); });
+    $('#dy-yeniden')?.addEventListener('click', () => { oku(); a.metinElle = false; a.metin = ''; formCiz(); yenile(); });
     $('.tur-serit .secili')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   function etiketBagla() {
@@ -266,6 +433,8 @@ function editor(a, ek) {
   }
   const oku = () => {
     for (const el of $('#af').elements) if (el.name) {
+      if (el.type === 'radio') { if (el.checked) a[el.name] = el.value; continue; }
+      if (el.name === 'metin' && a.tur === 'duyuru' && !a.metinElle && a.duyuruSablon !== 'genel') continue; // otomatik metin saklanmaz
       a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
     }
     if (a.qrGoster && !a.magaza) a.magaza = db().sablon?.magaza || 'Bornova Macrocenter';
@@ -273,6 +442,12 @@ function editor(a, ek) {
   };
   const degis = e => {
     if (e?.target?.name) (a._dokunuldu ??= {})[e.target.name] = true;
+    if (a.tur === 'duyuru') {
+      const n = e?.target?.name;
+      if (n === 'metin' && e.type === 'input') a.metinElle = true;
+      if (n === 'duyuruSablon' || n === 'ingilizce') { oku(); if (n === 'duyuruSablon') { a.metinElle = false; a.enOzel = ''; } formCiz(); }
+      else if (n && n !== 'metin' && !a.metinElle && a.duyuruSablon !== 'genel') { oku(); const t = $('#af [name=metin]'); if (t) t.value = duyuruMetni(a).tr; const en = $('#af [name=enOzel]'); if (en) en.placeholder = duyuruMetni(a).en; }
+    }
     if (e?.target?.name === 'boyut' || e?.target?.name === 'qrGoster') { oku(); formCiz(); }
     yenile();
   };
@@ -283,14 +458,14 @@ function editor(a, ek) {
     tamBekle = setTimeout(hazirla, 900);
   };
   const kaydetA = () => {
-    if (!a.urun && !a.fiyat && !a.vurgu) return;
+    if (!a.urun && !a.fiyat && !a.vurgu && a.tur !== 'duyuru') return;
     a.guncel = Date.now();
     const d = db(), i = d.afisler.findIndex(x => x.id === a.id);
     const kayit = { ...a }; delete kayit._dokunuldu;
     if (i >= 0) d.afisler[i] = kayit; else d.afisler.push(kayit);
     kaydet();
   };
-  const dosyaAdi = () => `${(TUR_AD[a.tur] || 'Afis')}_${a.urun || 'afis'}`.replace(/[^\wçğıöşüÇĞİÖŞÜ+%]+/g, '_').slice(0, 50) + '_' + a.boyut;
+  const dosyaAdi = () => `${(TUR_AD[a.tur] || 'Afis')}_${a.tur === 'duyuru' ? afisAdi(a) : a.urun || 'afis'}`.replace(/[^\wçğıöşüÇĞİÖŞÜ+%]+/g, '_').slice(0, 50) + '_' + a.boyut;
 
   async function hazirla() {
     oku();
