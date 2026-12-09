@@ -81,7 +81,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Afiş: **Duyuru** türü (`cizDuyuru`, `DUYURU_SABLON` envanter/erken/geç/saatler/tadilat/genel, konsept klasik/siyah, boyut A4/A3/A5/HIKAYE/EKRAN). **Afiş arşivi**: küçük resim, arama (>5), kopya, seçim modu → `topluBaski` (A4 / 2'li A5 / 4'lü A6, çok sayfalı PDF, `jpeglerPdf`).
 - Hatırlat: **Bugün** kartı (kampanya başlangıç/bitiş görevleri `ayar.kampGorev`, bugünkü/geciken hatırlatıcı, müşteri, belge, yedek). Segment: Yaklaşan / Müşteri (`js/musteri.js`) / Belgeler (`js/belge.js`) / Biten.
 - Ciro: göndermeden önce **boş alan kontrolü** (`gonderKontrol`), haftalık **yedek şeridi** (`yedekGun`, `yedekPaylas`, `ayar.yedekErtele`).
-- Notlar: **tikli liste** (`n.tur='liste'`, `n.maddeler`), **şablon** (`db().notSablonlari`), **fotoğraf** (`n.fotolar`, IndexedDB), **tutanak** (`js/tutanak.js`, `n.tur='tutanak'`, A4 PDF/JPG, imza alanları).
+- Notlar: **tikli liste** (`n.tur='liste'`, `n.maddeler`), **şablon** (`db().notSablonlari`), **fotoğraf** (`n.fotolar`, IndexedDB). **Tutanak** (`js/tutanak.js`) v19'da kullanıcı isteğiyle menüden kaldırıldı; eski tutanak notları hâlâ açılır. Kullanıcı isterse yeniden eklenir.
 - Müşteri ad/telefonu yalnızca cihazda; yasal metin buna göre güncellendi. Yedek ~1 MB/yıl; fotoğraflar yedeğe dahil değil.
 
 ## Aylık bütçe (v17, `js/butce.js`)
@@ -90,3 +90,8 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - `db().butceler['YYYY-MM'] = { gun: [n|null…], toplamTablo, guncel }`. Ciro'da `gunlukButce(tarih)` varsa Hedef Ciro otomatik (`· bütçe`), `rapor.hedefElle` ile elle.
 - Arşivde tutturma = ciro girilmiş günlerin neti / aynı günlerin bütçesi. Bugün kartı eksik ayı hatırlatır (`eksikButce`). "Paylaş" metni yeniden okunabilir biçimdedir.
 - Gerçek bütçe rakamları repoya konmaz; yalnızca kullanıcının cihazında durur.
+
+## v19
+- Afiş arşivi **klasörleri**: `db().afisKlasorler` [{id, ad}], afiş `klasor`. Şerit: Tümü / klasörler / Klasörsüz / ••• (ad değiştir, sil) / + Klasör. Klasör seçiliyken açılan yeni afiş o klasöre kaydedilir. Kampanyadan gelen taslaklarda "Klasöre topla".
+- Seçim modu (sağ üst): hızlı seçim (Görünenlerin hepsi, Bugün hazırlananlar, temizle) ve alt bar: Taşı · Bas · **Paylaş**. `topluPaylas`: ayrı PDF'ler / ayrı JPG'ler / tek PDF (`ayar.topluPaylasBicim`), tek `navigator.share` ile Mail/Outlook/WhatsApp. Hazırlık uzun sürerse iPhone dokunuşu eskir: `navigator.userActivation.isActive` değilse düğme "Paylaş · N dosya" olur, kullanıcı bir kez daha dokunur (toplu baskı da aynı).
+- Giriş: hatalı sicilde form artık kaybolmaz (sallama animasyonu açılış animasyonunun dolgusunu siliyordu; `.hazir` sınıfı). Kayıtsız sicilde "Erişim iste" (paylaşım metni: sicil, mağaza, rol) ve "Kodu yapıştır". Başka rolde kayıtlı sicil doğru sekmeye yönlendirilir.

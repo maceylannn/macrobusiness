@@ -37,7 +37,8 @@ export function git(yol, param) {
     if (!ilk) window.scrollTo({ top: 0 });
     rozetGuncelle();
   };
-  if (document.startViewTransition && !ilk) document.startViewTransition(ciz); else ciz();
+  // Uygulama arka plandayken geçiş iptal olur; sayfa yine çizilir, konsola hata düşmez
+  if (document.startViewTransition && !ilk && !document.hidden) { const t = document.startViewTransition(ciz); t.ready.catch(() => {}); t.finished.catch(() => {}); t.updateCallbackDone.catch(() => {}); } else ciz();
 }
 
 export function rozetGuncelle() {

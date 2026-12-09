@@ -79,12 +79,14 @@ export async function girisYap(sicil, sifre, istenenRol) {
   const k = oku(KILIT, { say: 0, son: 0 });
   if (k.say >= 5 && Date.now() - k.son < 60000) return 'Çok fazla hatalı deneme. 1 dakika sonra tekrar deneyin.';
   sicil = (sicil || '').replace(/\D/g, '');
+  if (!sicil) return 'Sicil numaranızı yazın.';
   const u = kisiler()[sicil];
+  if (u && u.rol !== istenenRol) return `Bu sicil ${ROL_AD[u.rol].split(' ·')[0]} olarak kayıtlı. Yukarıdan ${ROL_AD[u.rol].split(' ·')[0]} sekmesini seçin.`;
   let dogru = !!u && u.rol === istenenRol;
   if (dogru && istenenRol !== 'kullanici') dogru = !!sifre && ozetUyar(await ozet(sicil, sifre), gecerliOzet(sicil));
   if (!dogru) {
     yaz(KILIT, { say: (k.say >= 5 ? 0 : k.say) + 1, son: Date.now() });
-    return istenenRol === 'kullanici' ? 'Bu sicil bu cihazda kayıtlı değil. Davet kodunuz varsa önce onu girin.' : 'Sicil ya da şifre hatalı.';
+    return !u ? 'Bu sicil bu cihazda kayıtlı değil.' : 'Şifre hatalı.';
   }
   yaz(KILIT, { say: 0, son: 0 });
   const o = { sicil, rol: u.rol, zaman: Date.now() };
@@ -193,6 +195,8 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
         <label class="alan"><span>Sicil</span><input name="sicil" inputmode="numeric" pattern="[0-9]*" autocomplete="username" placeholder="Sicil numaranız"></label>
         <div class="ge-acilir" id="ge-sifre-kap"><div><label class="alan" style="margin-top:10px"><span>Şifre</span><input name="sifre" type="password" autocomplete="current-password"></label></div></div>
         <p class="ge-hata" id="ge-hata" aria-live="polite"></p>
+        <div class="ge-erisim" id="ge-erisim"><b>Erişiminiz yok mu?</b><p>Yöneticinizden davet kodu isteyin. Gelen kodu aşağıdaki "Davet kodum var" alanına yapıştırıp sicilinizle girin.</p>
+          <div class="yatay"><button type="button" class="btn" id="ge-erisim-iste">Erişim iste</button><button type="button" class="btn ikincil" id="ge-erisim-kod">Kodu yapıştır</button></div></div>
         <button class="btn blok ge-gir" id="ge-gir"><span>Giriş yap</span><i class="ge-yukleniyor"></i></button>
       </form>
       <button type="button" class="ge-davet-ac" id="ge-davet-ac">Davet kodum var</button>
@@ -209,6 +213,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
   document.body.append(el);
   document.body.classList.add('giris-acik');
   requestAnimationFrame(() => el.classList.add('acik'));
+  setTimeout(() => el.classList.add('hazir'), 1200); // açılış bitti: sallama vb. öğeleri gizleyemez
   const f = $('#ge-form', el);
   const aciklama = { kullanici: 'Sicilinizle girin. Kampanya, Hatırlat, Notlar ve Afiş.', yonetici: 'Sicil ve şifrenizle girin. Ciro girişleri dahil tüm bölümler.', admin: 'Kurucu girişi. Her şey ve kişi yönetimi.' };
   const sec = (r, anim = true) => {
@@ -221,7 +226,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     if (!anim) requestAnimationFrame(() => (isaret.style.transition = ''));
     $('#ge-sifre-kap', el).classList.toggle('acik', r !== 'kullanici');
     $('#ge-alt', el).textContent = aciklama[r];
-    $('#ge-hata', el).textContent = '';
+    $('#ge-hata', el).textContent = ''; $('#ge-erisim', el).classList.remove('acik');
   };
   sec(sekme, false);
   $$('#ge-sekme button', el).forEach(b => b.onclick = () => sec(b.dataset.r));
@@ -240,18 +245,32 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     const b = $('#ge-gir', el); b.classList.add('bekle'); b.disabled = true;
     const h = await girisYap(f.sicil.value, f.sifre.value, sekme);
     b.classList.remove('bekle'); b.disabled = false;
-    if (h) { hata(h); f.sifre.value = ''; return; }
+    if (h) {
+      hata(h); f.sifre.value = '';
+      const yok = h.includes('kayıtlı değil');
+      $('#ge-erisim', el).classList.toggle('acik', yok);
+      if (yok) setTimeout(() => $('#ge-erisim', el).scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 150);
+      return;
+    }
     el.classList.add('basarili');
     bildir(`Hoş geldiniz · ${ROL_AD[rol()]}`);
     setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git(location.hash.slice(1) || ilkSekme()); }, 380);
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
+  f.sicil.addEventListener('input', () => { $('#ge-hata', el).textContent = ''; });
+  $('#ge-erisim-iste', el).onclick = async () => {
+    const sc = (f.sicil.value || '').replace(/\D/g, '');
+    const metin = `Merhaba, MacroBusiness'a giriş için erişim istiyorum.\nSicil: ${sc || '—'}\nMağaza: ${magazaAdi()}\nRol: ${ROL_AD[sekme].split(' ·')[0]}\nDavet kodunu (MB-…) buraya gönderebilir misiniz?`;
+    try { if (navigator.share) { await navigator.share({ text: metin }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    await kopyala(metin); bildir('Mesaj kopyalandı · yöneticinize gönderin');
+  };
+  $('#ge-erisim-kod', el).onclick = () => { const k = $('#ge-davet-kap', el); k.classList.add('acik'); setTimeout(() => { $('#ge-davet', el).focus(); k.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 300); };
   $('#ge-davet-ac', el).onclick = () => { const k = $('#ge-davet-kap', el); k.classList.toggle('acik'); if (k.classList.contains('acik')) setTimeout(() => $('#ge-davet', el).focus(), 300); };
   $('#ge-davet-isle', el).onclick = () => {
     const s = davetIsle($('#ge-davet', el).value);
     if (typeof s === 'string') { hata(s); return; }
     $('#ge-davet-kap', el).classList.remove('acik'); $('#ge-davet', el).value = '';
-    sec(s.rol); f.sicil.value = '';
+    sec(s.rol); f.sicil.value = s.sicil || '';
     bildir('Davet kaydedildi. Sicilinizle giriş yapın.');
     setTimeout(() => f.sicil.focus(), 250);
   };

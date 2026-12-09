@@ -24,32 +24,54 @@ const HAZIR_ETIKET = {
 };
 const TUM_HAZIR = Object.values(HAZIR_ETIKET).flat();
 
-let arama = '', secim = null;
+let arama = '', secim = null, klasorF = '';   // klasorF: '' tümü, '-' klasörsüz, yoksa klasör id
+const akl = () => (db().afisKlasorler ??= []);
+const aklAdi = k => akl().find(x => x.id === k)?.ad;
+const KLASOR_IKON = '<svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg>';
+const PAYLAS_IKON = '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>';
+const bugun = t => t && new Date(t).toDateString() === new Date().toDateString();
 export function goster(g, param) {
   const d = db();
   secim = null;
+  if (klasorF && klasorF !== '-' && !aklAdi(klasorF)) klasorF = '';
   const tum = [...d.afisler].sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
   const q = arama.trim().toLocaleLowerCase('tr-TR');
-  const liste = q ? tum.filter(a => `${a.urun} ${TUR_AD[a.tur || 'urun']} ${a.neden || ''}`.toLocaleLowerCase('tr-TR').includes(q)) : tum;
+  const liste = q ? tum.filter(a => `${a.urun} ${TUR_AD[a.tur || 'urun']} ${a.neden || ''} ${aklAdi(a.klasor) || ''}`.toLocaleLowerCase('tr-TR').includes(q))
+    : tum.filter(a => !klasorF || (klasorF === '-' ? !aklAdi(a.klasor) : a.klasor === klasorF));
   const toplu = (param?.toplu || []).filter(i => d.afisler.some(a => a.id === i));
-  $('#ust-sag').innerHTML = tum.length ? `<button class="ikon-btn" id="a-sec" aria-label="Seç ve toplu bas">${TOPLU_IKON}</button>` : '';
+  const say = k => tum.filter(a => k === '-' ? !aklAdi(a.klasor) : a.klasor === k).length;
+  const bugunSay = tum.filter(a => bugun(a.guncel)).length;
+  $('#ust-sag').innerHTML = tum.length ? `<button class="ikon-btn" id="a-sec" aria-label="Seç: paylaş, taşı, bas">${TOPLU_IKON}</button>` : '';
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Kampanya & fiyat</div><h1>Afişler</h1></div></div>
-    ${toplu.length ? `<div class="toplu-afis"><div><div class="etiket" style="color:#BDBEC2">Kampanyadan hazırlandı</div><b>${esc(param.kampanya || 'Kampanya')} · ${toplu.length} afiş</b><p>Taslaklar aşağıda en üstte. Tek tek açıp kontrol edin ya da hepsini birlikte basın.</p></div>
-      <button class="btn" id="a-toplu-bas">${IKON.pdf} Hepsini bas</button></div>` : ''}
+    ${toplu.length ? `<div class="toplu-afis"><div><div class="etiket" style="color:#BDBEC2">Kampanyadan hazırlandı</div><b>${esc(param.kampanya || 'Kampanya')} · ${toplu.length} afiş</b><p>Taslaklar aşağıda en üstte. Kontrol edin; hepsini tek seferde paylaşın ya da basın.</p></div>
+      <div class="toplu-afis-btn"><button class="btn" id="a-toplu-paylas">${PAYLAS_IKON} Hepsini paylaş</button><button class="btn" id="a-toplu-bas">${IKON.pdf} Hepsini bas</button><button class="btn" id="a-toplu-klasor">${KLASOR_IKON} Klasöre topla</button></div></div>` : ''}
     <div class="tur-izgara">${TUR_SIRA.filter(t => t !== 'urun').map(t => `<button class="tur-kart" data-yeni="${t}"><b>${ornekVurgu(t)}</b><span>${esc(TUR_AD[t])}</span></button>`).join('')}
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
     <div class="bolum"><div class="bolum-baslik"><h2>Afiş arşivi</h2><span class="etiket">${tum.length} kayıtlı</span></div>
+    ${tum.length ? `<div class="klasor-serit" id="a-klasor"><button data-klasor="" class="${!klasorF && !q ? 'secili' : ''}">Tümü <i>${tum.length}</i></button>
+      ${akl().map(k => `<button data-klasor="${k.id}" class="${klasorF === k.id && !q ? 'secili' : ''}">${KLASOR_IKON}${esc(k.ad)} <i>${say(k.id)}</i></button>`).join('')}
+      ${akl().length && say('-') ? `<button data-klasor="-" class="${klasorF === '-' && !q ? 'secili' : ''}">Klasörsüz <i>${say('-')}</i></button>` : ''}
+      ${klasorF && klasorF !== '-' && !q ? `<button id="a-klasor-duzen" class="duz" aria-label="Klasörü düzenle">•••</button>` : ''}
+      <button id="a-klasor-yeni" class="yeni">${IKON.arti} Klasör</button></div>` : ''}
     ${tum.length > 5 ? `<div class="arama" style="margin-bottom:10px">${IKON.ara}<input id="a-ara" type="search" placeholder="Afişlerde ara" value="${esc(arama)}"></div>` : ''}
+    <div class="secim-hizli" id="a-hizli"><button data-h="hepsi">Görünenlerin hepsi</button>${bugunSay ? `<button data-h="bugun">Bugün hazırlananlar <i>${bugunSay}</i></button>` : ''}<button data-h="temizle">Seçimi temizle</button></div>
     <div class="liste" id="a-liste">${liste.map(a => `<div class="kart afis-kart ${toplu.includes(a.id) ? 'yeni-taslak' : ''}" data-kart="${a.id}"><button class="afis-kucuk" data-ac="${a.id}" aria-label="Aç"><canvas data-kucuk="${a.id}"></canvas></button>
       <button class="govde" data-ac="${a.id}" style="text-align:left"><div class="bas">${esc(afisAdi(a))}</div>
       <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a).klasik).ad : ''} · ${BOYUT_AD[a.boyut] || a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div>
-      <div class="alt" style="color:var(--acik)">${a.guncel ? new Date(a.guncel).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}</div></button>
+      <div class="alt" style="color:var(--acik)">${aklAdi(a.klasor) && (q || !klasorF) ? `<span class="afis-klasor">${KLASOR_IKON}${esc(aklAdi(a.klasor))}</span>` : ''}${a.guncel ? new Date(a.guncel).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}</div></button>
       <button class="ikon-btn" data-yinele="${a.id}" aria-label="Kopyasını oluştur">${IKON.kopya}</button><span class="secim-tik"></span></div>`).join('')
-      || `<div class="bos"><b>${q ? 'Sonuç yok' : 'Henüz afiş yok'}</b>${q ? `"${esc(arama)}" hiçbir afişte geçmiyor.` : 'Yukarıdan bir tür seçin.'}</div>`}</div></div>
-    <div class="eylem-bar secim-bar" id="a-secim-bar"><span id="a-secim-say"></span>
-      <button class="btn ikincil" id="a-secim-vazgec">Vazgeç</button><button class="btn" id="a-secim-bas">${IKON.pdf} Toplu bas</button></div>`;
+      || `<div class="bos"><b>${q ? 'Sonuç yok' : klasorF ? 'Klasör boş' : 'Henüz afiş yok'}</b>${q ? `"${esc(arama)}" hiçbir afişte geçmiyor.` : klasorF ? 'Sağ üstteki seçim simgesiyle afişleri buraya taşıyın ya da yukarıdan yeni afiş açın; yeni afiş bu klasöre kaydedilir.' : 'Yukarıdan bir tür seçin.'}</div>`}</div></div>
+    <div class="eylem-bar secim-bar secim-bar-afis" id="a-secim-bar"><div class="sb-ust"><span id="a-secim-say"></span><button id="a-secim-vazgec">Vazgeç</button></div>
+      <button class="btn ikincil" id="a-secim-tasi">${KLASOR_IKON} Taşı</button><button class="btn ikincil" id="a-secim-bas">${IKON.pdf} Bas</button><button class="btn" id="a-secim-paylas">${PAYLAS_IKON} Paylaş</button></div>`;
   $('#a-ara', g)?.addEventListener('input', e => { arama = e.target.value; clearTimeout(araT); araT = setTimeout(() => { goster(temizle(g), param); $('#a-ara')?.focus(); }, 250); });
+  $('#a-klasor', g)?.addEventListener('click', e => {
+    const b = e.target.closest('[data-klasor]');
+    if (b) { klasorF = b.dataset.klasor; arama = ''; goster(temizle(g), param); return; }
+    if (e.target.closest('#a-klasor-yeni')) { const k = yeniKlasor(); if (k) { klasorF = k.id; goster(temizle(g), param); } return; }
+    if (e.target.closest('#a-klasor-duzen')) klasorDuzenle(klasorF);
+  });
+  $('#a-klasor .secili', g)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   $('#a-liste', g).addEventListener('click', e => {
     const kart = e.target.closest('[data-kart]');
     if (secim && kart) { const i = kart.dataset.kart; secim.has(i) ? secim.delete(i) : secim.add(i); secimCiz(); return; }
@@ -62,20 +84,147 @@ export function goster(g, param) {
     g.classList.toggle('secimde', !!secim);
     $('#a-secim-bar').classList.toggle('acik', !!secim);
     $('#a-sec')?.classList.toggle('aktif', !!secim);
-    if (secim) $('#a-secim-say').textContent = `${secim.size} afiş seçili`;
+    if (secim) $('#a-secim-say').textContent = secim.size ? `${secim.size} afiş seçili` : 'Afişlere dokunarak seçin';
   };
-  $('#a-sec')?.addEventListener('click', () => { secim = secim ? null : new Set(toplu); secimCiz(); if (secim) bildir('Basılacak afişlere dokunun'); });
+  const secimAc = (ilk = []) => { secim = new Set(ilk); secimCiz(); };
+  $('#a-sec')?.addEventListener('click', () => { if (secim) { secim = null; secimCiz(); } else { secimAc(toplu); bildir('Paylaşılacak, taşınacak ya da basılacak afişlere dokunun'); } });
+  $('#a-hizli', g).onclick = e => {
+    const h = e.target.closest('[data-h]')?.dataset.h; if (!h || !secim) return;
+    if (h === 'hepsi') liste.forEach(a => secim.add(a.id));
+    if (h === 'bugun') tum.filter(a => bugun(a.guncel)).forEach(a => secim.add(a.id));
+    if (h === 'temizle') secim.clear();
+    secimCiz();
+  };
+  const secili = () => liste.filter(a => secim?.has(a.id)).map(a => a.id).concat([...(secim || [])].filter(i => !liste.some(a => a.id === i)));
   $('#a-secim-vazgec', g).onclick = () => { secim = null; secimCiz(); };
-  $('#a-secim-bas', g).onclick = () => secim?.size ? topluBaski([...secim]) : bildir('Önce afiş seçin');
+  $('#a-secim-bas', g).onclick = () => secim?.size ? topluBaski(secili()) : bildir('Önce afiş seçin');
+  $('#a-secim-paylas', g).onclick = () => secim?.size ? topluPaylas(secili()) : bildir('Önce afiş seçin');
+  $('#a-secim-tasi', g).onclick = () => secim?.size ? klasoreTasi(secili()) : bildir('Önce afiş seçin');
   $('#a-toplu-bas', g)?.addEventListener('click', () => topluBaski(toplu));
+  $('#a-toplu-paylas', g)?.addEventListener('click', () => topluPaylas(toplu));
+  $('#a-toplu-klasor', g)?.addEventListener('click', () => {
+    const ad = (prompt('Klasör adı', param.kampanya || 'Kampanya') || '').trim(); if (!ad) return;
+    let k = akl().find(x => x.ad.toLocaleLowerCase('tr-TR') === ad.toLocaleLowerCase('tr-TR'));
+    if (!k) { k = { id: id(), ad }; akl().push(k); }
+    d.afisler.forEach(a => { if (toplu.includes(a.id)) a.klasor = k.id; });
+    kaydet(true); bildir(`${toplu.length} afiş "${k.ad}" klasöründe`); klasorF = k.id; goster(temizle(g), param);
+  });
   kucukResimler(g);
-  $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni }));
+  $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni, ...(klasorF && klasorF !== '-' ? { klasor: klasorF } : {}) }));
   if (param?.yeniAfis) setTimeout(() => editor(null, { tur: 'hediye', urun: param.yeniAfis.urun, bas: param.yeniAfis.kampanyaBas, bit: param.yeniAfis.kampanyaBit }), 200);
+}
+
+const arsivYenile = () => setTimeout(() => window.MB.git('afis'), 320);
+function yeniKlasor() {
+  const ad = (prompt('Yeni klasör adı (ör. Aralık kampanyaları, Duyurular)') || '').trim();
+  if (!ad) return null;
+  const k = { id: id(), ad };
+  akl().push(k); kaydet(); bildir('Klasör oluşturuldu');
+  return k;
+}
+function klasorDuzenle(kid) {
+  const k = akl().find(x => x.id === kid); if (!k) return;
+  const adet = db().afisler.filter(a => a.klasor === kid).length;
+  altSayfa({
+    baslik: 'Afiş klasörü',
+    govde: `<label class="alan"><span>Klasör adı</span><input id="akd-ad" value="${esc(k.ad)}"></label>
+      <p class="ipucu">Bu klasörde ${adet} afiş var. Klasör silinirse afişler silinmez, "Klasörsüz" olarak kalır.</p>`,
+    alt: `<button class="btn tehlike" id="akd-sil">${IKON.sil} Sil</button><button class="btn" id="akd-kaydet">Kaydet</button>`,
+  });
+  $('#akd-kaydet').onclick = () => { k.ad = $('#akd-ad').value.trim() || k.ad; kaydet(); altKapat(); arsivYenile(); };
+  $('#akd-sil').onclick = () => {
+    if (!onay(`"${k.ad}" klasörü silinsin mi? İçindeki afişler silinmez.`)) return;
+    const d = db(); d.afisKlasorler = akl().filter(x => x.id !== kid);
+    d.afisler.forEach(a => { if (a.klasor === kid) delete a.klasor; });
+    klasorF = ''; kaydet(); altKapat(); bildir('Klasör silindi'); arsivYenile();
+  };
+}
+function klasoreTasi(idler) {
+  const d = db();
+  altSayfa({
+    baslik: idler.length > 1 ? `${idler.length} afişi taşı` : 'Klasöre taşı',
+    govde: `<div class="liste">
+      ${akl().map(k => `<button class="kart" data-hedef="${k.id}"><span class="klasor-ikon">${KLASOR_IKON}</span><div class="govde"><div class="bas">${esc(k.ad)}</div>
+        <div class="alt">${d.afisler.filter(a => a.klasor === k.id).length} afiş</div></div></button>`).join('')}
+      <button class="kart" data-hedef="-"><span class="klasor-ikon">—</span><div class="govde"><div class="bas">Klasörsüz</div><div class="alt">Klasörden çıkar</div></div></button>
+    </div>`,
+    alt: `<button class="btn blok ikincil" id="aks-yeni">${IKON.arti} Yeni klasör</button>`,
+  });
+  const tasi = hedef => {
+    d.afisler.forEach(a => { if (idler.includes(a.id)) { if (hedef === '-') delete a.klasor; else a.klasor = hedef; } });
+    kaydet(true); altKapat();
+    bildir(hedef === '-' ? 'Klasörden çıkarıldı' : `${idler.length > 1 ? idler.length + ' afiş' : 'Afiş'} "${aklAdi(hedef)}" klasörüne taşındı`);
+    arsivYenile();
+  };
+  $$('[data-hedef]').forEach(b => b.onclick = () => tasi(b.dataset.hedef));
+  $('#aks-yeni').onclick = () => { const k = yeniKlasor(); if (k) tasi(k.id); };
+}
+
+/** Toplu paylaşım: seçilen afişler tek dokunuşla Mail / Outlook / WhatsApp / AirDrop'a.
+ *  Ayrı PDF'ler (her afiş bir ek), ayrı JPG'ler (WhatsApp görseli) ya da hepsi tek PDF. */
+function topluPaylas(idler) {
+  const d = db(), afisler = idler.map(i => d.afisler.find(a => a.id === i)).filter(Boolean);
+  if (!afisler.length) return;
+  let bicim = d.ayar?.topluPaylasBicim || 'pdf', dosyalar = null;
+  const SEC = [['pdf', "Ayrı PDF'ler", 'Her afiş ayrı ek · mail ve baskı için'], ['jpg', "Ayrı JPG'ler", 'Görsel olarak · WhatsApp için'], ['tek', 'Tek PDF', 'Hepsi bir dosyada, sayfa sayfa']];
+  altSayfa({
+    baslik: `Toplu paylaşım · ${afisler.length} afiş`,
+    govde: `<div class="toplu-duzen" id="tp-bicim">${SEC.map(([k, ad, alt]) => `<button type="button" data-b="${k}" class="${k === bicim ? 'secili' : ''}"><span class="tp-ikon">${k === 'jpg' ? '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>' : k === 'tek' ? '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="12" height="16"/><path d="M8 21h12V7"/></svg>' : '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="11"/><rect x="13" y="4" width="8" height="11"/><path d="M5 19h14"/></svg>'}</span><b>${ad}</b><small>${alt}</small></button>`).join('')}</div>
+      <p class="ipucu" id="tp-ozet"></p>
+      <div class="tb-liste">${afisler.map(a => `<span>${esc(afisAdi(a))}</span>`).join('')}</div>
+      <div class="tb-ilerleme" id="tp-ilerleme" hidden><i></i></div>`,
+    alt: `<button class="btn blok" id="tp-hazirla">${PAYLAS_IKON} Hazırla ve paylaş</button>`,
+  });
+  const ozet = () => { $('#tp-ozet').textContent = bicim === 'tek' ? `1 dosya · ${afisler.length} sayfa A4` : `${afisler.length} dosya · paylaşım ekranında Mail, Outlook, WhatsApp ya da AirDrop'u seçin`; };
+  ozet();
+  $('#tp-bicim').onclick = e => {
+    const b = e.target.closest('[data-b]'); if (!b || b.dataset.b === bicim) return;
+    bicim = b.dataset.b; (d.ayar ??= {}).topluPaylasBicim = bicim; kaydet();
+    $$('#tp-bicim [data-b]').forEach(x => x.classList.toggle('secili', x === b)); ozet();
+    dosyalar = null; $('#tp-hazirla').innerHTML = `${PAYLAS_IKON} Hazırla ve paylaş`;
+  };
+  const gonder = async () => {
+    const baslik = afisler.length > 1 ? `${afisler.length} afiş` : afisAdi(afisler[0]);
+    try {
+      if (navigator.canShare?.({ files: dosyalar })) { await navigator.share({ files: dosyalar, title: baslik }); return; }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (e.name === 'NotAllowedError') { bildir('Dosyalar hazır · Paylaş’a dokunun'); return; }
+    }
+    // Paylaşım menüsü olmayan cihaz (masaüstü): dosyalar tek tek indirilir
+    for (const f of dosyalar) { const u = URL.createObjectURL(f), l = document.createElement('a'); l.href = u; l.download = f.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); await new Promise(r => setTimeout(r, 350)); }
+    bildir(`${dosyalar.length} dosya indirildi`);
+  };
+  $('#tp-hazirla').onclick = async () => {
+    const btn = $('#tp-hazirla');
+    if (dosyalar) return gonder();
+    btn.disabled = true; const il = $('#tp-ilerleme'); il.hidden = false;
+    try {
+      const adlar = new Map(), benzersiz = ad => { const n = (adlar.get(ad) || 0) + 1; adlar.set(ad, n); return n > 1 ? `${ad}_${n}` : ad; };
+      const sonuc = [], sayfalar = [];
+      for (let i = 0; i < afisler.length; i++) {
+        const a = afisler[i], cv = document.createElement('canvas');
+        if (bicim === 'tek') { await ciz({ ...a, boyut: 'A4', baski: 'tek' }, cv, 0.75); sayfalar.push(await sayfaJpeg(cv)); }
+        else {
+          const o = await ciz({ ...a, baski: 'tek' }, cv, 1), ad = benzersiz(afisDosyaAdi(a));
+          if (bicim === 'pdf') sonuc.push(new File([await canvasPdf(cv, o.mmW / 25.4 * 72, o.mmH / 25.4 * 72)], ad + '.pdf', { type: 'application/pdf' }));
+          else sonuc.push(new File([await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92))], ad + '.jpg', { type: 'image/jpeg' }));
+        }
+        $('#tp-ilerleme i').style.width = Math.round((i + 1) / afisler.length * 100) + '%';
+      }
+      if (bicim === 'tek') sonuc.push(new File([jpeglerPdf(sayfalar, 210 / 25.4 * 72, 297 / 25.4 * 72)], `Afisler_${afisler.length}.pdf`, { type: 'application/pdf' }));
+      dosyalar = sonuc;
+      btn.innerHTML = `${PAYLAS_IKON} Paylaş · ${dosyalar.length} dosya`; btn.disabled = false;
+      // Hazırlık uzun sürdüyse iPhone dokunuşu "eskimiş" sayar; o zaman kullanıcı Paylaş'a bir kez daha dokunur
+      if (navigator.userActivation?.isActive) gonder(); else bildir('Dosyalar hazır · Paylaş’a dokunun');
+    } catch (e) { console.error(e); btn.disabled = false; bildir('Dosyalar hazırlanamadı'); }
+  };
 }
 let araT;
 function temizle(g) { const y = g.cloneNode(false); g.replaceWith(y); return y; }
 const TOPLU_IKON = '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="11" height="14"/><path d="M8 21h12V7"/></svg>';
 const BOYUT_AD = { HIKAYE: 'Hikâye', EKRAN: 'Ekran' };
+const afisDosyaAdi = a => `${(TUR_AD[a.tur] || 'Afis')}_${a.tur === 'duyuru' ? afisAdi(a) : a.urun || 'afis'}`.replace(/[^\wçğıöşüÇĞİÖŞÜ+%]+/g, '_').slice(0, 50) + '_' + a.boyut;
 const afisAdi = a => a.tur === 'duyuru' ? (DUYURU_SABLON[a.duyuruSablon]?.ad || 'Duyuru') + (a.tarih ? ' · ' + new Date(a.tarih + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : '') : (a.urun || 'Adsız afiş');
 
 /** Arşivde küçük önizlemeler: görünür oldukça sırayla çizilir */
@@ -167,8 +316,7 @@ function topluBaski(idler) {
       const [wPt, hPt] = duzen === 'a5' ? [297 / 25.4 * 72, 210 / 25.4 * 72] : [210 / 25.4 * 72, 297 / 25.4 * 72];
       hazirPdf = jpeglerPdf(sayfalar, wPt, hPt);
       btn.innerHTML = `${IKON.paylas} Paylaş / yazdır`; btn.disabled = false;
-      bildir('PDF hazır');
-      dosyaPaylas(hazirPdf, ad, 'Afişler').catch(() => {});
+      if (navigator.userActivation?.isActive) dosyaPaylas(hazirPdf, ad, 'Afişler').catch(() => {}); else bildir('PDF hazır · Paylaş’a dokunun');
     } catch (e) { console.error(e); btn.disabled = false; bildir('PDF oluşturulamadı'); }
   };
 }
@@ -505,7 +653,7 @@ function editor(a, ek) {
     if (i >= 0) d.afisler[i] = kayit; else d.afisler.push(kayit);
     kaydet();
   };
-  const dosyaAdi = () => `${(TUR_AD[a.tur] || 'Afis')}_${a.tur === 'duyuru' ? afisAdi(a) : a.urun || 'afis'}`.replace(/[^\wçğıöşüÇĞİÖŞÜ+%]+/g, '_').slice(0, 50) + '_' + a.boyut;
+  const dosyaAdi = () => afisDosyaAdi(a);
 
   async function hazirla() {
     oku();

@@ -43,14 +43,13 @@ export function goster(g) {
     <div class="klasor-serit" id="n-klasor"></div>
     <div class="not-izgara" id="n-izgara"></div>
     <div class="yatay not-ekle"><button class="ekle-btn" id="n-yeni">${IKON.arti} Yeni not</button><button class="ekle-btn" id="n-sesli">${MIK_IKON} Sesli not</button></div>
-    <div class="not-ekle2"><button id="n-liste">${LISTE_IKON}<span>Liste</span></button><button id="n-tutanak">${TUTANAK_IKON}<span>Tutanak</span></button><button id="n-sablon">${SABLON_IKON}<span>Şablondan</span></button></div>
+    <div class="not-ekle2"><button id="n-liste">${LISTE_IKON}<span>Liste</span></button><button id="n-sablon">${SABLON_IKON}<span>Şablondan</span></button></div>
     <div class="eylem-bar secim-bar" id="n-secim-bar"><span id="n-secim-say"></span>
       <button class="btn ikincil" id="n-secim-vazgec">Vazgeç</button><button class="btn" id="n-tasi">${KLASOR_IKON} Taşı</button></div>`;
   $('#n-ara', g).oninput = e => { arama = e.target.value; ciz(); };
   $('#n-yeni', g).onclick = $('#n-yeni-ust').onclick = () => duzenle(null);
   $('#n-sesli', g).onclick = () => duzenle(null, true);
   $('#n-liste', g).onclick = () => duzenle(null, false, { tur: 'liste', maddeler: [{ id: id(), t: '', ok: false }] });
-  $('#n-tutanak', g).onclick = () => tutanakAc(null, yenile);
   $('#n-sablon', g).onclick = sablonSec;
   $('#n-sec').onclick = () => { secim = secim ? null : new Set(); ciz(); if (secim) bildir('Taşınacak notlara dokunun'); };
   $('#n-secim-vazgec').onclick = () => { secim = null; ciz(); };
