@@ -2,7 +2,7 @@
 import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf, sayfaJpeg, jpeglerPdf } from './pdf.js';
-import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng } from './afis_ciz.js';
+import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng, KOSUL_ONERI, kartIcerik, hesap } from './afis_ciz.js';
 import { fotoKaydet, fotoSil } from './foto.js';
 import { afisPptx } from './pptx.js';
 const KONSEPT_SIRA = Object.keys(KONSEPT);
@@ -188,7 +188,7 @@ function yeniAfis(ek = {}) {
   const tur = ek.tur || 'hediye';
   return {
     id: id(), tur, konsept: db().ayar?.sonKonsept || 'klasik', boyut: 'A4', baski: 'tek', marka: 'macrocenter', etiketler: [], urun: '', urunAlt: '', money: false, ingilizce: true, enOzel: '',
-    bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '',
+    bas: '', bit: '', kosul: '', sezon: false, x: 1, y: 1, yuzde: 25, fiyat: '', eskiFiyat: '', birim: '', vurgu: '', vurguAlt: '', rafFiyat: '', kartMetin: '', kosullar: [],
     // ürün afişi alanları
     sablon: 'fiyat', aciklama: '', mensei: '', gramaj: '', indirim: '', fiyatAlt: '', birimFiyat: '', tarih: '', not: 'Kampanya stoklarla sınırlıdır.',
     ...(TURLER[tur]?.vars || {}), ...(tur === 'qr' ? { ...QR_VARS(), qrKonsept: db().ayar?.sonQrKonsept || 'klasik' } : {}), ...(tur === 'duyuru' ? DUYURU_VARS() : {}), ...ek,
@@ -205,6 +205,25 @@ function etiketHtml(a) {
     ${ozel.length ? `<div class="etk-grup">Özel</div><div class="cip-serit sar">${ozel.map(cip).join('')}</div>` : ''}
     <div class="yatay" style="margin-top:10px;gap:8px"><label class="alan" style="flex:1"><span>Özel etiket</span><input id="etk-yeni" placeholder="ör. Kuru yaşlandırılmış" autocomplete="off" enterkeyhint="done"></label>
     <button type="button" class="btn ikincil" id="etk-ekle" style="flex:none;align-self:stretch">Ekle</button></div>`;
+}
+/** Etiket konsepti: alt bilgi (koşul) çipleri — hazır liste + elle eklenenler, en fazla 3 */
+function kosulHtml(a) {
+  const secili = a.kosullar || [], hazirL = [...(KOSUL_ONERI[a.tur] || []), ...KOSUL_ONERI.ortak];
+  const cip = e => `<button type="button" data-kosul="${esc(e)}" class="${secili.includes(e) ? 'secili' : ''}">${secili.includes(e) ? '✓ ' : ''}${esc(e)}</button>`;
+  const ozel = secili.filter(e => !hazirL.includes(e));
+  return `<div class="etk-ozet">${secili.length ? `Afişte: <b>${secili.length}/3</b>` : 'Etiketin altında ▲ ile yazılır. En fazla 3.'}</div>
+    <div class="cip-serit sar">${[...hazirL, ...ozel].map(cip).join('')}</div>
+    <div class="yatay" style="margin-top:10px;gap:8px"><label class="alan" style="flex:1"><span>Özel alt bilgi</span><input id="ksl-yeni" placeholder="ör. Kampanya aynı iki üründe geçerlidir." autocomplete="off" enterkeyhint="done"></label>
+    <button type="button" class="btn ikincil" id="ksl-ekle" style="flex:none;align-self:stretch">Ekle</button></div>`;
+}
+const RAF_TURLERI = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde'];
+function etiketKonseptHtml(a) {
+  const otomatik = kartIcerik({ ...a, kartMetin: '' }, hesap(a));
+  return `<div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Etiket</h2><span class="etiket">kırmızı etiket & alt bilgiler</span></div></div>
+      ${RAF_TURLERI.includes(a.tur) ? `<div class="tam">${alanH(a, 'rafFiyat', 'Raf fiyatı ₺ (isteğe bağlı · tane fiyatını hesaplar)', 'ör. 89,90', 'sayi')}</div>` : ''}
+      ${otomatik || (a.kartMetin || '').trim() ? `<div class="tam">${alanH(a, 'kartMetin', 'Kırmızı etiket (boşsa otomatik)', otomatik ? otomatik[1] : 'ör. 40+ ÇEŞİTTE GEÇERLİ')}</div>` : ''}
+      ${a.tur === 'al_iade' ? '<p class="ipucu tam" style="margin:0">İade afişinde kırmızı etiket yerine üç adım çizilir: ürünleri alın › Money kartınızı okutun › bedel Money kartınıza yüklenir. Money\'e özel şeridi kendiliğinden eklenir.</p>' : ''}
+      <div class="tam" id="ksl-alan">${kosulHtml(a)}</div>`;
 }
 const alanH = (a, ad, et, ph = '', tip = '', sinif = '') => `<label class="alan ${sinif}" data-alan="${ad}"><span>${et}</span><input name="${ad}" value="${esc(tip === 'sayi' ? girdi(a[ad]) : a[ad] ?? '')}" placeholder="${esc(ph)}" ${tip === 'sayi' ? 'inputmode="decimal"' : ''} ${tip === 'tarih' ? 'type="date"' : ''} autocomplete="off"></label>`;
 const secH = (a, ad, et, s, sinif = '') => `<label class="alan ${sinif}"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
@@ -284,6 +303,7 @@ function formHtml(a) {
       ${k ? '' : (TURLER[a.tur]?.alan || []).map(x => turAlan[x]).join('')}
       <div class="tam">${alanH(a, 'urun', k ? 'Ürün adı' : 'Ürün / kategori', 'ör. Evcil hayvan mama ve aksesuarlar')}</div>
       ${k ? '' : `<div class="tam">${alanH(a, 'urunAlt', 'Alt satır (gramaj, menşei…)', 'ör. 5×20 g · İtalya')}</div>`}
+      ${!k && a.konsept === 'etiket' ? etiketKonseptHtml(a) : ''}
       ${k ? `${secH(a, 'sablon', 'Şablon', { fiyat: 'Fiyat', indirim: 'İndirim' })}${alanH(a, 'tarih', 'Tarih yazısı', 'ör. 10-15 Aralık')}
         <div class="tam">${alanH(a, 'aciklama', 'Açıklama', 'Kısa bir cümle')}</div>
         ${alanH(a, 'mensei', 'Menşei çipi', 'ör. Fransa')}${alanH(a, 'gramaj', 'Gramaj çipi', 'ör. 370 g')}
@@ -307,7 +327,7 @@ function formHtml(a) {
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Baskı</h2><span class="etiket">boyut & yerleşim</span></div></div>
       ${secH(a, 'boyut', 'Boyut', { A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' })}
       ${secH(a, 'baski', 'Sayfa', { tek: 'Tek afiş', coklu: a.boyut === 'A6' ? "A4'e 4'lü" : a.boyut === 'A5' ? "A4'e 2'li" : 'Tek afiş' })}
-      ${k || ['klasik', 'cerceve'].includes(a.konsept || 'klasik') ? anahtarH('sezon', 'Yılbaşı dokunuşu', a.sezon, 'Çam yeşili "Yeni Yıl" rozeti') : ''}
+      ${k || ['klasik', 'cerceve', 'etiket', 'muhur', 'galeri', 'dergi'].includes(a.konsept || 'klasik') ? anahtarH('sezon', 'Yılbaşı dokunuşu', a.sezon, 'Çam yeşili "Yeni Yıl" rozeti') : ''}
     </form>`;
 }
 
@@ -404,7 +424,7 @@ function editor(a, ek) {
       formCiz(); konseptCiz(); yenile();
       b.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
     });
-    etiketBagla();
+    etiketBagla(); kosulBagla();
     $('#af-foto')?.addEventListener('change', async e => {
       const d = e.target.files[0]; if (!d) return;
       try { bildir('Fotoğraf hazırlanıyor…'); oku(); a.foto = await fotoKaydet(d, a.id); a.fotoY = 50; formCiz(); yenile(); }
@@ -431,11 +451,31 @@ function editor(a, ek) {
     $('#etk-ekle').onclick = ekle;
     $('#etk-yeni').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
   }
+  function kosulBagla() {
+    const alanK = $('#ksl-alan');
+    if (!alanK) return;
+    const yeniden = () => { alanK.innerHTML = kosulHtml(a); kosulBagla(); yenile(); };
+    $$('[data-kosul]', alanK).forEach(b => b.onclick = () => {
+      const e = b.dataset.kosul, l = a.kosullar ||= [];
+      if (l.includes(e)) a.kosullar = l.filter(x => x !== e);
+      else if (l.length >= 3) { bildir('En fazla 3 alt bilgi eklenebilir.'); return; }
+      else a.kosullar = [...l, e];
+      yeniden();
+    });
+    const ekle = () => {
+      const t = $('#ksl-yeni').value.trim(); if (!t) return;
+      const l = a.kosullar ||= [];
+      if (!l.includes(t)) { if (l.length >= 3) { bildir('En fazla 3 alt bilgi eklenebilir.'); return; } l.push(t); }
+      yeniden();
+    };
+    $('#ksl-ekle').onclick = ekle;
+    $('#ksl-yeni').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
+  }
   const oku = () => {
     for (const el of $('#af').elements) if (el.name) {
       if (el.type === 'radio') { if (el.checked) a[el.name] = el.value; continue; }
       if (el.name === 'metin' && a.tur === 'duyuru' && !a.metinElle && a.duyuruSablon !== 'genel') continue; // otomatik metin saklanmaz
-      a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
+      a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde', 'rafFiyat'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
     }
     if (a.qrGoster && !a.magaza) a.magaza = db().sablon?.magaza || 'Bornova Macrocenter';
     if (a.tur === 'urun' && !sayi(a.indirim) && sayi(a.fiyat) && sayi(a.eskiFiyat) > sayi(a.fiyat)) a.indirim = Math.round((1 - sayi(a.fiyat) / sayi(a.eskiFiyat)) * 100);
@@ -454,7 +494,7 @@ function editor(a, ek) {
   const yenile = () => {
     hazir = null;
     clearTimeout(bekle); clearTimeout(tamBekle);
-    bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); await ciz(a, cv, 0.45); kaydetA(); if (seritVar()) kucukler(); }, 120);
+    bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); const km = $('#af [name=kartMetin]'); if (km) { const o = kartIcerik({ ...a, kartMetin: '' }, hesap(a)); km.placeholder = o ? o[1] : ''; } await ciz(a, cv, 0.45); kaydetA(); if (seritVar()) kucukler(); }, 120);
     tamBekle = setTimeout(hazirla, 900);
   };
   const kaydetA = () => {

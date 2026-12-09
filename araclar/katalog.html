@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><base href="../"><!-- afis_ciz.js resimleri köke göre yükler --><title>Macrocenter · Kampanya Afiş Konseptleri</title>
+<!-- Bölge sunumu için afiş kataloğu. Afişler afis_ciz.js ile vektör SVG olarak çizilir; Chrome ile PDF'e basılır:
+     "Google Chrome" --headless --no-pdf-header-footer --virtual-time-budget=60000 --print-to-pdf=katalog.pdf http://localhost:8768/araclar/katalog.html -->
+<style>
+  @page { size: 297mm 210mm; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0F0F0F; background: #888; }
+  .sayfa { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: #F3F3F4; break-after: page; page-break-after: always; }
+  .sayfa:last-child { break-after: auto; page-break-after: auto; }
+  @media screen { .sayfa { margin: 0 auto 6mm; } }
+  .ab { position: absolute; }
+  .logo { height: 4.2mm; }
+  .ust { left: 14mm; right: 14mm; top: 12mm; height: 9mm; border-bottom: .3mm solid #0F0F0F; display: flex; justify-content: space-between; align-items: flex-start; }
+  .ust .sag { font-size: 6.4pt; font-weight: 600; letter-spacing: .32em; padding-top: .6mm; }
+  .no { font-family: "HelveticaNeue-CondensedBlack", "Helvetica Neue"; font-weight: 900; font-size: 58pt; line-height: .8; letter-spacing: -.01em; }
+  .ad { font-family: "HelveticaNeue-CondensedBold", "Helvetica Neue"; font-weight: 700; font-size: 25pt; line-height: .95; margin-top: 4mm; text-transform: uppercase; }
+  .ucgen { width: 0; height: 0; border-left: 1.6mm solid transparent; border-right: 1.6mm solid transparent; border-bottom: 2.8mm solid #B5121B; margin-top: 4mm; }
+  .cip { display: inline-block; font-size: 5.6pt; font-weight: 700; letter-spacing: .22em; padding: .9mm 1.6mm .8mm 1.9mm; background: #0F0F0F; color: #fff; }
+  .cip.k { background: #B5121B; }
+  .sn { font-size: 6.4pt; font-weight: 600; letter-spacing: .2em; color: #8E8F94; }
+  .afis { background: #fff; outline: .2mm solid #D4D5D8; }
+  .afis svg { display: block; width: 100%; height: 100%; }
+  .et { font-size: 6.6pt; line-height: 1.25; }
+  .et b { display: block; font-weight: 700; letter-spacing: .08em; }
+  .et span { color: #6B6C70; }
+  .et i { font-style: normal; font-size: 5.2pt; font-weight: 700; letter-spacing: .12em; background: #0F0F0F; color: #fff; padding: .3mm .9mm .2mm 1.1mm; margin-left: 1.2mm; vertical-align: .25mm; }
+  .et i.m { background: #B5121B; }
+  /* kapak */
+  .kapak { background: #fff; }
+  .kapak .baslik { font-family: "HelveticaNeue-CondensedBlack", "Helvetica Neue"; font-weight: 900; font-size: 70pt; line-height: .86; text-transform: uppercase; }
+  .kapak .alt { font-family: "HelveticaNeue-CondensedBold", "Helvetica Neue"; font-weight: 700; font-size: 22pt; letter-spacing: .02em; color: #8E8F94; text-transform: uppercase; }
+  .kapak .et b { letter-spacing: .14em; }
+</style></head>
+<body>
+<script type="module">
+import { ciz } from './js/afis_ciz.js';
+import { svgTuval } from './araclar/svg_ctx.js';
+
+const ORTAK = { boyut: 'A4', bas: '2026-12-10', bit: '2026-12-16', ingilizce: true, magaza: 'Bornova Macrocenter' };
+const UZUN = { bas: '2026-12-10', bit: '2026-12-23' };
+// Kampanya örnekleri (alkol yok; kg'lı ürünler var). et: afişin altındaki kısa etiket
+const K = {
+  iadeKapsam: { tur: 'al_iade', x: 2, y: 1, money: true, urun: 'Çikolata, kek ve gofret ürünlerinde', kosullar: ['En düşük fiyatlı ürünün bedeli iade edilir.', 'Farklı ürünlerde geçerlidir.'], et: ['2 AL 1 İADE', 'Çikolata, kek ve gofret', 'MONEY'] },
+  granola: { tur: 'yuzde', yuzde: 50, urun: 'Granola çeşitlerinde', kosullar: ['İndirim kasada uygulanır.'], et: ['%50 İNDİRİM', 'Granola çeşitleri'] },
+  petfood: { tur: 'hediye', x: 1, y: 1, urun: 'Petfood ürünlerinde', kosullar: ['Kampanya aynı iki üründe geçerlidir.'], et: ['1+1 HEDİYE', 'Petfood ürünleri'] },
+  avokadoQr: { tur: 'fiyat', fiyat: 189.90, birim: 'KG', urun: 'Hass avokado', urunAlt: 'Peru · 1 kg', etiketler: ['Haftanın fırsatı'], qrGoster: true, et: ['FİYAT', 'Hass avokado · kg', 'QR'] },
+  bebek: { tur: 'al_ode', x: 3, y: 2, urun: 'Tüm bebek bezlerinde', kosullar: ['Farklı ürünlerde geçerlidir; en düşük fiyatlı ürün ücretsizdir.'], et: ['3 AL 2 ÖDE', 'Bebek bezleri'] },
+  antrikotQr: { tur: 'carpili', eskiFiyat: 1149.90, fiyat: 899.90, birim: 'KG', urun: 'Dana antrikot', urunAlt: '1 kg', marka: 'butcher', money: true, etiketler: ['Yılbaşına özel'], qrGoster: true, kosullar: ['Kampanyalı fiyat kasada uygulanır.'], et: ['İNDİRİMLİ FİYAT', 'Dana antrikot · kg', 'QR', 'MONEY'] },
+  zeytinyagi: { tur: 'ikinci', yuzde: 50, rafFiyat: 449.90, urun: 'Sızma zeytinyağı', urunAlt: '750 ml', marka: 'macropicks', kosullar: ['İndirim, düşük fiyatlı ürüne uygulanır.'], et: ['2. ÜRÜNDE %50', 'Sızma zeytinyağı · 750 ml'] },
+  kasar: { tur: 'yuzde', yuzde: 25, rafFiyat: 329.90, urun: 'Eski kaşar peyniri', urunAlt: '400 g', marka: 'delicatessen', et: ['%25 İNDİRİM', 'Eski kaşar · 400 g'] },
+  makarna: { tur: 'hediye', x: 1, y: 1, rafFiyat: 64.90, urun: 'Seçili İtalyan makarnaları', urunAlt: '500 g', kosullar: ['Farklı ürünlerde geçerlidir; düşük fiyatlı ürün hediyedir.'], et: ['1+1 HEDİYE', 'İtalyan makarnaları · 500 g'] },
+  somon14: { tur: 'carpili', eskiFiyat: 899.90, fiyat: 749.90, birim: 'KG', urun: 'Taze somon fileto', urunAlt: 'Norveç · 1 kg', ...UZUN, et: ['İNDİRİMLİ FİYAT', 'Somon fileto · kg · 14 gün'] },
+};
+const P = (o, ek = {}, et) => ({ ...o, ...ek, et: et || o.et });
+const SAYFALAR = [
+  { no: '01', ad: 'Etiket', yeni: true, k: 'etiket', hero: K.iadeKapsam, kucuk: [K.granola, K.petfood, K.avokadoQr, K.bebek] },
+  { no: '01', ad: 'Etiket', yeni: true, k: 'etiket', hero: K.antrikotQr, kucuk: [K.zeytinyagi, K.kasar, K.makarna, K.somon14] },
+  { no: '02', ad: 'Mühür', yeni: true, k: 'muhur',
+    hero: { tur: 'carpili', eskiFiyat: 1299.90, fiyat: 999.90, birim: 'KG', urun: 'Kuzu pirzola', urunAlt: '1 kg', marka: 'butcher', et: ['İNDİRİMLİ FİYAT', 'Kuzu pirzola · kg'] },
+    kucuk: [K.petfood, P(K.iadeKapsam, { qrGoster: true }, ['2 AL 1 İADE', 'Çikolata, kek ve gofret', 'QR', 'MONEY']), K.kasar, K.zeytinyagi] },
+  { no: '03', ad: 'Galeri', yeni: true, k: 'galeri',
+    hero: { tur: 'fiyat', fiyat: 749.90, birim: 'KG', urun: 'Taze somon fileto', urunAlt: 'Norveç · 1 kg', et: ['FİYAT', 'Somon fileto · kg'] },
+    kucuk: [{ tur: 'al_ode', x: 3, y: 2, urun: 'Maden suyu', urunAlt: '6 x 200 ml', et: ['3 AL 2 ÖDE', 'Maden suyu · 6 x 200 ml'] }, K.granola, P(K.makarna, { qrGoster: true }, ['1+1 HEDİYE', 'İtalyan makarnaları', 'QR']),
+      { tur: 'carpili', eskiFiyat: 249.90, fiyat: 189.90, birim: 'KG', urun: 'Hass avokado', urunAlt: 'Peru · 1 kg', et: ['İNDİRİMLİ FİYAT', 'Hass avokado · kg'] }] },
+  { no: '04', ad: 'Editoryal', yeni: true, k: 'dergi',
+    hero: { tur: 'yuzde', yuzde: 30, urun: 'Filtre kahve çeşitlerinde', et: ['%30 İNDİRİM', 'Filtre kahve çeşitleri'] },
+    kucuk: [{ tur: 'carpili', eskiFiyat: 899.90, fiyat: 749.90, birim: 'KG', urun: 'Dana kıyma', urunAlt: '1 kg', marka: 'butcher', qrGoster: true, et: ['İNDİRİMLİ FİYAT', 'Dana kıyma · kg', 'QR'] },
+      { tur: 'al_iade', x: 2, y: 1, money: true, urun: 'Bitter çikolata', urunAlt: '80 g', et: ['2 AL 1 İADE', 'Bitter çikolata · 80 g', 'MONEY'] },
+      { tur: 'hediye', x: 1, y: 1, urun: 'Organik yumurta', urunAlt: '10 adet', et: ['1+1 HEDİYE', 'Organik yumurta · 10 adet'] },
+      { tur: 'ikinci', yuzde: 50, urun: 'Saç bakım ürünlerinde', et: ['2. ÜRÜNDE %50', 'Saç bakım ürünleri'] }] },
+  { no: '05', ad: 'Çerçeve', k: 'cerceve',
+    hero: { tur: 'carpili', eskiFiyat: 1499.90, fiyat: 1249.90, birim: 'KG', urun: 'Dana bonfile', urunAlt: '1 kg', marka: 'butcher', et: ['İNDİRİMLİ FİYAT', 'Dana bonfile · kg'] },
+    kucuk: [{ tur: 'yuzde', yuzde: 20, urun: 'Tüm şarküteri ürünlerinde', marka: 'delicatessen', sezon: true, et: ['%20 İNDİRİM', 'Şarküteri · yılbaşı rozeti'] },
+      { tur: 'al_ode', x: 3, y: 2, urun: 'Maden suyu', urunAlt: '6 x 200 ml', et: ['3 AL 2 ÖDE', 'Maden suyu · 6 x 200 ml'] },
+      { tur: 'hediye', x: 1, y: 1, urun: 'Kahvaltılık gevrekler', qrGoster: true, et: ['1+1 HEDİYE', 'Kahvaltılık gevrekler', 'QR'] },
+      { ...K.iadeKapsam, kosullar: [] }] },
+  { no: '06', ad: 'Askılı Etiket', k: 'aski',
+    hero: { tur: 'ikinci', yuzde: 50, urun: 'Sızma zeytinyağı', urunAlt: '750 ml', marka: 'macropicks', et: ['2. ÜRÜNDE %50', 'Sızma zeytinyağı · 750 ml'] },
+    kucuk: [{ tur: 'carpili', eskiFiyat: 1299.90, fiyat: 999.90, birim: 'KG', urun: 'Kuzu pirzola', urunAlt: '1 kg', marka: 'butcher', qrGoster: true, et: ['İNDİRİMLİ FİYAT', 'Kuzu pirzola · kg', 'QR'] },
+      K.petfood, K.granola, { tur: 'al_iade', x: 2, y: 1, money: true, urun: 'Bitter çikolata', urunAlt: '80 g', et: ['2 AL 1 İADE', 'Bitter çikolata · 80 g', 'MONEY'] }] },
+  { no: '07', ad: 'Klasik', k: 'klasik',
+    hero: { tur: 'hediye', x: 1, y: 1, urun: 'Seçili İtalyan makarnaları', urunAlt: '500 g', et: ['1+1 HEDİYE', 'İtalyan makarnaları · 500 g'] },
+    kucuk: [{ tur: 'carpili', eskiFiyat: 1149.90, fiyat: 899.90, birim: 'KG', urun: 'Dana antrikot', urunAlt: '1 kg', marka: 'butcher', money: true, et: ['İNDİRİMLİ FİYAT', 'Dana antrikot · kg', 'MONEY'] },
+      K.iadeKapsam, { tur: 'yuzde', yuzde: 25, urun: 'Eski kaşar peyniri', urunAlt: '400 g', marka: 'delicatessen', qrGoster: true, et: ['%25 İNDİRİM', 'Eski kaşar · 400 g', 'QR'] },
+      { tur: 'fiyat', fiyat: 189.90, birim: 'KG', urun: 'Hass avokado', urunAlt: 'Peru · 1 kg', et: ['FİYAT', 'Hass avokado · kg'] }] },
+];
+const QR_SAYFASI = { no: '08', ad: 'QR · Tıkla Gel Al', liste: [['klasik', 'Klasik'], ['bant', 'Siyah Bant'], ['kart', 'Kasa Kartı']] };
+
+const mm = n => n + 'mm';
+async function afis(a, olcek = 1) {
+  const t = svgTuval(); await ciz({ ...ORTAK, ...a }, t, olcek); return t.svg();
+}
+function kutu(sayfa, x, y, w, h, svg) {
+  const d = document.createElement('div'); d.className = 'ab afis';
+  Object.assign(d.style, { left: mm(x), top: mm(y), width: mm(w), height: mm(h) });
+  d.innerHTML = svg; sayfa.append(d); return d;
+}
+function etiket(sayfa, x, y, w, [ust, alt, ...ek]) {
+  const d = document.createElement('div'); d.className = 'ab et';
+  Object.assign(d.style, { left: mm(x), top: mm(y), width: mm(w) });
+  d.innerHTML = `<b>${ust}${ek.map(e => `<i class="${e === 'MONEY' ? 'm' : ''}">${e}</i>`).join('')}</b><span>${alt}</span>`;
+  sayfa.append(d);
+}
+function yeniSayfa(sinif = '') { const s = document.createElement('section'); s.className = 'sayfa ' + sinif; document.body.append(s); return s; }
+function ustBant(s, no, top) {
+  s.insertAdjacentHTML('beforeend', `<div class="ab ust"><img class="logo" src="img/logo_siyah.png" alt=""><span class="sag">KAMPANYA AFİŞ KONSEPTLERİ</span></div>
+    <div class="ab sn" style="left:14mm;bottom:11mm">${String(no).padStart(2, '0')} / ${String(top).padStart(2, '0')}</div>`);
+}
+function solSutun(s, { no, ad, yeni }, ek = '') {
+  s.insertAdjacentHTML('beforeend', `<div class="ab" style="left:14mm;top:30mm;width:40mm"><div class="no">${no}</div><div class="ad">${ad}</div><div class="ucgen"></div>
+    ${yeni ? '<div style="margin-top:4mm"><span class="cip k">YENİ</span></div>' : ''}${ek}</div>`);
+}
+
+const TOPLAM = 1 + SAYFALAR.length + 1;
+const A = Math.SQRT2; // A serisi en/boy oranı
+// ---- Kapak: başlık + konseptlerin sırayla küçük birer örneği
+{
+  const s = yeniSayfa('kapak');
+  s.insertAdjacentHTML('beforeend', `<div class="ab ust" style="border:0"><img class="logo" style="height:5.6mm" src="img/logo_siyah.png" alt=""><span class="sag">ARALIK 2026</span></div>
+    <div class="ab" style="left:14mm;top:40mm"><div class="alt">Kampanya</div><div class="baslik">Afiş<br>Konseptleri</div><div class="ucgen" style="margin-top:5mm"></div></div>`);
+  const kap = [SAYFALAR[0], ...SAYFALAR.slice(2)];
+  const n = kap.length, g = 5, w = (269 - (n - 1) * g) / n, h = w * A, y = 118;
+  for (let i = 0; i < n; i++) {
+    const x = 14 + i * (w + g), p = kap[i];
+    kutu(s, x, y, w, h, await afis({ ...p.hero, konsept: p.k }, .5));
+    etiket(s, x, y + h + 3, w, [`${p.no}  ${p.ad.toLocaleUpperCase('tr')}`, p.yeni ? 'Yeni' : 'Mevcut']);
+  }
+}
+// ---- Konsept sayfaları: solda büyük örnek, sağda 2×2 farklı kampanyalar
+let sira = 1;
+for (const p of SAYFALAR) {
+  const s = yeniSayfa(); ustBant(s, ++sira, TOPLAM); solSutun(s, p);
+  const top = 29, hx = 58, hh = 153, hw = hh / A, g = 8, ys = 7.5, satir = 4.5;
+  const kh = (hh - ys - satir) / 2 + 0, kw = kh / A, kx = hx + hw + g;
+  kutu(s, hx, top, hw, hh, await afis({ ...p.hero, konsept: p.k }));
+  etiket(s, hx, top + hh + 2.6, hw, p.hero.et);
+  for (let i = 0; i < 4; i++) {
+    const x = kx + (i % 2) * (kw + g), y = top + Math.floor(i / 2) * (kh + ys + satir);
+    const o = p.kucuk[i];
+    kutu(s, x, y, kw, kh, await afis({ ...o, konsept: p.k }));
+    etiket(s, x, y + kh + 2.2, kw, o.et);
+  }
+}
+// ---- QR · Tıkla Gel Al afişleri
+{
+  const s = yeniSayfa(); ustBant(s, ++sira, TOPLAM); solSutun(s, QR_SAYFASI);
+  const w = 70, h = w * A, g = 6, y = 52;
+  for (let i = 0; i < 3; i++) {
+    const [k, ad] = QR_SAYFASI.liste[i], x = 58 + i * (w + g);
+    kutu(s, x, y, w, h, await afis({ tur: 'qr', qrKonsept: k, urun: 'Tıkla Gel Al', urunAlt: "Macro Online'dan sipariş verin, mağazadan teslim alın.", qrLink: '', bas: '', bit: '' }));
+    etiket(s, x, y + h + 3, w, [ad.toLocaleUpperCase('tr'), 'Okutunca uygulama / mağaza seçimi açılır']);
+  }
+}
+await document.fonts.ready;
+await Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+document.title = 'hazir';
+window.HAZIR = true;
+</script>
+</body></html>

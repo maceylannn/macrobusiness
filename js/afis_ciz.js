@@ -328,6 +328,10 @@ const cipGenislik = (ctx, t, h, u) => { ctx.font = `600 ${h * 0.42}px ${HN}`; re
 /** Kampanya afişinin görünümü. Klasik = ilk tasarım (kayıtlı afişler böyle kalır). */
 export const KONSEPT = {
   klasik:  { ad: 'Klasik', alt: 'Sade siyah panel, ortalanmış düzen' },
+  etiket:  { ad: 'Etiket', alt: 'Raf etiketi düzeni: kırmızı kazanç etiketi, alt bilgiler, son gün' },
+  muhur:   { ad: 'Mühür', alt: 'Kampanya siyah mühür dairesinde, zeminde büyük ▲' },
+  galeri:  { ad: 'Galeri', alt: 'Bol beyaz alan, ince ürün adı, çift çizgili plaket' },
+  dergi:   { ad: 'Editoryal', alt: 'Üstte siyah blok, altta dergi düzeni' },
   cerceve: { ad: 'Çerçeve', alt: 'İnce çift çerçeve ve logodaki ▲ motifi' },
   aski:    { ad: 'Askılı Etiket', alt: 'Asılı fiyat etiketi, köşede Money şeridi' },
   foto:    { ad: 'Fotoğraflı', alt: 'Üstte ürün fotoğrafı, altta siyah bant' },
@@ -441,8 +445,9 @@ function panelIcerik(S, box, op = {}) {
     const toplamH = eskiH + bpx * 0.78;
     let yy = pUst + (pH - toplamH - enH) / 2;
     if (eskiH) {
-      const ep = Math.min(eskiH * 0.8, 110 * u);
-      const es4 = vurguFont(c, ep); const et = fiyatYaz(ef) + ' ₺';
+      const et = fiyatYaz(ef) + ' ₺'; let ep = Math.min(eskiH * 0.8, 110 * u);
+      if (op.eskiSigdir) while (ep > 20 * u && (() => { const k = vurguFont(c, ep); return c.measureText(et).width * k; })() > icW) ep -= 2 * u;
+      const es4 = vurguFont(c, ep);
       c.fillStyle = eskiR; const ew = ortala(c, et, bx, yy + ep * 0.8, es4);
       c.fillRect(bx - ew / 2 - 10 * u, yy + ep * 0.42, ew + 20 * u, Math.max(4 * u, ep * 0.07));
       c.fillStyle = ana; yy += eskiH;
@@ -675,7 +680,314 @@ async function kFoto(S) {
   yasal(S, by + bh + 64 * u);
 }
 
+
+/* ======================= Yeni konseptler: Etiket, Mühür, Galeri, Editoryal ======================= */
+const YUMUSAK = '#8E8F94', KOYU_GRI = '#6B6C70', ACIK = '#F4F4F5';
+async function beyazLogo(a) {
+  const img = await logoYukle(a); if (!img) return null;
+  const k = document.createElement('canvas'); k.width = img.width; k.height = img.height; const x = k.getContext('2d');
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, k.width, k.height); return k;
+}
+function logoCiz(c, img, x, y, h, hiza = 'sol') { if (!img) return 0; const w = h * img.width / img.height; c.drawImage(img, hiza === 'orta' ? x - w / 2 : hiza === 'sag' ? x - w : x, y, w, h); return w; }
+function urunInce(S, ust, alt, { maxW = S.W - 2 * S.m - 80 * S.u, renk = SIYAH, alt2 = GRI, maxPx = 86 * S.u, maxSatir = 2, agirlik = 300, oran = .1 } = {}) {
+  const { c, a, u, cx } = S;
+  const urun = buyuk(a.urun || 'Ürün / kategori adı'), altSatir = (a.urunAlt || '').trim(), kel = urun.split(/\s+/);
+  const sarH = h => { const l = []; let s = ''; for (const k of kel) { const d = s ? s + ' ' + k : k; if (aralikGenislik(c, d, h) > maxW && s) { l.push(s); s = k; } else s = d; } if (s) l.push(s); return l; };
+  let px = maxPx, sat, h;
+  for (; px > 26 * u; px -= 2 * u) { c.font = `${agirlik} ${px}px ${HN}`; h = px * oran; sat = sarH(h); if (sat.length <= maxSatir && sat.every(t => aralikGenislik(c, t, h) <= maxW) && sat.length * px * 1.18 + (altSatir ? 56 * u : 0) <= alt - ust) break; }
+  const top = sat.length * px * 1.18 + (altSatir ? 56 * u : 0);
+  let y = ust + (alt - ust - top) / 2; c.fillStyle = renk; c.font = `${agirlik} ${px}px ${HN}`;
+  for (const t of sat) { y += px * 1.18; aralikliOrta(c, t, cx, y - px * .22, h); }
+  if (altSatir) { c.fillStyle = alt2; c.font = `500 ${22 * u}px ${HN}`; aralikliOrta(c, buyuk(altSatir), cx, y + 40 * u, 5 * u); }
+  c.fillStyle = SIYAH;
+}
+function urunSol(S, x, ust, alt, maxW, { renk = SIYAH, alt2 = GRI, maxPx = 130 * S.u, maxSatir = 4, altPx = 22 * S.u } = {}) {
+  const { c, a, u } = S;
+  const urun = buyuk(a.urun || 'Ürün / kategori adı'), altSatir = (a.urunAlt || '').trim(), altH = altSatir ? 50 * u : 0;
+  let px = maxPx, satirlar, sx;
+  for (; px > 30 * u; px -= 4 * u) { sx = baslikFont(c, px); satirlar = sar(c, urun, maxW, sx); if (satirlar.length <= maxSatir && satirlar.length * px * .98 + altH <= alt - ust && satirlar.every(s => c.measureText(s).width * sx <= maxW)) break; }
+  let ty = ust + (alt - ust - (satirlar.length * px * .98 + altH)) / 2; sx = baslikFont(c, px); c.fillStyle = renk;
+  for (const s of satirlar) { ty += px * .98; yaz(c, s, x, ty - px * .06, sx); }
+  if (altSatir) { c.fillStyle = alt2; c.font = `500 ${altPx}px ${HN}`; aralikli(c, buyuk(altSatir), x, ty + 18 * u + altPx, 4 * u); }
+  c.fillStyle = SIYAH;
+}
+
+// --- Galeri: bol beyaz alan, ince ürün adı, çift çizgili plaket
+async function kGaleri(S) {
+  const { c, a, W, H, u, cx, m } = S;
+  logoCiz(c, await logoYukle(a), cx, 92 * u, 30 * u, 'orta');
+  const ar = tarihAraligi(a.bas, a.bit); c.fillStyle = GRI; c.font = `500 ${19 * u}px ${HN}`; if (ar) aralikliOrta(c, ar, cx, 176 * u, 6 * u);
+  c.fillStyle = SIYAH; c.fillRect(cx - 30 * u, 202 * u, 60 * u, 1.5 * u);
+  const y = cipSatirlari(S, cipListesi(a), 240 * u, { ch: 44 * u });
+  const ky = Math.max(y + 66 * u, 320 * u); c.fillStyle = GRI; c.font = `600 ${16 * u}px ${HN}`; aralikliOrta(c, 'KAMPANYA', cx, ky, 10 * u);
+  const qr = !!a.qrGoster, bx = 120 * u, by = qr ? 560 * u : 610 * u, bw = W - 240 * u;
+  const bh = qr ? H - m - QR_BLOK_H * u - 60 * u - by : H - m - 190 * u - by; // plaket alta kadar uzar, altta boşluk kalmaz
+  urunInce(S, ky + 10 * u, by - 30 * u, { maxW: bw });
+  c.strokeStyle = SIYAH; c.lineWidth = 2 * u; c.strokeRect(bx, by, bw, bh); c.lineWidth = .8 * u; c.strokeRect(bx + 12 * u, by + 12 * u, bw - 24 * u, bh - 24 * u);
+  c.fillStyle = '#fff'; c.fillRect(cx - 34 * u, by - 4 * u, 68 * u, 20 * u); ucgen(c, cx, by + 9 * u, 18 * u, SIYAH);
+  panelIcerik(S, { x: bx, y: by, w: bw, h: bh }, { ana: SIYAH, en: GRI, eski: '#9A9BA0', eskiSigdir: true });
+  if (a.sezon) sezonRozet(S, bx + bw - 70 * u, by);
+  if (qr) altQr(S, m, W - m, H - m);
+  else { for (let i = 0; i < 3; i++) ucgen(c, cx - 24 * u + i * 24 * u, by + bh + 64 * u, 8 * u, i === 1 ? KIRMIZI : SIYAH); yasal(S, H - m - 50 * u, { maxW: bw }); }
+}
+
+// --- Editoryal: üstte kenardan kenara siyah blok, altta dergi düzeni
+async function kDergi(S) {
+  const { c, a, W, H, u, m } = S;
+  const qr = !!a.qrGoster, bh = Math.round(H * .54);
+  c.fillStyle = SIYAH; c.fillRect(0, 0, W, bh);
+  logoCiz(c, await beyazLogo(a), m, m, 34 * u);
+  const ar = tarihAraligi(a.bas, a.bit); c.fillStyle = '#fff'; if (ar) { c.font = `600 ${22 * u}px ${HN}`; aralikliSag(c, ar, W - m, m + 28 * u, 3 * u); }
+  c.fillStyle = '#fff'; c.fillRect(m, m + 66 * u, W - 2 * m, 1 * u);
+  panelIcerik(S, { x: 0, y: m + 80 * u, w: W, h: bh - m - 110 * u }, { en: YUMUSAK, eski: KOYU_GRI, eskiSigdir: true });
+  if (a.sezon) sezonRozet(S, W - m - 76 * u, bh);
+  c.save(); c.translate(W - 38 * u, bh - 40 * u); c.rotate(-Math.PI / 2); c.fillStyle = YUMUSAK; c.font = `600 ${15 * u}px ${HN}`; aralikli(c, 'KAMPANYA  ▲  MACROCENTER', 0, 0, 5 * u); c.restore();
+  let y = cipSatirlari(S, cipListesi(a), bh + 46 * u, { hiza: 'sol', ch: 46 * u });
+  const altS = qr ? H - m - QR_BLOK_H * u - 50 * u : H - m - 150 * u;
+  urunSol(S, m, y + 10 * u, altS, W - 2 * m - 40 * u, { maxPx: 150 * u, maxSatir: 3, altPx: 26 * u });
+  if (qr) altQr(S, m, W - m, H - m);
+  else { c.fillStyle = SIYAH; c.fillRect(m, H - m - 120 * u, 90 * u, 4 * u); yasal(S, H - m - 70 * u, { x: m, maxW: W - 2 * m }); }
+}
+
+// --- Mühür: kampanya siyah mühür dairesinde, zeminde büyük açık gri ▲
+async function kMuhur(S) {
+  const { c, a, W, H, u, m, cx } = S;
+  ucgen(c, cx, H + 2 * u, H * .72, ACIK); // tabanı sayfanın altına oturur
+  logoCiz(c, await logoYukle(a), cx, 84 * u, 30 * u, 'orta');
+  const ar = tarihAraligi(a.bas, a.bit); c.fillStyle = GRI; c.font = `500 ${19 * u}px ${HN}`; if (ar) aralikliOrta(c, ar, cx, 168 * u, 6 * u);
+  const y = cipSatirlari(S, cipListesi(a), 204 * u, { ch: 44 * u });
+  const qr = !!a.qrGoster, r = qr ? 240 * u : 290 * u, cy = qr ? 720 * u : 820 * u;
+  urunAdi(S, y + 16 * u, cy - r - 70 * u, { maxPx: 104 * u, maxSatir: 2 });
+  c.strokeStyle = SIYAH; c.lineWidth = 1.5 * u; c.beginPath(); c.arc(cx, cy, r + 16 * u, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = SIYAH; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+  panelIcerik(S, { x: cx - r * .86, y: cy - r * .76, w: r * 1.72, h: r * 1.52 }, { eskiSigdir: true });
+  ucgen(c, cx, cy - r - 34 * u, 14 * u, KIRMIZI);
+  if (a.sezon) sezonRozet(S, cx + r * .74, cy - r * .74);
+  if (qr) altQr(S, m, W - m, H - m);
+  else yasal(S, H - m - 50 * u);
+}
+
+/* ==================== ETİKET: raf mantığıyla kurulan tek afiş ==================== */
+const tlYaz = n => { const r = Math.round(n * 100) / 100; return r % 1 === 0 ? String(r).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fiyatYaz(r); };
+/** Kampanyanın matematiği: kazanç (₺ / %), tane fiyatı, etikette gösterilecek fiyat */
+export function hesap(a) {
+  const fiyatli = a.tur === 'carpili' || a.tur === 'fiyat'; // diğer türlerde isteğe bağlı raf fiyatı
+  const f = sayi(fiyatli ? a.fiyat : a.rafFiyat) || 0, ef = sayi(a.eskiFiyat) || 0, p = Math.min(100, Math.max(0, +a.yuzde || 0));
+  const x = Math.max(1, Math.round(+a.x || 1)), y = Math.max(1, Math.round(+a.y || 1));
+  switch (a.tur) {
+    case 'carpili': return ef > f && f > 0 ? { baz: ef, tl: ef - f, yuzde: Math.round((ef - f) / ef * 100), yeni: f, eski: ef } : { yeni: f };
+    case 'fiyat': return { yeni: f };
+    case 'yuzde': return f ? { baz: f, tl: f * p / 100, yuzde: p, yeni: f * (1 - p / 100), eski: f } : { yuzde: p };
+    case 'ikinci': return f ? { raf: f, tane: f * (1 - p / 200), tl: f * p / 100 } : {};
+    case 'hediye': return f ? { raf: f, tane: f * x / (x + y), tl: f * y } : {};
+    case 'al_ode': return f && y < x ? { raf: f, tane: f * y / x, tl: f * (x - y) } : {};
+    case 'al_iade': return f && y < x ? { raf: f, tane: f * (x - y) / x, tl: f * y } : {};
+  }
+  return {};
+}
+/** 100 kuralı: 100 ₺ altında yüzde, üstünde tutar daha büyük görünür */
+const kazancMetni = h => h.baz >= 100 ? `${tlYaz(h.tl)} ₺` : `%${h.yuzde}`;
+function birimFiyat(alt, fiyat) {
+  const e = /(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr|g|lt|l|ml|cl|adet)(?![a-zçğıöşü])/i.exec(alt || ''); if (!e || !fiyat) return '';
+  const n = parseFloat(e[2].replace(',', '.')) * (+e[1] || 1), b = e[3].toLowerCase();
+  const [mik, ad] = { kg: [n, 'KG'], g: [n / 1000, 'KG'], gr: [n / 1000, 'KG'], l: [n, 'LİTRE'], lt: [n, 'LİTRE'], ml: [n / 1000, 'LİTRE'], cl: [n / 100, 'LİTRE'], adet: [n, 'ADET'] }[b];
+  if (!mik || Math.abs(mik - 1) < 1e-9) return '';
+  return `${ad} FİYATI ${fiyatYaz(fiyat / mik)} ₺`;
+}
+/** Sağa yaslı etiket fiyatı: üst etiket, üstü çizili eski fiyat, büyük yeni fiyat */
+function fiyatBlok(S, x0, y0, w, h, { yeni, eski = 0, birim = '', ust = '' }) {
+  const { c, u } = S, sag = x0 + w, birimT = '₺' + (birim ? '/' + buyuk(birim) : '');
+  const ustH = ust ? 34 * u : 0, eskiH = eski ? 54 * u : 0;
+  const [tam, kur] = fiyatYaz(yeni).split(',');
+  let bpx = (h - ustH - eskiH) / .8, tw, kw;
+  for (; bpx > 24 * u; bpx -= 3 * u) {
+    { const s3 = vurguFont(c, bpx); tw = c.measureText(tam).width * s3; }
+    { const s4 = vurguFont(c, bpx * .36); kw = c.measureText(',' + kur).width * s4; }
+    c.font = `700 ${bpx * .15}px ${HN}`; kw = Math.max(kw, c.measureText(birimT).width);
+    if (tw + kw + 10 * u <= w) break;
+  }
+  let y = y0 + (h - (ustH + eskiH + bpx * .78)) / 2;
+  if (ust) { c.fillStyle = GRI; c.font = `600 ${16 * u}px ${HN}`; aralikliSag(c, ust, sag, y + 16 * u, 4 * u); y += ustH; }
+  if (eski) { const t = fiyatYaz(eski) + ' ₺', ep = 40 * u, s = vurguFont(c, ep), ew = c.measureText(t).width * s;
+    c.fillStyle = '#9A9BA0'; yaz(c, t, sag - ew, y + ep * .8, s); c.fillRect(sag - ew - 6 * u, y + ep * .44, ew + 12 * u, 4 * u); y += eskiH; }
+  const x = sag - tw - kw - 10 * u, taban = y + bpx * .76;
+  c.fillStyle = SIYAH; yaz(c, tam, x, taban, vurguFont(c, bpx)); yaz(c, ',' + kur, x + tw + 8 * u, taban - bpx * .42, vurguFont(c, bpx * .36));
+  c.font = `700 ${bpx * .15}px ${HN}`; c.fillText(birimT, x + tw + 10 * u, taban);
+  return { x, y: taban - bpx * .76, w: sag - x, h: bpx * .78 };
+}
+const GUN_K = ['PZ', 'PT', 'SA', 'ÇA', 'PE', 'CU', 'CT'];
+/** Kampanya günleri hücre hücre; son gün siyah, altında kırmızı ▲ */
+function takvim(S, x0, y0, w, h) {
+  const { c, a, u } = S, K = {};
+  const b = a.bas ? tarihOku(a.bas) : null, s = a.bit ? tarihOku(a.bit) : null, ar = tarihAraligi(a.bas, a.bit);
+  c.fillStyle = SIYAH; c.font = `700 ${20 * u}px ${HN}`; if (ar) aralikli(c, ar, x0, y0 + 20 * u, 4 * u);
+  c.fillStyle = GRI; c.font = `600 ${15 * u}px ${HN}`; aralikliSag(c, 'STOKLARLA SINIRLIDIR', x0 + w, y0 + 20 * u, 4 * u);
+  const gy = y0 + 38 * u, gh = h - 38 * u, n = b && s ? Math.round((s - b) / 864e5) + 1 : 0;
+  if (n >= 2 && n <= 16) {
+    const cw = w / n;
+    c.fillStyle = SIYAH; c.fillRect(x0, gy, w, 1.5 * u); c.fillRect(x0, gy + gh - 1.5 * u, w, 1.5 * u);
+    for (let i = 0; i < n; i++) {
+      const d = new Date(b.getTime() + i * 864e5), x = x0 + i * cw, son = i === n - 1;
+      if (son) { c.fillStyle = SIYAH; c.fillRect(x, gy, cw, gh); }
+      else if (i) { c.fillStyle = '#C7C8CB'; c.fillRect(x, gy + 12 * u, 1 * u, gh - 24 * u); }
+      c.fillStyle = son ? '#BDBEC2' : '#9A9BA0'; c.font = `600 ${13 * u}px ${HN}`; aralikliOrta(c, GUN_K[d.getDay()], x + cw / 2, gy + 26 * u, 2 * u);
+      c.fillStyle = son ? '#fff' : SIYAH; c.font = `700 ${Math.min(32 * u, cw * .5)}px ${HN}`; c.textAlign = 'center'; c.fillText(gun(d), x + cw / 2, gy + gh - 14 * u); c.textAlign = 'left';
+    }
+    const lx = x0 + w - cw / 2; ucgen(c, lx, gy + gh + 24 * u, 15 * u, KIRMIZI);
+    c.fillStyle = KIRMIZI; c.font = `700 ${15 * u}px ${HN}`; aralikliOrta(c, 'SON GÜN', lx, gy + gh + 50 * u, 4 * u);
+    K.son = [x0 + w, gy + gh / 2];
+  } else if (s) {
+    c.fillStyle = SIYAH; c.fillRect(x0, gy + gh / 2, w, 1.5 * u); ucgen(c, x0 + w - 10 * u, gy + gh / 2 - 6 * u, 15 * u, KIRMIZI);
+    c.fillStyle = KIRMIZI; c.font = `700 ${15 * u}px ${HN}`; aralikliSag(c, `SON GÜN ${gun(s)} ${AY[s.getMonth()]}`, x0 + w, gy + gh / 2 + 34 * u, 4 * u);
+    K.son = [x0 + w, gy + gh / 2];
+  }
+  c.fillStyle = SIYAH; return K;
+}
+
+/** Kırmızı etiket: kampanyanın müşteriye kazancını somut dile çevirir (fiyat yoksa da çalışır) */
+export function kartIcerik(a, h) {
+  if ((a.kartMetin || '').trim()) return [(a.kartUst || 'KAZANCINIZ').toLocaleUpperCase('tr-TR'), buyuk(a.kartMetin.trim()), ''];
+  const x = Math.max(1, Math.round(+a.x || 1)), y = Math.max(1, Math.round(+a.y || 1)), p = Math.round(+a.yuzde || 0);
+  const tane = h.tane ? ['TANESİ', `${fiyatYaz(h.tane)} ₺`] : null;
+  switch (a.tur) {
+    case 'hediye': return [...(tane || ['KAZANCINIZ', `${y} TANESİ BİZDEN`]), `${x + y} ADET ALIMDA`];
+    case 'al_ode': return [...(tane || ['KAZANCINIZ', `${x - y} TANESİ BİZDEN`]), `${x} ADET ALIMDA`];
+    case 'ikinci': return [...(tane || ['KAZANCINIZ', p === 50 ? 'İKİNCİSİ YARI FİYATINA' : p === 100 ? 'İKİNCİSİ BİZDEN' : `İKİNCİSİ %${p} UCUZ`]), '2 ADET ALIMDA'];
+    case 'yuzde':
+      if (h.baz >= 100) return ['KAZANCINIZ', `${tlYaz(h.tl)} ₺`, 'ADET BAŞINA'];
+      if (p === 50) return ['KAZANCINIZ', 'YARI FİYATINA', ''];
+      if (p > 0) return ["HER 100 ₺'DE", `${p} ₺ KAZANÇ`, ''];
+  }
+  return null;
+}
+/** Afiş sayfasında işaretlenecek hazır alt bilgiler (koşullar) */
+export const KOSUL_ONERI = {
+  hediye: ['Kampanya aynı iki üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; düşük fiyatlı ürün hediyedir.'],
+  al_ode: ['Kampanya aynı üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; en düşük fiyatlı ürün ücretsizdir.'],
+  al_iade: ['İade tutarı Money kartınıza yüklenir.', 'En düşük fiyatlı ürünün bedeli iade edilir.', 'Farklı ürünlerde geçerlidir.', 'Money kart ile yapılan alışverişlerde geçerlidir.'],
+  ikinci: ['İndirim, düşük fiyatlı ürüne uygulanır.', 'Kampanya aynı üründe geçerlidir.', 'Farklı ürünlerde geçerlidir.'],
+  yuzde: ['İndirim kasada uygulanır.', 'Tüm çeşitlerde geçerlidir.'],
+  carpili: ['Kampanyalı fiyat kasada uygulanır.'],
+  ortak: ['Kişi başı en fazla 4 adet ile sınırlıdır.', 'Kampanya diğer indirimlerle birleştirilemez.'],
+};
+function okSag(c, x, y, s, renk) { c.fillStyle = renk; c.beginPath(); c.moveTo(x + s * .6, y); c.lineTo(x - s * .4, y - s * .58); c.lineTo(x - s * .4, y + s * .58); c.closePath(); c.fill(); }
+/** İade nasıl çalışır: 3 adım, son adım kırmızı (Money kartına yüklenen kazanç) */
+function iadeAdimlari(S, x0, y0, w, hh, h) {
+  const { c, a, u } = S, x = Math.max(2, Math.round(+a.x || 2)), y = Math.max(1, Math.round(+a.y || 1)), ara = 34 * u, cw = (w - 2 * ara) / 3;
+  const ad = [[`${x} ÜRÜN ALIN`, 'Kampanyalı ürünlerden'], ['MONEY KARTINIZI OKUTUN', 'Ödeme sırasında kasada'],
+    [h.raf ? `${tlYaz(h.tl)} ₺ İADE` : `${y} ÜRÜN BEDELİ İADE`, 'Money kartınıza yüklenir']];
+  c.fillStyle = GRI; c.font = `600 ${14 * u}px ${HN}`; aralikli(c, 'İADE NASIL ALINIR', x0, y0 - 14 * u, 5 * u);
+  ad.forEach(([bas, alt], i) => {
+    const cx0 = x0 + i * (cw + ara), son = i === 2;
+    if (son) { c.fillStyle = KIRMIZI; c.fillRect(cx0, y0, cw, hh); }
+    else { c.strokeStyle = SIYAH; c.lineWidth = 1.5 * u; c.strokeRect(cx0 + .75 * u, y0 + .75 * u, cw - 1.5 * u, hh - 1.5 * u); }
+    if (i) okSag(c, cx0 - ara / 2, y0 + hh / 2, 16 * u, SIYAH);
+    const ic = 20 * u, nw = 44 * u;
+    c.fillStyle = son ? '#fff' : SIYAH; yaz(c, String(i + 1), cx0 + ic, y0 + 58 * u, vurguFont(c, 52 * u));
+    const tw = cw - ic * 2 - nw; let px = 26 * u, sx = baslikFont(c, px), sat = sar(c, bas, tw, sx);
+    while ((sat.length > 2 || sat.some(t => c.measureText(t).width * sx > tw)) && px > 14 * u) { px -= u; sx = baslikFont(c, px); sat = sar(c, bas, tw, sx); }
+    let ty = y0 + 20 * u + px * .8; c.fillStyle = son ? '#fff' : SIYAH;
+    for (const t of sat) { yaz(c, t, cx0 + ic + nw, ty, sx); ty += px * .98; }
+    c.fillStyle = son ? 'rgba(255,255,255,.8)' : GRI; c.font = `500 ${15 * u}px ${HN}`; yaz(c, alt, cx0 + ic + nw, y0 + hh - 18 * u);
+  });
+  c.fillStyle = SIYAH;
+}
+/** Etiketin altındaki alt bilgi bandı */
+function kosulBandi(S, x0, y0, w, liste) {
+  const { c, u } = S, sh = 30 * u;
+  c.fillStyle = ZEMIN; c.fillRect(x0, y0, w, 24 * u + liste.length * sh);
+  liste.forEach((t, i) => {
+    const y = y0 + 12 * u + i * sh + sh * .66;
+    ucgen(c, x0 + 34 * u, y - 3 * u, 11 * u, i === 0 && /money/i.test(t) ? KIRMIZI : SIYAH);
+    c.fillStyle = '#3A3A3D'; c.font = `500 ${18 * u}px ${HN}`; let tt = t; while (c.measureText(tt).width > w - 90 * u && tt.length > 4) tt = tt.slice(0, -2);
+    c.fillText(tt === t ? t : tt + '…', x0 + 54 * u, y);
+  });
+  c.fillStyle = SIYAH;
+}
+export let etiketKonum = {};
+// 10) ETİKET
+async function kEtiket(S0) {
+  const iade = S0.a.tur === 'al_iade', S = S0;
+  const { c, a, v, W, H, u, m, cx } = S, K = {}, h = hesap(a), qr = !!a.qrGoster;
+  const kosullar = (a.kosullar || []).map(t => (t || '').trim()).filter(Boolean).slice(0, 3);
+  // 1. marka şeridi
+  const logo = await logoYukle(a); if (logo) c.drawImage(logo, m, m, 34 * u * logo.width / logo.height, 34 * u);
+  c.fillStyle = SIYAH; c.font = `600 ${20 * u}px ${HN}`; aralikliSag(c, 'KAMPANYA', W - m, m + 28 * u, 6 * u);
+  c.fillRect(m, m + 66 * u, W - 2 * m, 2 * u);
+  // dikey bütçe (alttan yukarı)
+  const kart = iade ? null : kartIcerik(a, h), kartVar = !!kart;
+  const kbH = kosullar.length ? 24 * u + kosullar.length * 30 * u : 0, adimH = iade ? 120 * u : 0;
+  const fiyatVar = !!((a.tur === 'carpili' || a.tur === 'yuzde') && h.yeni || h.raf), govdeH = (fiyatVar || qr ? 330 : 250) * u;
+  const tarihVar = !!(a.bit && tarihOku(a.bit)); // tarih yoksa takvim şeridi yer kaplamaz
+  const yasalY = H - m - 44 * u, tkAlt = yasalY - (tarihVar ? 92 : 44) * u, tkUst = tkAlt - (tarihVar ? 128 : 24) * u;
+  const eAlt = tkUst - 44 * u, eUst = eAlt - govdeH - kbH, hUst = m + 100 * u;
+  const adimUst = eUst - 40 * u - adimH, hAlt = iade ? adimUst - 64 * u : eUst - (kartVar ? 146 : 64) * u;
+  // 2. kanca: tek odak. Çarpılıda 100 kuralına göre kazanç, diğerlerinde kampanyanın kendisi
+  c.fillStyle = SIYAH; c.fillRect(m, hUst, W - 2 * m, hAlt - hUst);
+  let v2 = v;
+  if (a.tur === 'carpili' && h.tl) v2 = { satirlar: [kazancMetni(h)], kelime: 'İNDİRİM', en: h.baz >= 100 ? `₺${tlYaz(h.tl)} off` : `${h.yuzde}% off` };
+  if (a.tur === 'fiyat') v2 = { ...v, fiyat: true };
+  panelIcerik({ ...S, v: v2 }, { x: m, y: hUst, w: W - 2 * m, h: hAlt - hUst });
+  ucgen(c, cx, hUst + 34 * u, 14 * u, '#fff');
+  if (a.sezon) sezonRozet(S, W - m - 76 * u, hUst);
+  K.kanca = [m, hUst + (hAlt - hUst) * .45];
+  // 3. kırmızı etiket: kazancı somut dile çevirir; iadede yerini 3 adım alır
+  if (iade) { iadeAdimlari(S, m, adimUst, W - 2 * m, adimH, h); K.adim = [W - m, adimUst + adimH / 2]; K.kart = K.adim; }
+  if (kart) {
+    c.font = `600 ${15 * u}px ${HN}`; const lw = Math.max(aralikGenislik(c, kart[0], 4 * u), aralikGenislik(c, kart[2], 3 * u));
+    const o = sigdir(c, kart[1], 360 * u, 64 * u, baslikFont, 20 * u), vw = c.measureText(kart[1]).width * o.sx;
+    const kw = Math.max(lw, vw) + 64 * u, kh = 150 * u, kx = W - m - 36 * u - kw, ky = hAlt - 26 * u;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = 18 * u; c.shadowOffsetY = 6 * u; c.fillStyle = KIRMIZI; c.fillRect(kx, ky, kw, kh); c.restore();
+    c.fillStyle = '#fff'; c.font = `600 ${15 * u}px ${HN}`; aralikli(c, kart[0], kx + 32 * u, ky + 36 * u, 4 * u);
+    yaz(c, kart[1], kx + 32 * u, ky + 50 * u + o.px * .78, baslikFont(c, o.px));
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = `600 ${13 * u}px ${HN}`; if (kart[2]) aralikli(c, kart[2], kx + 32 * u, ky + kh - 20 * u, 3 * u);
+    K.kart = [kx + kw, ky + kh / 2];
+  }
+  // 4. etiket: rafta gördüğü etiketin büyütülmüşü
+  const ex0 = m, ex1 = W - m, bar = 48 * u;
+  c.strokeStyle = SIYAH; c.lineWidth = 3 * u; c.strokeRect(ex0 + 1.5 * u, eUst + 1.5 * u, ex1 - ex0 - 3 * u, eAlt - eUst - 3 * u);
+  c.fillStyle = SIYAH; c.fillRect(ex0, eUst, ex1 - ex0, bar);
+  const parca = [...(a.marka && a.marka !== 'macrocenter' && a.marka !== 'macroonline' ? [MARKA[a.marka]] : []), ...etiketler(a)].map(buyuk);
+  let barSag = ex1;
+  if (a.money) { c.font = `700 ${16 * u}px ${HN}`; const t = "MONEY'E ÖZEL", tw = aralikGenislik(c, t, 3 * u) + 40 * u; c.fillStyle = KIRMIZI; c.fillRect(ex1 - tw, eUst, tw, bar); c.fillStyle = '#fff'; aralikli(c, t, ex1 - tw + 20 * u, eUst + bar * .64, 3 * u); barSag = ex1 - tw; }
+  const kapsamli = /(ürünlerinde|çeşitlerinde|ürünlerde|çeşitlerde|tüm |seçili )/i.test(a.urun || '');
+  c.fillStyle = '#fff'; c.font = `600 ${16 * u}px ${HN}`; aralikli(c, (parca.length ? parca.join('  ·  ') : kapsamli ? 'KAMPANYA KAPSAMI' : 'KAMPANYALI ÜRÜN'), ex0 + 28 * u, eUst + bar * .64, 4 * u);
+  if (kbH) { kosulBandi(S, ex0 + 3 * u, eAlt - kbH - 3 * u, ex1 - ex0 - 6 * u, kosullar); K.kosul = [ex0, eAlt - kbH / 2]; }
+  K.bar = [ex0, eUst + bar / 2];
+  const gUst = eUst + bar + 26 * u, gAlt = eAlt - kbH - 26 * u, ic = 34 * u;
+  let sagX = ex1 - ic;
+  if (qr) { const q = 150 * u, qx = sagX - q, qy = gUst + (gAlt - gUst - q - 26 * u) / 2; qrCiz(c, qrAdres(a), qx, qy, q, SIYAH);
+    c.fillStyle = SIYAH; c.font = `700 ${13 * u}px ${HN}`; aralikliOrta(c, (a.qrLink || '').trim() ? 'QR KODU OKUTUN' : 'MACRO ONLINE', qx + q / 2, qy + q + 24 * u, 3 * u);
+    c.fillStyle = '#C7C8CB'; c.fillRect(qx - 30 * u, gUst, 1 * u, gAlt - gUst); sagX = qx - 60 * u; }
+  let fiyatT = null, birimBaz = 0;
+  if (a.tur === 'carpili' && h.yeni) { fiyatT = { yeni: h.yeni, eski: h.eski || 0, birim: a.birim, ust: 'KAMPANYALI FİYAT' }; birimBaz = h.yeni; }
+  else if (a.tur === 'yuzde' && h.yeni) { fiyatT = { yeni: h.yeni, eski: h.eski, birim: a.birim, ust: 'İNDİRİMLİ FİYAT' }; birimBaz = h.yeni; }
+  else if (h.raf) { fiyatT = { yeni: h.raf, birim: a.birim, ust: '1 ADET' }; birimBaz = h.raf; }
+  else if (a.tur === 'fiyat') birimBaz = h.yeni;
+  let solSag = sagX;
+  if (fiyatT) { const fw = Math.min(330 * u, (sagX - ex0) * .5); const fb = fiyatBlok(S, sagX - fw, gUst, fw, gAlt - gUst, fiyatT); K.fiyat = [ex1, fb.y + fb.h / 2];
+    c.fillStyle = '#C7C8CB'; c.fillRect(sagX - fw - 30 * u, gUst, 1 * u, gAlt - gUst); solSag = sagX - fw - 60 * u; }
+  // ürün + gramaj + birim fiyat
+  const sx0 = ex0 + ic, bilgi = [buyuk((a.urunAlt || '').trim()), a.birim ? '' : birimFiyat(a.urunAlt, birimBaz)].filter(Boolean);
+  c.font = `600 ${17 * u}px ${HN}`;
+  const tekSatir = bilgi.reduce((t, b) => t + aralikGenislik(c, b, 3 * u) + 34 * u, 0) <= solSag - sx0;
+  const bilgiH = bilgi.length ? (tekSatir ? 44 : 30 + 28 * bilgi.length) * u : 0;
+  urunSol({ ...S, a: { ...a, urunAlt: '' } }, sx0, gUst, gAlt - bilgiH, solSag - sx0, { maxPx: 92 * u, maxSatir: 3 });
+  if (bilgi.length) { c.font = `600 ${17 * u}px ${HN}`; let bx = sx0, by = tekSatir ? gAlt - 12 * u : gAlt - 12 * u - 28 * u * (bilgi.length - 1);
+    bilgi.forEach((t, i) => { c.fillStyle = i ? SIYAH : GRI;
+      if (i && tekSatir) { c.fillStyle = '#C7C8CB'; c.fillRect(bx, by - 18 * u, 1 * u, 22 * u); bx += 18 * u; c.fillStyle = SIYAH; }
+      bx = aralikli(c, t, bx, by, 3 * u) + 16 * u; if (!tekSatir) { bx = sx0; by += 28 * u; } });
+    K.birim = [ex0, gAlt - 18 * u]; }
+  K.urun = [ex0, gUst + 40 * u];
+  // 5. takvim
+  Object.assign(K, takvim(S, m, tkUst, W - 2 * m, tkAlt - tkUst)); K.takvim = [m, tkUst + 60 * u];
+  // 6. yasal
+  yasal(S, yasalY, { maxW: W - 2 * m });
+  etiketKonum = K;
+}
+
 async function cizKampanya(a, canvas, olcek = 1) {
+  if (a.tur === 'al_iade' && ['etiket', 'muhur', 'galeri', 'dergi'].includes(a.konsept)) a = { ...a, money: true }; // iade Money kartına yatar
   const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
   const dpi = a.boyut === 'A3' ? 150 : DPI;
   const W = Math.round(mmW / 25.4 * dpi * olcek), H = Math.round(mmH / 25.4 * dpi * olcek);
@@ -690,6 +1002,10 @@ async function cizKampanya(a, canvas, olcek = 1) {
     case 'aski': await kAski(S); break;
     case 'foto': await kFoto(S); break;
     case 'yilbasi': await kKlasik(S, true); break;
+    case 'etiket': await kEtiket(S); break;
+    case 'muhur': await kMuhur(S); break;
+    case 'galeri': await kGaleri(S); break;
+    case 'dergi': await kDergi(S); break;
     default: await kKlasik(S);
   }
   return { W, H, mmW, mmH };
