@@ -73,7 +73,12 @@ async function ozet(sicil, sifre) {
   const bit = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('macrobusiness|' + sicil), iterations: 150000 }, anahtar, 256);
   return [...new Uint8Array(bit)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const gecerliOzet = sicil => oku(SIFRE, {})[sicil] || kisiler()[sicil]?.ozet;
+// Admin şifresi kodda yenilenirse (araclar/admin_sifre.py) telefonda önceden konmuş şifre geçersiz olur
+const gecerliOzet = sicil => {
+  const s = oku(SIFRE, {}), y = YERLESIK[sicil];
+  if (s[sicil] && y?.rol === 'admin' && s['_' + sicil] !== y.ozet) return y.ozet;
+  return s[sicil] || kisiler()[sicil]?.ozet;
+};
 const ozetUyar = (hesap, beklenen) => !!beklenen && hesap.slice(0, beklenen.length) === beklenen; // davet kodlarında kısaltılmış özet
 
 /** Giriş. Kullanıcı yalnızca sicille, yönetici/admin sicil + şifreyle. Hata metni ya da null döner. */
@@ -104,7 +109,7 @@ async function sifreSifirla(sicil, yeni, tekrar) {
   if (!sifreSifirlanabilir(sicil)) return 'Şifre yalnızca daha önce admin olarak giriş yapılmış telefonda yenilenebilir.';
   if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
   if (yeni !== tekrar) return 'İki şifre aynı değil.';
-  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); yaz(SIFRE, s);
+  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); s['_' + sicil] = YERLESIK[sicil].ozet; yaz(SIFRE, s);
   yaz(KILIT, { say: 0, son: 0 });
   return null;
 }
@@ -112,7 +117,7 @@ async function sifreSifirla(sicil, yeni, tekrar) {
 async function sifreDegistir(sicil, eski, yeni) {
   if (!ozetUyar(await ozet(sicil, eski), gecerliOzet(sicil))) return 'Mevcut şifre hatalı.';
   if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
-  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); yaz(SIFRE, s);
+  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); if (YERLESIK[sicil]) s['_' + sicil] = YERLESIK[sicil].ozet; yaz(SIFRE, s);
   return null;
 }
 
