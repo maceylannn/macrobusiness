@@ -1,0 +1,13 @@
+// Çevrimdışı çalışma: önce ağ, olmazsa önbellek (güncellemeler hemen gelsin)
+const ONBELLEK = 'macrobusiness-deneme-v20';
+const DOSYALAR = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
+  'js/app.js', 'js/util.js', 'js/store.js', 'js/rapor.js', 'js/ciro.js', 'js/kampanya.js', 'js/hatirlat.js',
+  'js/notlar.js', 'js/afis.js', 'js/ayarlar.js', 'js/kestirme.js', 'js/afis_ciz.js', 'js/pdf.js', 'js/foto.js', 'js/pptx.js', 'js/grafik.js', 'js/qr.js', 'js/karne.js', 'js/dikte.js', 'js/yetki.js', 'js/ayikla.js', 'js/kampanya_metin.js', 'js/musteri.js', 'js/belge.js', 'js/tutanak.js', 'js/butce.js', 'js/ana.js', 'js/arac.js', 'js/kilavuz.js', 'js/kullanicilar.js', 'lib/pptxgen.bundle.js',
+  'img/logo_siyah.png', 'img/logo_beyaz.png', 'img/macroonline_siyah.png', 'img/icon-180.png', 'img/icon-192.png', 'img/icon-512.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(ONBELLEK).then(c => c.addAll(DOSYALAR))); self.skipWaiting(); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('macrobusiness-deneme') && x !== ONBELLEK).map(x => caches.delete(x))))); self.clients.claim(); });
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request).then(r => { const k = r.clone(); caches.open(ONBELLEK).then(c => c.put(e.request, k)); return r; })
+    .catch(() => caches.match(e.request, { ignoreSearch: true })));
+});
