@@ -112,3 +112,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Her geçiş `camGecis(x, y, ciz)`: View Transition, yeni sayfa dokunulan noktadan büyüyen daire (`clip-path`, `cubic-bezier(.7,0,.2,1)`), eski sayfa geri çekilir, katmanda aynı eğriyle camın dudağı (halka) çizilir. `git(yol, param, {x,y}, {anlik})`; kaynak yoksa gidilen sekme (ana için logo).
 - Giriş ekranı: `damlaSahne` giriş ekranının içinde (`kap`, `kaydirma: el.scrollTop`), başlık tuvalde (`[data-ciz]` span'ler). Bu telefonda profil varsa "Tekrar hoş geldin, Ad." ve sicil dolu gelir; saat selamı ve tarih. Başarılı girişte ana sayfa altta hazırlanır, damla düğmeden büyüyüp ekranı kaplar, giriş ekranı erir.
 - Mercek, `adim` içinde `dt` en çok 33 ms: yavaş cihazda zıplamaz, yavaşlar. `camOturt()` testte yayları bitirir.
+
+## v23: geçiş düzeltmesi (kullanıcı şikâyeti: kasıyor, işkence gibi)
+- Aynı sekmede yeniden çizim (afiş kapanınca, liste yenilenince `MB.git(aynı)`) efektsiz: view transition yok, `.giris` yok, `.gorunum.sessiz` çocuk animasyonlarını kapatır, kaydırma yerinde kalır.
+- `camGecis(x, y, ciz, yon)`: yalnız opacity + transform. Sekmeden sekmeye yöne göre 28px kayma + solma (eski 160 ms, yeni 300 ms, gecikme 70 ms); ana sayfa ile arasında dokunulan noktadan .94→1 büyüme. Daire maskesi, filtre ve halka kaldırıldı. Geçiş sürerken yenisi gelirse anında değişir.

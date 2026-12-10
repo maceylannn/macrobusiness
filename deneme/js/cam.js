@@ -1,7 +1,7 @@
 // Cam katmanı: uygulamanın en üstünde, dokunulmaz, tek bir WebGL2 tuvali.
 //  · Alt sekmelerde seçili sekmenin üstünde duran cam mercek: sekme değişince sıvı gibi akar, uzar,
 //    geçtiği ikonları büyütür; parmakla çubuk boyunca sürüklenebilir.
-//  · Her sayfa geçişi dokunulan noktadan yayılan bir damla halkasıdır (yeni sayfa halkanın içinden gelir).
+//  · Sayfa geçişi: yalnız opaklık + kaydırma (GPU'da, ucuz). Sekmeler arası yöne göre kayar, ana sayfadan dokunulan noktadan açılır.
 // Dururken çizim yapılmaz. WebGL2 ya da View Transitions yoksa sade davranışa düşer.
 
 const VS = `#version 300 es
@@ -214,20 +214,27 @@ export function camKur(git) {
 /** Seçili sekme değişti (ana sayfada mercek kaybolur) */
 export function camSekme(yol, anlik = false) { aktifYol = yol; if (!gl) return; hedefle(anlik); uyandir(); }
 
-/** Sayfa geçişi: yeni sayfa (x, y)'den yayılan bir damla halkasının içinden gelir */
-export function camGecis(x, y, degistir) {
-  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 24;
-  const sure = 640;
-  const halkaBaslat = () => { if (gl) { halka = { x, y, r: 0, a: 1, son: R, bas: performance.now(), sure }; uyandir(); } };
-  if (az() || !document.startViewTransition || document.hidden) { degistir(); return; }
+/** Sayfa geçişi. yon: 1 sağdaki sekmeye, -1 soldakine, 0 dokunulan noktadan (x, y) büyüyerek.
+ *  Yalnızca transform + opacity: telefonda ana iş parçacığını yormaz. */
+let gecisSurer = false;
+export function camGecis(x, y, degistir, yon = 0) {
+  if (az() || !document.startViewTransition || document.hidden || gecisSurer) { degistir(); return; }
+  gecisSurer = true;
   const t = document.startViewTransition(degistir);
   t.ready.then(() => {
-    const kok = document.documentElement;
-    kok.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: sure, easing: EGRI, pseudoElement: '::view-transition-new(root)' });
-    kok.animate({ transform: ['none', 'scale(.955)'], filter: ['none', 'brightness(.93) saturate(.9)'] }, { duration: sure, easing: EGRI, pseudoElement: '::view-transition-old(root)' });
-    halkaBaslat();
+    const kok = document.documentElement, cik = 'cubic-bezier(.4,0,1,1)', gir = 'cubic-bezier(.16,1,.3,1)';
+    if (yon) {
+      const d = 28 * yon;
+      kok.animate({ opacity: [1, 0], transform: ['none', `translateX(${-d}px)`] }, { duration: 160, easing: cik, fill: 'both', pseudoElement: '::view-transition-old(root)' });
+      kok.animate({ opacity: [0, 1], transform: [`translateX(${d}px)`, 'none'] }, { duration: 300, delay: 70, easing: gir, fill: 'both', pseudoElement: '::view-transition-new(root)' });
+    } else {
+      const o = `${x}px ${y + scrollY}px`;
+      kok.animate({ opacity: [1, 0] }, { duration: 150, easing: cik, fill: 'both', pseudoElement: '::view-transition-old(root)' });
+      kok.animate({ opacity: [0, 1], transform: ['scale(.94)', 'none'], transformOrigin: [o, o] }, { duration: 340, delay: 50, easing: gir, fill: 'both', pseudoElement: '::view-transition-new(root)' });
+    }
   }).catch(() => {});
-  t.finished.catch(() => {}); t.updateCallbackDone.catch(() => {});
+  t.finished.catch(() => {}).finally(() => { gecisSurer = false; });
+  t.updateCallbackDone.catch(() => {});
 }
 
 export const camYenile = () => { if (gl) cubukCiz(); };

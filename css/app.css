@@ -1073,7 +1073,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .ust{view-transition-name:ust}
 .sekmeler{view-transition-name:sekme}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
-::view-transition-group(root){animation-duration:.64s}
+::view-transition-group(root){animation-duration:.4s}
 ::view-transition-group(cam),::view-transition-group(ust),::view-transition-group(sekme){animation:none}
 ::view-transition-old(cam){display:none}
 ::view-transition-new(cam),::view-transition-old(ust),::view-transition-new(ust),::view-transition-old(sekme),::view-transition-new(sekme){animation:none}
@@ -1097,3 +1097,4 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .giris-ekran.gl-aktif.basarili .ge-ic{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.ge-selam i{animation:none}}
 .giris-ekran .ge-baslik,.a2-hero{-webkit-user-select:none;user-select:none}
+.gorunum.sessiz *{animation:none!important}
