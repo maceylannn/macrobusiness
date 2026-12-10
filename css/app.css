@@ -1059,21 +1059,41 @@ body:has(.damla-sahne) .ust{background:rgba(255,255,255,.55)}
 /* Alt sekme çizgisi: önden giden kenar hızlı, arkadaki gecikmeli (sıvı gibi uzar, toplanır) */
 .sekme-isaret{width:auto!important;transform:none!important;left:var(--sol,0%);right:var(--sag,80%);transition:left .5s var(--egri) var(--gs,0s),right .5s var(--egri) var(--gg,0s),opacity .3s}
 
-/* Sayfa geçişleri */
-::view-transition-old(root),::view-transition-new(root){animation-duration:.42s;animation-timing-function:cubic-bezier(.22,.9,.24,1)}
-html[data-gecis=ileri]::view-transition-old(root){animation-name:vtCikSol}
-html[data-gecis=ileri]::view-transition-new(root){animation-name:vtGelSag}
-html[data-gecis=geri]::view-transition-old(root){animation-name:vtCikSag}
-html[data-gecis=geri]::view-transition-new(root){animation-name:vtGelSol}
-html[data-gecis=anadan]::view-transition-old(root){animation:vtSol .3s ease both}
-html[data-gecis=anadan]::view-transition-new(root){animation:vtBuyu .55s var(--egri) both}
-html[data-gecis=anaya]::view-transition-old(root){animation:vtKucul .45s var(--egri) both}
-html[data-gecis=anaya]::view-transition-new(root){animation:vtSol .5s ease reverse both}
-@keyframes vtCikSol{to{transform:translateX(-14%);opacity:0}}
-@keyframes vtGelSag{from{transform:translateX(18%);opacity:0}}
-@keyframes vtCikSag{to{transform:translateX(14%);opacity:0}}
-@keyframes vtGelSol{from{transform:translateX(-18%);opacity:0}}
-@keyframes vtSol{to{opacity:0}}
-@keyframes vtBuyu{from{opacity:0;transform:scale(1.06);filter:blur(6px)}}
-@keyframes vtKucul{to{opacity:0;transform:scale(.92);filter:blur(4px)}}
 @media (prefers-reduced-motion:reduce){.a2-bolum,.a2-satir{opacity:1;transform:none;transition:none}.lg>i{animation:none!important}::view-transition-old(root),::view-transition-new(root){animation:none!important}}
+
+/* ================= v22 · Tek cam dili: sekme merceği, damla halkası geçişleri, giriş sahnesi ================= */
+/* Cam katmanı her şeyin üstünde (sayfa altlıkları ve perdeler hariç), dokunulmaz */
+.cam-katman{position:fixed;inset:0;width:100vw;height:100vh;z-index:22;pointer-events:none;view-transition-name:cam}
+/* Çubuk ikonları ve yazıları cam katmanında çizilir (mercek onları büyütür); DOM'daki tıklanabilir kalır */
+body.cam-aktif .sekmeler button{color:transparent}
+body.cam-aktif .sekmeler button svg{transform:none!important;transition:none}
+body.cam-aktif .sekme-isaret{display:none}
+body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
+/* Sayfa geçişi: yeni sayfa dokunulan yerden açılan bir dairenin içinden gelir, eski sayfa hafifçe geri çekilir */
+.ust{view-transition-name:ust}
+.sekmeler{view-transition-name:sekme}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-group(root){animation-duration:.64s}
+::view-transition-group(cam),::view-transition-group(ust),::view-transition-group(sekme){animation:none}
+::view-transition-old(cam){display:none}
+::view-transition-new(cam),::view-transition-old(ust),::view-transition-new(ust),::view-transition-old(sekme),::view-transition-new(sekme){animation:none}
+::view-transition-old(ust),::view-transition-old(sekme){display:none}
+
+/* Giriş ekranı: arkada damla sahnesi, başlık tuvalde çizilir */
+.ge-baslik span{display:block;white-space:nowrap}
+.giris-ekran .damla-sahne{z-index:0}
+.giris-ekran .ge-ic{position:relative;z-index:1}
+.giris-ekran.gl-aktif{background:transparent}
+.giris-ekran.gl-aktif .ge-baslik [data-ciz]{color:transparent}
+.giris-ekran .damla-sahne{opacity:0;transition:opacity .6s ease}
+.giris-ekran.gl-aktif .damla-sahne{opacity:1}
+.ge-selam{display:flex;align-items:center;gap:10px;margin:16px 0 2px;font-size:10.5px;font-weight:600;letter-spacing:2.2px;text-transform:uppercase;color:var(--gri)}
+.ge-selam i{width:7px;height:7px;border-radius:50%;background:var(--kirmizi);box-shadow:0 0 0 0 rgba(181,18,27,.5);animation:geNabiz 2.4s ease-out infinite}
+@keyframes geNabiz{0%{box-shadow:0 0 0 0 rgba(181,18,27,.45)}70%{box-shadow:0 0 0 9px rgba(181,18,27,0)}100%{box-shadow:0 0 0 0 rgba(181,18,27,0)}}
+.giris-ekran.gl-aktif #ge-form,.giris-ekran.gl-aktif .ge-sekme{background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.giris-ekran.gl-aktif .ge-alt-bilgi{background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);margin-left:-26px;margin-right:-26px;padding-left:26px;padding-right:26px}
+/* Başarılı giriş: form çekilir, damla ekranı kaplar */
+.giris-ekran.gl-aktif.basarili .ge-ic>*:not(.ge-baslik):not(.ge-selam){opacity:0;transform:translateY(12px) scale(.98);transition:opacity .3s ease,transform .45s var(--egri)}
+.giris-ekran.gl-aktif.basarili .ge-ic{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.ge-selam i{animation:none}}
+.giris-ekran .ge-baslik,.a2-hero{-webkit-user-select:none;user-select:none}

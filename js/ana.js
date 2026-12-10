@@ -124,12 +124,7 @@ export function goster(g) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) say(g);
 
   // Kategoriye geçiş: dokunulan yerden ekranı kaplayan bir damla, sonra sayfa
-  const gec = async (yol, e) => {
-    if (g.classList.contains('a2-dagil')) return;
-    if (sahne) { g.classList.add('a2-dagil'); await sahne.patla(e.clientX, e.clientY); }
-    document.documentElement.dataset.gecis = 'anadan';
-    window.MB.git(yol);
-  };
+  const gec = (yol, e) => window.MB.git(yol, null, { x: e.clientX, y: e.clientY });
   g.onclick = async e => {
     const k = e.target.closest('[data-git]'); if (k) return gec(k.dataset.git, e);
     const kv = e.target.closest('[data-kv]'); if (kv) return kilavuzAc(kv.dataset.kv);
