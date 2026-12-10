@@ -10,6 +10,7 @@ import * as ana from './ana.js';
 import { aracKutusu } from './arac.js';
 import { bilgiDugmesi } from './kilavuz.js';
 import { baglantiCoz } from './kullanicilar.js';
+import { logoKur, logoGiris, logoZipla, logoEv } from './logo.js';
 import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from './yetki.js';
 
 yukle();
@@ -20,13 +21,25 @@ let aktif = null;
 
 export function git(yol, param) {
   if (!GORUNUMLER[yol]) yol = 'ciro';
-  const ilk = aktif === null;
+  const ilk = aktif === null, onceki = aktif;
   aktif = yol;
+  // Geçiş yönü: alt sekmelerde sağa/sola kayar; ana sayfaya küçülerek döner
+  const kok = document.documentElement;
+  if (yol === 'ana') kok.dataset.gecis = 'anaya';
+  else if (onceki === 'ana') kok.dataset.gecis = 'anadan';
+  else kok.dataset.gecis = SIRA.indexOf(yol) >= SIRA.indexOf(onceki) ? 'ileri' : 'geri';
+  if (!ilk && yol !== onceki) logoZipla();
+  logoEv(yol === 'ana');
   if (location.hash.slice(1) !== yol) history.replaceState(null, '', '#' + yol);
   $$('#sekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.yol === yol));
   $('#sekmeler').classList.toggle('ana-acik', yol === 'ana');
-  if (yol !== 'ana') $('#sekme-isaret').style.transform = `translateX(${SIRA.indexOf(yol) * 100}%)`;
-  $('#sekme-isaret').style.width = `${100 / SIRA.length}%`;
+  if (yol !== 'ana') {
+    // çizgi sıvı gibi: gidilen yöndeki kenar önden, öbürü biraz geriden gelir
+    const is = $('#sekme-isaret'), i = SIRA.indexOf(yol), j = SIRA.indexOf(onceki), w = 100 / SIRA.length;
+    is.style.setProperty('--gs', j >= 0 && i > j ? '.09s' : '0s');
+    is.style.setProperty('--gg', j >= 0 && i < j ? '.09s' : '0s');
+    is.style.setProperty('--sol', i * w + '%'); is.style.setProperty('--sag', (100 - (i + 1) * w) + '%');
+  }
   const ciz = () => {
     const g = $('#gorunum');
     g.className = 'gorunum';
@@ -62,6 +75,7 @@ if (window.visualViewport) {
 }
 document.addEventListener('focusout', sayiBicimle);
 window.MB = { git, rozet: () => rozetGuncelle() };
+logoKur();
 $('#ust-logo').addEventListener('click', () => { if (rol()) aktif === 'ana' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : git('ana'); });
 aracKutusu();
 // Kayıt bağlantısı: …/#kayit=… → kayıt formu (adres çubuğundan temizlenir)
@@ -70,7 +84,9 @@ if (location.hash.startsWith('#kayit=')) {
   history.replaceState(null, '', location.pathname);
   if (!rol()) girisEkrani({ kayit: k });
 }
-git(location.hash.slice(1) || ilkSekme());
+// Açılışta (giriş yapılmışsa) karşılama sayfası
+git(rol() ? 'ana' : (location.hash.slice(1) || ilkSekme()));
+logoGiris();
 setInterval(rozetGuncelle, 60000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

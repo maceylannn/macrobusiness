@@ -1,11 +1,12 @@
-// Ana sayfa (sol üstteki macrocenter logosuna dokununca): kaydırdıkça sahne değişen anlatım,
-// ortadan açılan "kapılar"ın arkasında günün özeti, bölüm menüsü ve kullanım kılavuzu.
+// Ana sayfa / karşılama (açılışta ve logoya dokununca): arkada sürekli akan cam damla sahnesi;
+// üstünde selam, günün özeti, bölüm menüsü ve kılavuz cam paneller olarak kayar.
 import { db } from './store.js';
 import { $, $$, esc, sayi, para, bugun } from './util.js';
 import { yetkili, rol, ROL_AD, oturum, adminMi } from './yetki.js';
 import { bekleyenSayi } from './hatirlat.js';
 import { profil } from './kullanicilar.js';
 import { KILAVUZ, KILAVUZ_SIRA, cizim, kilavuzAc } from './kilavuz.js';
+import { damlaSahne } from './damla.js';
 
 const IKON = {
   ciro: '<path d="M4 19V10M10 19V5M16 19v-7M22 19H2"/>',
@@ -19,22 +20,6 @@ const IKON = {
   kilit: '<rect x="5" y="11" width="14" height="10"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 };
 const ik = k => `<svg viewBox="0 0 24 24">${IKON[k]}</svg>`;
-
-// Mağaza cephesi: her parça sırayla kendini çizer (pathLength=1, --d gecikme)
-const CEPHE = `<svg class="an-cephe" viewBox="0 0 360 230" aria-hidden="true">
-  ${[
-    ['M8 210H352', 0], ['M56 70h248v140H56z', .05], ['M56 70h248v30H56z', .12],
-    ['M44 100h272l-10 20H54z', .2], ['M54 120a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0a11 8 0 0 0 22 0', .28],
-    ['M106 85h58M196 85h58', .32], ['M157 140h46v70h-46zM180 140v70', .4],
-    ['M72 140h70v56H72zM72 159h70M72 178h70', .46], ['M218 140h70v56h-70zM218 159h70M218 178h70', .5],
-    ['M80 152h8v7h-8zM94 150h6v9h-6zM106 153h10v6h-10zM124 151h7v8h-7zM80 171h12v7H80zM98 170h7v8h-7zM112 172h9v6h-9z', .58],
-    ['M226 151h9v8h-9zM241 152h7v7h-7zM255 150h11v9h-11zM272 153h8v6h-8zM228 171h7v7h-7zM242 170h12v8h-12zM260 172h8v6h-8z', .62],
-    ['M318 176h9l7 20h34', .7], ['M322 186h42l-4 10h-34', .74],
-  ].map(([d, g]) => `<path pathLength="1" style="--d:${g}" d="${d}"/>`).join('')}
-  <path class="k" pathLength="1" style="--d:.36" d="M172 92l8-14 8 14z"/>
-  <path class="k" pathLength="1" style="--d:.66" d="M118 140v-8M114 132h8l3 6h-14z"/>
-  <circle pathLength="1" style="--d:.8" cx="334" cy="201" r="4"/><circle pathLength="1" style="--d:.82" cx="356" cy="201" r="4"/>
-</svg>`;
 
 const SELAM = () => { const s = new Date().getHours(); return s < 5 ? 'İyi geceler' : s < 12 ? 'Günaydın' : s < 18 ? 'İyi günler' : 'İyi akşamlar'; };
 const gunAdi = () => new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).toLocaleUpperCase('tr-TR');
@@ -62,7 +47,9 @@ function bugunVeri() {
   return { kartlar: kartlar.slice(0, 4), cumle: cumle.join(', ').replace(/^./, c => c.toLocaleUpperCase('tr-TR')) + '.' };
 }
 
-let kaydirDinle = null;
+let sahne = null;
+const yuvarla = s => (s || '').toLocaleUpperCase('tr-TR');
+
 export function goster(g) {
   const o = oturum(), p = profil(), ad = p?.sicil === o?.sicil && p?.ad ? p.ad.split(' ')[0] : ROL_AD[rol()]?.split(' ·')[0] || '';
   const magaza = (db().sablon?.magaza || 'Bornova Macrocenter');
@@ -77,74 +64,82 @@ export function goster(g) {
     ['kilavuz', 'Kullanım kılavuzu', 'Her bölüm adım adım'],
     ...(adminMi() ? [['users', 'Users', 'Kullanıcılar, mağaza klasörleri, kayıt bağlantısı']] : []),
   ];
+  const ilk = !sessionStorage.getItem('mb.karsilandi'); sessionStorage.setItem('mb.karsilandi', '1');
   g.classList.add('ana-gorunum');
-  g.innerHTML = `<div class="ana">
-    <section class="an-hero" data-ilerle>
-      <div class="an-sticky">
-        <div class="an-ust"><span>${esc(gunAdi())}</span><span class="an-cip">▲ ${esc(magaza)}</span></div>
-        <h1 class="an-dev"><span>${SELAM()},</span><b>${esc(ad)}.</b></h1>
-        <div class="an-sahne">${CEPHE}</div>
-        <p class="an-slogan">Mağazanın günü<br><b>tek ekranda.</b></p>
-        <div class="an-kaydir"><i></i>Kaydırın</div>
-      </div>
+  g.innerHTML = `<div class="a2${ilk ? ' a2-ilk' : ''}">
+    <section class="a2-hero" id="a2-hero">
+      <div class="a2-ust"><span data-ciz data-renk="#505050">${esc(gunAdi())}</span><span class="a2-cip" data-ciz data-zemin="#0F0F0F" data-renk="#FFFFFF">▲ ${esc(yuvarla(magaza))}</span></div>
+      <h1 class="a2-dev"><span data-ciz data-renk="#8E8F94">${SELAM()},</span><b data-ciz id="a2-ad">${esc(ad)}.</b></h1>
+      <p class="a2-slogan"><span data-ciz data-renk="#8E8F94">Mağazanın günü</span><b data-ciz>tek ekranda.</b></p>
+      <div class="a2-ipucu"><i></i>Dokunun, sürükleyin, kaydırın</div>
     </section>
-    <section class="an-kapi" data-ilerle>
-      <div class="an-sticky">
-        <div class="an-bugun">
-          <div class="an-bas"><div class="etiket">Farkındalık</div><h2>Bugün</h2></div>
-          <p class="an-cumle">${cumle}</p>
-          <div class="an-kartlar">${kartlar.map((k, i) => `<button class="an-kart ${k.uyari ? 'uyari' : ''}" data-git="${k.yol}" style="--i:${i}">
-            <span class="an-kart-ust">${ik(k.yol)}<em>${esc(k.ad)}</em></span>
-            <b data-say="${k.sayi ?? ''}" data-bicim="${k.bicim || ''}">${k.sayi === null ? '—' : '0'}</b><small>${esc(k.alt)}</small></button>`).join('')}</div>
-        </div>
-        <div class="an-kanat sol"><div><span>BUGÜN</span><small>${esc(gunAdi())}</small></div></div>
-        <div class="an-kanat sag"><div><span>BUGÜN</span><small>${esc(gunAdi())}</small></div></div>
+    <section class="a2-bolum a2-bugun" id="a2-bugun">
+      <div class="a2-cam a2-ozet">
+        <div class="etiket">Farkındalık · Bugün</div>
+        <p class="a2-cumle">${cumle}</p>
       </div>
+      <div class="a2-kartlar">${kartlar.map((k, i) => `<button class="a2-cam a2-kart ${k.uyari ? 'uyari' : ''}" data-git="${k.yol}" style="--i:${i}">
+        <span class="a2-kart-ust">${ik(k.yol)}<em>${esc(k.ad)}</em></span>
+        <b data-say="${k.sayi ?? ''}" data-bicim="${k.bicim || ''}">${k.sayi === null ? '—' : '0'}</b><small>${esc(k.alt)}</small></button>`).join('')}</div>
     </section>
-    <section class="an-menu">
-      <div class="an-bas"><div class="etiket">Menü</div><h2>Nereye<br>gidiyoruz?</h2></div>
-      <div class="an-satirlar">${MENU.map(([k, ad, alt], i) => {
+    <section class="a2-bolum a2-menu">
+      <div class="a2-bas"><div class="etiket">Menü</div><h2>Nereye<br>gidiyoruz?</h2></div>
+      <div class="a2-satirlar">${MENU.map(([k, ad, alt], i) => {
         const kilitli = ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis'].includes(k) && !yetkili(k);
-        return `<button class="an-satir ${kilitli ? 'kilitli' : ''}" data-menu="${k}" style="--i:${i}"><i>${String(i + 1).padStart(2, '0')}</i><span class="an-satir-ikon">${ik(kilitli ? 'kilit' : k)}</span><span class="an-satir-ad"><b>${ad}</b><small>${kilitli ? 'Yetkiniz yok' : alt}</small></span><span class="an-ok">→</span></button>`; }).join('')}</div>
+        return `<button class="a2-cam a2-satir ${kilitli ? 'kilitli' : ''}" data-menu="${k}" style="--i:${i}"><span class="a2-satir-ikon">${ik(kilitli ? 'kilit' : k)}</span><span class="a2-satir-ad"><b>${ad}</b><small>${kilitli ? 'Yetkiniz yok' : alt}</small></span><i>${String(i + 1).padStart(2, '0')}</i></button>`; }).join('')}</div>
     </section>
-    <section class="an-kilavuz" id="an-kilavuz">
-      <div class="an-bas"><div class="etiket">Nasıl kullanılır</div><h2>Kullanım<br>kılavuzu</h2><p>Her bölüm ayrı anlatıldı. Kartı açın; sayfaların başlığındaki <span class="bilgi-btn ornek">?</span> da aynı anlatımı açar.</p></div>
-      <div class="an-kv-serit">${KILAVUZ_SIRA.map((k, i) => `<button class="an-kv" data-kv="${k}">${cizim(k)}<i>${String(i + 1).padStart(2, '0')}</i><b>${esc(KILAVUZ[k].ad)}</b><small>${esc(KILAVUZ[k].ozet)}</small><span>Oku →</span></button>`).join('')}</div>
+    <section class="a2-bolum a2-kilavuz" id="an-kilavuz">
+      <div class="a2-bas"><div class="etiket">Nasıl kullanılır</div><h2>Kullanım<br>kılavuzu</h2><p>Her bölüm ayrı anlatıldı. Kartı açın; sayfaların başlığındaki <span class="bilgi-btn ornek">?</span> da aynı anlatımı açar.</p></div>
+      <div class="a2-kv-serit">${KILAVUZ_SIRA.map((k, i) => `<button class="a2-cam a2-kv" data-kv="${k}">${cizim(k)}<i>${String(i + 1).padStart(2, '0')}</i><b>${esc(KILAVUZ[k].ad)}</b><small>${esc(KILAVUZ[k].ozet)}</small><span>Oku →</span></button>`).join('')}</div>
     </section>
-    <footer class="an-imza" lang="en"><div><b>▲ MACROBUSINESS</b><span>A WEB APPLICATION</span></div><div class="sag"><span>FOUNDER</span><b lang="tr">MUHAMMET ALİ CEYLAN</b></div></footer>
+    <footer class="a2-imza" lang="en"><div><b>▲ MACROBUSINESS</b><span>A WEB APPLICATION</span></div><div class="sag"><span>FOUNDER</span><b lang="tr">MUHAMMET ALİ CEYLAN</b></div></footer>
   </div>`;
 
-  // Kaydırma: her [data-ilerle] bölümünün ilerlemesi --p (0…1)
-  const bolumler = $$('[data-ilerle]', g);
-  let sayildi = false, bekle = false;
-  const guncelle = () => {
-    bekle = false;
-    if (!bolumler[0]?.isConnected) { removeEventListener('scroll', kaydirDinle); return; } // başka sekmeye geçildi
-    for (const b of bolumler) {
-      const r = b.getBoundingClientRect(), boy = b.offsetHeight - innerHeight;
-      const p = Math.min(1, Math.max(0, -r.top / (boy || 1)));
-      b.style.setProperty('--p', p.toFixed(4));
-      if (b.classList.contains('an-kapi') && p > .55 && !sayildi) { sayildi = true; say(g); }
-    }
-  };
-  if (kaydirDinle) removeEventListener('scroll', kaydirDinle);
-  kaydirDinle = () => { if (!bekle) { bekle = true; requestAnimationFrame(guncelle); } };
-  addEventListener('scroll', kaydirDinle, { passive: true });
-  guncelle();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) say(g);
-  // menü satırları ekrana girdikçe kayarak gelir
-  const gozcu = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('gorundu'); gozcu.unobserve(e.target); } }), { threshold: .2 });
-  $$('.an-satir, .an-kv, .an-menu .an-bas, .an-kilavuz .an-bas', g).forEach(x => gozcu.observe(x));
+  // İsim tek satıra sığsın
+  const adEl = $('#a2-ad', g);
+  const sigdir = () => { adEl.style.fontSize = ''; const w = adEl.parentElement.clientWidth; if (adEl.scrollWidth > w) adEl.style.fontSize = Math.floor(parseFloat(getComputedStyle(adEl).fontSize) * w / adEl.scrollWidth) + 'px'; };
+  sigdir();
 
+  // Cam damla sahnesi (WebGL2). Yoksa sayfa sade hâliyle kalır.
+  sahne?.yokEt(); sahne = null;
+  const kur = () => {
+    if (!g.contains(adEl)) return;
+    sigdir();
+    g.classList.add('gl-aktif');                       // giriş animasyonları kapanır: yazılar yerinde ölçülür
+    sahne = damlaSahne($('#a2-hero', g), {
+      font: getComputedStyle(adEl).fontFamily, giris: ilk,
+      kelimeler: [['BUGÜN', 'CİRO', 'KAMPANYA'], ['AFİŞ', 'HATIRLAT', 'NOTLAR'], ['MACROBUSINESS', yuvarla(magaza)], ['FARKINDALIK', 'DÜZEN', 'HIZ']],
+    });
+    g.classList.toggle('gl-aktif', !!sahne);
+  };
+  (document.fonts?.ready || Promise.resolve()).then(kur);
+
+  // Bölümler ekrana girdikçe gelir; Bugün kartları sayarak dolar
+  const gozcu = new IntersectionObserver(l => l.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('gorundu'); gozcu.unobserve(e.target);
+    if (e.target.id === 'a2-bugun') say(g);
+  }), { threshold: .18 });
+  $$('.a2-bolum, .a2-satir, .a2-kv', g).forEach(x => gozcu.observe(x));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) say(g);
+
+  // Kategoriye geçiş: dokunulan yerden ekranı kaplayan bir damla, sonra sayfa
+  const gec = async (yol, e) => {
+    if (g.classList.contains('a2-dagil')) return;
+    if (sahne) { g.classList.add('a2-dagil'); await sahne.patla(e.clientX, e.clientY); }
+    document.documentElement.dataset.gecis = 'anadan';
+    window.MB.git(yol);
+  };
   g.onclick = async e => {
-    const k = e.target.closest('[data-git]'); if (k) return window.MB.git(k.dataset.git);
+    const k = e.target.closest('[data-git]'); if (k) return gec(k.dataset.git, e);
     const kv = e.target.closest('[data-kv]'); if (kv) return kilavuzAc(kv.dataset.kv);
     const m = e.target.closest('[data-menu]'); if (!m) return;
     const yol = m.dataset.menu;
+    if (m.classList.contains('kilitli')) return;
     if (yol === 'arac') return window.MB_arac?.ac();
     if (yol === 'kilavuz') return $('#an-kilavuz').scrollIntoView({ behavior: 'smooth' });
     if (yol === 'users') { const y = await import('./yetki.js'); const { kullanicilarPanel } = await import('./kullanicilar.js'); return kullanicilarPanel({ kisiler: y.kisiler, kisiEkle: y.kisiEkle, kisiCikar: y.kisiCikar, davetPaylas: y.davetPaylas, ROL_AD: y.ROL_AD }); }
-    window.MB.git(yol);
+    gec(yol, e);
   };
 }
 

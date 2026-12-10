@@ -296,7 +296,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     }
     el.classList.add('basarili');
     bildir(`Hoş geldiniz · ${ROL_AD[rol()]}`);
-    setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git(location.hash.slice(1) || ilkSekme()); }, 380);
+    setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git('ana'); }, 380);
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
   f.sicil.addEventListener('input', () => { $('#ge-hata', el).textContent = ''; });
