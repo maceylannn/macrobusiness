@@ -96,6 +96,17 @@ export async function girisYap(sicil, sifre, istenenRol) {
 }
 export function cikisYap() { localStorage.removeItem(OTURUM); }
 
+/* Şifremi unuttum: yalnız admin, yalnız bu telefonda daha önce admin girişi yapılmışsa. Yeni şifre bu telefona yazılır. */
+const sifreSifirlanabilir = sicil => YERLESIK[sicil]?.rol === 'admin' && oku(KAYIT, []).some(x => x.sicil === sicil && x.rol === 'admin');
+async function sifreSifirla(sicil, yeni, tekrar) {
+  if (!sifreSifirlanabilir(sicil)) return 'Şifre yalnızca daha önce admin olarak giriş yapılmış telefonda yenilenebilir.';
+  if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
+  if (yeni !== tekrar) return 'İki şifre aynı değil.';
+  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); yaz(SIFRE, s);
+  yaz(KILIT, { say: 0, son: 0 });
+  return null;
+}
+
 async function sifreDegistir(sicil, eski, yeni) {
   if (!ozetUyar(await ozet(sicil, eski), gecerliOzet(sicil))) return 'Mevcut şifre hatalı.';
   if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
@@ -199,6 +210,12 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
           <div class="yatay"><button type="button" class="btn" id="ge-erisim-iste">Erişim iste</button><button type="button" class="btn ikincil" id="ge-erisim-kod">Kodu yapıştır</button></div></div>
         <button class="btn blok ge-gir" id="ge-gir"><span>Giriş yap</span><i class="ge-yukleniyor"></i></button>
       </form>
+      <button type="button" class="ge-davet-ac" id="ge-unuttum" hidden>Şifremi unuttum</button>
+      <div class="ge-acilir" id="ge-yeni-kap"><div>
+        <label class="alan"><span>Yeni şifre (en az 6 karakter)</span><input id="ge-yeni1" type="password" autocomplete="new-password"></label>
+        <label class="alan" style="margin-top:10px"><span>Yeni şifre tekrar</span><input id="ge-yeni2" type="password" autocomplete="new-password"></label>
+        <p class="ge-hata" id="ge-yeni-hata" aria-live="polite"></p>
+        <button type="button" class="btn blok" id="ge-yeni-kaydet">Şifreyi yenile ve gir</button></div></div>
       <button type="button" class="ge-davet-ac" id="ge-davet-ac">Davet kodum var</button>
       <div class="ge-acilir" id="ge-davet-kap"><div>
         <label class="alan"><span>Davet kodu (mesajın tamamını yapıştırabilirsiniz)</span><textarea id="ge-davet" rows="2" placeholder="MB-…"></textarea></label>
@@ -225,6 +242,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     isaret.style.transform = `translateX(${i * 100}%)`;
     if (!anim) requestAnimationFrame(() => (isaret.style.transition = ''));
     $('#ge-sifre-kap', el).classList.toggle('acik', r !== 'kullanici');
+    $('#ge-unuttum', el).hidden = r !== 'admin'; if (r !== 'admin') $('#ge-yeni-kap', el).classList.remove('acik');
     $('#ge-alt', el).textContent = aciklama[r];
     $('#ge-hata', el).textContent = ''; $('#ge-erisim', el).classList.remove('acik');
   };
@@ -258,6 +276,21 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
   f.sicil.addEventListener('input', () => { $('#ge-hata', el).textContent = ''; });
+  $('#ge-unuttum', el).onclick = () => {
+    const sc = (f.sicil.value || '').replace(/\D/g, '');
+    if (!sc) { hata('Önce sicil numaranızı yazın.'); f.sicil.focus(); return; }
+    if (!sifreSifirlanabilir(sc)) { hata('Şifre yalnızca daha önce admin olarak giriş yapılmış telefonda yenilenebilir.'); return; }
+    const k = $('#ge-yeni-kap', el); k.classList.add('acik'); $('#ge-hata', el).textContent = '';
+    setTimeout(() => { k.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('#ge-yeni1', el).focus(); }, 200);
+  };
+  $('#ge-yeni-kaydet', el).onclick = async () => {
+    const sc = (f.sicil.value || '').replace(/\D/g, ''), y1 = $('#ge-yeni1', el).value, y2 = $('#ge-yeni2', el).value;
+    const h = await sifreSifirla(sc, y1, y2);
+    $('#ge-yeni-hata', el).textContent = h || '';
+    if (h) return;
+    $('#ge-yeni1', el).value = $('#ge-yeni2', el).value = ''; $('#ge-yeni-kap', el).classList.remove('acik');
+    f.sifre.value = y1; f.requestSubmit();
+  };
   $('#ge-erisim-iste', el).onclick = async () => {
     const sc = (f.sicil.value || '').replace(/\D/g, '');
     const metin = `Merhaba, MacroBusiness'a giriş için erişim istiyorum.\nSicil: ${sc || '—'}\nMağaza: ${magazaAdi()}\nRol: ${ROL_AD[sekme].split(' ·')[0]}\nDavet kodunu (MB-…) buraya gönderebilir misiniz?`;

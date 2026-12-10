@@ -98,6 +98,17 @@ export async function girisYap(sicil, sifre, istenenRol) {
 }
 export function cikisYap() { localStorage.removeItem(OTURUM); }
 
+/* Şifremi unuttum: yalnız admin, yalnız bu telefonda daha önce admin girişi yapılmışsa. Yeni şifre bu telefona yazılır. */
+const sifreSifirlanabilir = sicil => YERLESIK[sicil]?.rol === 'admin' && oku(KAYIT, []).some(x => x.sicil === sicil && x.rol === 'admin');
+async function sifreSifirla(sicil, yeni, tekrar) {
+  if (!sifreSifirlanabilir(sicil)) return 'Şifre yalnızca daha önce admin olarak giriş yapılmış telefonda yenilenebilir.';
+  if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
+  if (yeni !== tekrar) return 'İki şifre aynı değil.';
+  const s = oku(SIFRE, {}); s[sicil] = await ozet(sicil, yeni); yaz(SIFRE, s);
+  yaz(KILIT, { say: 0, son: 0 });
+  return null;
+}
+
 async function sifreDegistir(sicil, eski, yeni) {
   if (!ozetUyar(await ozet(sicil, eski), gecerliOzet(sicil))) return 'Mevcut şifre hatalı.';
   if ((yeni || '').length < 6) return 'Yeni şifre en az 6 karakter olmalı.';
@@ -214,6 +225,12 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
         <p class="ge-hata" id="ge-hata" aria-live="polite"></p>
         <button class="btn blok ge-gir" id="ge-gir"><span>Giriş yap</span><i class="ge-yukleniyor"></i></button>
       </form>
+      <button type="button" class="ge-davet-ac" id="ge-unuttum" hidden>Şifremi unuttum</button>
+      <div class="ge-acilir" id="ge-yeni-kap"><div>
+        <label class="alan"><span>Yeni şifre (en az 6 karakter)</span><input id="ge-yeni1" type="password" autocomplete="new-password"></label>
+        <label class="alan" style="margin-top:10px"><span>Yeni şifre tekrar</span><input id="ge-yeni2" type="password" autocomplete="new-password"></label>
+        <p class="ge-hata" id="ge-yeni-hata" aria-live="polite"></p>
+        <button type="button" class="btn blok" id="ge-yeni-kaydet">Şifreyi yenile ve gir</button></div></div>
       <div class="ge-acilir" id="ge-erisim-kap"><div><div class="ge-erisim" id="ge-erisim"><b id="ge-erisim-bas">Erişim iste</b><p id="ge-erisim-p">Yukarıya sicilinizi, buraya bilgilerinizi yazın. Talebiniz uygulamanın yöneticisine WhatsApp'tan gider; onaylanınca size davet kodu gelir.</p>
         <label class="alan"><span>Ad Soyad</span><input id="ge-e-ad" autocomplete="name" autocapitalize="words" placeholder="ör. Ayşe Yılmaz"></label>
         <div class="kl-iki"><label class="alan"><span>Mağaza adı</span><input id="ge-e-magaza" autocapitalize="words" value="${esc(magazaAdi())}"></label><label class="alan"><span>Mağaza kodu</span><input id="ge-e-kod" inputmode="numeric" placeholder="ör. 7050"></label></div>
@@ -245,6 +262,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     isaret.style.transform = `translateX(${i * 100}%)`;
     if (!anim) requestAnimationFrame(() => (isaret.style.transition = ''));
     $('#ge-sifre-kap', el).classList.toggle('acik', r !== 'kullanici');
+    $('#ge-unuttum', el).hidden = r !== 'admin'; if (r !== 'admin') $('#ge-yeni-kap', el).classList.remove('acik');
     $('#ge-alt', el).textContent = aciklama[r];
     $('#ge-hata', el).textContent = '';
   };
@@ -277,6 +295,21 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
   f.sicil.addEventListener('input', () => { $('#ge-hata', el).textContent = ''; });
+  $('#ge-unuttum', el).onclick = () => {
+    const sc = (f.sicil.value || '').replace(/\D/g, '');
+    if (!sc) { hata('Önce sicil numaranızı yazın.'); f.sicil.focus(); return; }
+    if (!sifreSifirlanabilir(sc)) { hata('Şifre yalnızca daha önce admin olarak giriş yapılmış telefonda yenilenebilir.'); return; }
+    const k = $('#ge-yeni-kap', el); k.classList.add('acik'); $('#ge-hata', el).textContent = '';
+    setTimeout(() => { k.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('#ge-yeni1', el).focus(); }, 200);
+  };
+  $('#ge-yeni-kaydet', el).onclick = async () => {
+    const sc = (f.sicil.value || '').replace(/\D/g, ''), y1 = $('#ge-yeni1', el).value, y2 = $('#ge-yeni2', el).value;
+    const h = await sifreSifirla(sc, y1, y2);
+    $('#ge-yeni-hata', el).textContent = h || '';
+    if (h) return;
+    $('#ge-yeni1', el).value = $('#ge-yeni2', el).value = ''; $('#ge-yeni-kap', el).classList.remove('acik');
+    f.sifre.value = y1; f.requestSubmit();
+  };
   const erisimAc = (ac = true) => { $('#ge-erisim-kap', el).classList.toggle('acik', ac); if (ac) setTimeout(() => { $('#ge-erisim', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); if (!f.sicil.value) f.sicil.focus(); else $('#ge-e-ad', el).focus(); }, 320); };
   $('#ge-erisim-ac', el).onclick = () => erisimAc(!$('#ge-erisim-kap', el).classList.contains('acik'));
   $('#ge-erisim-iste', el).onclick = () => {
