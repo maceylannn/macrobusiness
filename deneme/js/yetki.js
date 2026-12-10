@@ -21,7 +21,7 @@ const ROL_KISA = { admin: 'A', yonetici: 'Y', kullanici: 'K' };
 
 // Yerleşik hesaplar (tüm telefonlarda geçerli)
 const YERLESIK = {
-  '294735': { rol: 'admin', ozet: '6497b41d7f9685cd87af02875e55149df321a6972e41587709c8bb1760fef5bf' },
+  '294735': { rol: 'admin', ozet: '4b87b5257eae84fedf66a13946f53062f545aacd728d2e5ad2d56f02a0af952e' },
   '310295': { rol: 'yonetici', ozet: '2fabd46b95490bcb24590c72d7b979ee00233bf708d8b6f8a88e281e65d014bf' },
   '73380': { rol: 'yonetici', ozet: 'eff97f7a2c563683666a68c5ec74db185f0897ceee6dc5f0551cab605f8ebd9b' },
 };
