@@ -43,10 +43,11 @@ export function git(yol, param, koken, { anlik = false } = {}) {
     is.style.setProperty('--gg', j >= 0 && i < j ? '.09s' : '0s');
     is.style.setProperty('--sol', i * w + '%'); is.style.setProperty('--sag', (100 - (i + 1) * w) + '%');
   }
-  const gecisli = !ilk && !anlik;
+  const ayni = !ilk && yol === onceki;     // aynı sekmede yenileme (afiş kapanınca vb.): efekt yok, kaydırma yerinde
+  const gecisli = !ilk && !anlik && !ayni;
   const ciz = () => {
-    const g = $('#gorunum');
-    g.className = 'gorunum';
+    const g = $('#gorunum'), sy = scrollY;
+    g.className = ayni ? 'gorunum sessiz' : 'gorunum';
     $('#ust-sag').innerHTML = '';
     g.innerHTML = '';
     $$('body > .eylem-bar').forEach(e => e.remove());
@@ -55,13 +56,16 @@ export function git(yol, param, koken, { anlik = false } = {}) {
     else { GORUNUMLER[yol].goster(g, param); bilgiDugmesi(g, yol); }
     oturumDugmesi();
     eylemTasi(g);
-    if (!gecisli || !document.startViewTransition) { void g.offsetWidth; g.classList.add('giris'); }
-    if (!ilk) window.scrollTo({ top: 0 });
+    if (!ayni && (!gecisli || !document.startViewTransition)) { void g.offsetWidth; g.classList.add('giris'); }
+    if (!ilk && !ayni) window.scrollTo({ top: 0 });
+    if (ayni) window.scrollTo({ top: sy });   // 'sessiz' bir sonraki çizime kadar kalır (kaldırmak animasyonları yeniden başlatırdı)
     rozetGuncelle();
   };
   if (!gecisli) return ciz();
+  const i = SIRA.indexOf(yol), j = SIRA.indexOf(onceki);
+  const yon = i >= 0 && j >= 0 ? Math.sign(i - j) : 0;   // sekmeden sekmeye: yönlü kayma; ana sayfadan/ana sayfaya: noktadan büyüme
   const k = koken || kaynak(yol);
-  camGecis(k.x, k.y, ciz);
+  camGecis(k.x, k.y, ciz, yon);
 }
 
 export function rozetGuncelle() {
