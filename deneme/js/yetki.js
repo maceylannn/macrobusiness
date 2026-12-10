@@ -202,13 +202,19 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
   let sekme = SEKME.includes(bas) ? bas : 'kullanici';
   const el = document.createElement('section');
   el.id = 'giris-ekran'; el.className = 'giris-ekran'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  // Karşılama: bu telefonda daha önce giren biri varsa adıyla, yoksa "Hoş geldiniz"
+  const pr = profil(), ilkAd = (pr?.ad || '').trim().split(/\s+/)[0];
+  const saat = new Date().getHours(), selam = saat < 5 ? 'İyi geceler' : saat < 12 ? 'Günaydın' : saat < 18 ? 'İyi günler' : 'İyi akşamlar';
+  const baslik = (a, b) => `<span data-ciz>${esc(a)}</span><span data-ciz>${esc(b)}</span>`;
+  const karsilama = ilkAd ? baslik('Tekrar hoş', `geldin, ${ilkAd}.`) : baslik('Hoş', 'geldiniz.');
   el.innerHTML = `
     ${kapatilabilir ? `<button class="ikon-btn ge-kapat" aria-label="Kapat">${SIL_IKON}</button>` : ''}
     <div class="ge-ic">
       <img class="ge-logo" src="img/logo_siyah.png" alt="macrocenter">
       <div class="ge-cizgi"></div>
       <div class="ge-ust"><span class="ge-magaza">${esc(magazaAdi())}</span><span class="etiket">Mağaza asistanı</span></div>
-      <h1 class="ge-baslik">Hoş<br>geldiniz</h1>
+      <p class="ge-selam"><i></i>${selam} · ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</p>
+      <h1 class="ge-baslik">${karsilama}</h1>
       <p class="ge-alt" id="ge-alt"></p>
       <form id="ge-kayit" class="ge-kayit" autocomplete="off" novalidate>
         <div class="ge-kayit-cip" id="ge-kayit-cip"></div>
@@ -255,8 +261,29 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
   document.body.append(el);
   document.body.classList.add('giris-acik');
   requestAnimationFrame(() => el.classList.add('acik'));
-  setTimeout(() => el.classList.add('hazir'), 1200); // açılış bitti: sallama vb. öğeleri gizleyemez
+  let sahne = null;
+  const baslikSigdir = () => {
+    const h = $('.ge-baslik', el); if (!h) return;
+    for (const sp of h.children) { sp.style.fontSize = ''; const w = h.clientWidth; if (sp.scrollWidth > w) sp.style.fontSize = Math.floor(parseFloat(getComputedStyle(sp).fontSize) * w / sp.scrollWidth) + 'px'; }
+    if (sahne) requestAnimationFrame(() => sahne?.yeniden());
+  };
+  baslikSigdir();
+  setTimeout(async () => {
+    el.classList.add('hazir'); // açılış bitti: sallama vb. öğeleri gizleyemez
+    if (!el.isConnected) return;
+    try {
+      const { damlaSahne } = await import('./damla.js');
+      await document.fonts?.ready;
+      if (!el.isConnected) return;
+      sahne = damlaSahne($('.ge-ic', el), {
+        kap: el, kaydirma: () => el.scrollTop, giris: true, font: getComputedStyle($('.ge-baslik', el)).fontFamily,
+        kelimeler: [['HOŞ GELDİNİZ'], ['MACROBUSINESS'], ['İYİ ÇALIŞMALAR'], [magazaAdi().toLocaleUpperCase('tr-TR')]],
+      });
+      if (sahne) el.classList.add('gl-aktif');
+    } catch (e) { console.warn(e); }
+  }, 1200);
   const f = $('#ge-form', el);
+  if (pr?.sicil && !kayit) f.sicil.value = pr.sicil;
   const aciklama = { kullanici: 'Sicilinizle girin. Kampanya, Hatırlat, Notlar ve Afiş.', yonetici: 'Sicil ve şifrenizle girin. Ciro girişleri dahil tüm bölümler.', admin: 'Kurucu girişi. Her şey ve kişi yönetimi.' };
   const sec = (r, anim = true) => {
     sekme = r;
@@ -296,6 +323,14 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     }
     el.classList.add('basarili');
     bildir(`Hoş geldiniz · ${ROL_AD[rol()]}`);
+    if (sahne && !sonra) {
+      // damla, giriş düğmesinden büyüyüp ekranı kaplar; altında ana sayfa hazırdır, giriş ekranı erir
+      const r = b.getBoundingClientRect();
+      window.MB.git('ana', null, null, { anlik: true });
+      await sahne.patla(r.left + r.width / 2, r.top + r.height / 2);
+      kapat(); oturumDugmesi();
+      return;
+    }
     setTimeout(() => { kapat(); oturumDugmesi(); sonra ? sonra() : window.MB.git('ana'); }, 380);
   };
   $('#ge-yasal-ac', el).onclick = e => { const k = $('#ge-yasal-kap', el), a = k.classList.toggle('acik'); e.currentTarget.setAttribute('aria-expanded', a); if (a) setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200); };
@@ -342,11 +377,11 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
     else {
       const k = $('#ge-kayit', el), v = kayit.v;
       el.classList.add('kayit-modu');
-      $('.ge-baslik', el).innerHTML = 'Kayıt<br>ol';
+      $('.ge-baslik', el).innerHTML = baslik('Kayıt', 'ol.'); baslikSigdir();
       $('#ge-alt', el).textContent = 'Davet bağlantısıyla geldiniz. Bilgilerinizi yazın, uygulamaya hemen girin.';
       $('#ge-kayit-cip', el).innerHTML = v.m ? `<span>▲ ${esc(v.m)}${v.k ? ' · ' + esc(v.k) : ''}</span>` : '';
       k.magaza.value = v.m || magazaAdi(); k.kod.value = v.k || '';
-      $('#ge-kayit-vazgec', el).onclick = () => { el.classList.remove('kayit-modu'); $('.ge-baslik', el).innerHTML = 'Hoş<br>geldiniz'; sec(sekme); };
+      $('#ge-kayit-vazgec', el).onclick = () => { el.classList.remove('kayit-modu'); $('.ge-baslik', el).innerHTML = karsilama; baslikSigdir(); sec(sekme); };
       let bilgi = null;
       k.onsubmit = e => {
         e.preventDefault();

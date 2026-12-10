@@ -11,6 +11,7 @@ import { aracKutusu } from './arac.js';
 import { bilgiDugmesi } from './kilavuz.js';
 import { baglantiCoz } from './kullanicilar.js';
 import { logoKur, logoGiris, logoZipla, logoEv } from './logo.js';
+import { camKur, camSekme, camGecis } from './cam.js';
 import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from './yetki.js';
 
 yukle();
@@ -19,27 +20,30 @@ const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana };
 const SIRA = ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis']; // alt sekmeler (ana sayfa logodan açılır)
 let aktif = null;
 
-export function git(yol, param) {
+// Her geçiş dokunulan yerden damlar: kaynak verilmezse gidilen sekmenin (ana sayfa için logonun) yeri
+function kaynak(yol) {
+  const el = yol === 'ana' ? $('#ust-logo') : $(`#sekmeler [data-yol="${yol}"]`);
+  const r = el?.getBoundingClientRect(); if (!r) return { x: innerWidth / 2, y: innerHeight / 2 };
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+export function git(yol, param, koken, { anlik = false } = {}) {
   if (!GORUNUMLER[yol]) yol = 'ciro';
   const ilk = aktif === null, onceki = aktif;
   aktif = yol;
-  // Geçiş yönü: alt sekmelerde sağa/sola kayar; ana sayfaya küçülerek döner
-  const kok = document.documentElement;
-  if (yol === 'ana') kok.dataset.gecis = 'anaya';
-  else if (onceki === 'ana') kok.dataset.gecis = 'anadan';
-  else kok.dataset.gecis = SIRA.indexOf(yol) >= SIRA.indexOf(onceki) ? 'ileri' : 'geri';
   if (!ilk && yol !== onceki) logoZipla();
+  camSekme(yol === 'ana' ? null : yol, ilk);
   logoEv(yol === 'ana');
   if (location.hash.slice(1) !== yol) history.replaceState(null, '', '#' + yol);
   $$('#sekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.yol === yol));
   $('#sekmeler').classList.toggle('ana-acik', yol === 'ana');
   if (yol !== 'ana') {
-    // çizgi sıvı gibi: gidilen yöndeki kenar önden, öbürü biraz geriden gelir
+    // (cam katmanı yoksa) çizgi sıvı gibi: gidilen yöndeki kenar önden, öbürü biraz geriden gelir
     const is = $('#sekme-isaret'), i = SIRA.indexOf(yol), j = SIRA.indexOf(onceki), w = 100 / SIRA.length;
     is.style.setProperty('--gs', j >= 0 && i > j ? '.09s' : '0s');
     is.style.setProperty('--gg', j >= 0 && i < j ? '.09s' : '0s');
     is.style.setProperty('--sol', i * w + '%'); is.style.setProperty('--sag', (100 - (i + 1) * w) + '%');
   }
+  const gecisli = !ilk && !anlik;
   const ciz = () => {
     const g = $('#gorunum');
     g.className = 'gorunum';
@@ -51,12 +55,13 @@ export function git(yol, param) {
     else { GORUNUMLER[yol].goster(g, param); bilgiDugmesi(g, yol); }
     oturumDugmesi();
     eylemTasi(g);
-    void g.offsetWidth; g.classList.add('giris');
+    if (!gecisli || !document.startViewTransition) { void g.offsetWidth; g.classList.add('giris'); }
     if (!ilk) window.scrollTo({ top: 0 });
     rozetGuncelle();
   };
-  // Uygulama arka plandayken geçiş iptal olur; sayfa yine çizilir, konsola hata düşmez
-  if (document.startViewTransition && !ilk && !document.hidden) { const t = document.startViewTransition(ciz); t.ready.catch(() => {}); t.finished.catch(() => {}); t.updateCallbackDone.catch(() => {}); } else ciz();
+  if (!gecisli) return ciz();
+  const k = koken || kaynak(yol);
+  camGecis(k.x, k.y, ciz);
 }
 
 export function rozetGuncelle() {
@@ -67,7 +72,7 @@ export function rozetGuncelle() {
   else if (r) r.remove();
 }
 
-$$('#sekmeler button').forEach(b => b.addEventListener('click', () => { if (b.dataset.yol !== aktif) git(b.dataset.yol); }));
+$$('#sekmeler button').forEach(b => b.addEventListener('click', e => { if (b.dataset.yol !== aktif) git(b.dataset.yol, null, e.clientX ? { x: e.clientX, y: e.clientY } : null); }));
 // klavye açıkken alt barları gizle (iOS)
 if (window.visualViewport) {
   const vv = window.visualViewport;
@@ -76,6 +81,7 @@ if (window.visualViewport) {
 document.addEventListener('focusout', sayiBicimle);
 window.MB = { git, rozet: () => rozetGuncelle() };
 logoKur();
+camKur(git);
 $('#ust-logo').addEventListener('click', () => { if (rol()) aktif === 'ana' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : git('ana'); });
 aracKutusu();
 // Kayıt bağlantısı: …/#kayit=… → kayıt formu (adres çubuğundan temizlenir)

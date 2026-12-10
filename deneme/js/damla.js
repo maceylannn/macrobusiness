@@ -47,8 +47,10 @@ void main(){
   c *= 1. - golge;
   if (ic > 0.) {
     float kal = clamp(sd / 30., 0., 1.), buk = (1. - kal) * (1. - kal);
-    vec2 off = n * buk * 34. - n * min(sd, 70.) * .24;          // kenarda bükülme, içeride büyütme
-    vec3 m = vec3(zemin(p - off * 1.06).r, zemin(p - off).g, zemin(p - off * .94).b);
+    // mercek: yükseklik h = 1 - 1/f; örnek noktası h'nin eğimi kadar merkeze kayar (içerik büyür, kenarda bükülür)
+    vec2 off = g / (f * f) * 560.;
+    float ol = length(off); if (ol > 46.) off *= 46. / ol;
+    vec3 m = vec3(zemin(p + off * 1.07).r, zemin(p + off).g, zemin(p + off * .93).b);
     m = m * .985 + .015;
     m -= (1. - smoothstep(0., 1.6, sd)) * .22;                  // ince kontur
     vec2 L = normalize(vec2(-.55, -.85));
@@ -95,10 +97,9 @@ function seritCiz(kelimeler, font) {
 }
 
 // DOM'daki [data-ciz] yazılarını (yerleri CSS'te) tuvale aynen çizer: damlalar bu yazıyı büker
-function heroCiz(kok, W, H, dpr) {
+function heroCiz(kok, W, H, dpr, sy) {
   const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
   const x = c.getContext('2d'); x.scale(dpr, dpr);
-  const sy = scrollY;
   for (const el of kok.querySelectorAll('[data-ciz]')) {
     const r = el.getBoundingClientRect(), st = getComputedStyle(el);
     const top = r.top + sy;
@@ -118,7 +119,7 @@ function heroCiz(kok, W, H, dpr) {
  * @param {HTMLElement} hero  [data-ciz] yazılarını taşıyan bölüm (belgenin en üstünde)
  * @param {object} o {kelimeler, font, giris:boolean}
  */
-export function damlaSahne(hero, { kelimeler, font, giris = false } = {}) {
+export function damlaSahne(hero, { kelimeler, font, giris = false, kap = document.body, kaydirma = () => scrollY } = {}) {
   const tuval = document.createElement('canvas');
   tuval.className = 'damla-sahne'; tuval.setAttribute('aria-hidden', 'true');
   const gl = tuval.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -129,7 +130,7 @@ export function damlaSahne(hero, { kelimeler, font, giris = false } = {}) {
     gl.attachShader(pr, derle(gl, gl.VERTEX_SHADER, VS)); gl.attachShader(pr, derle(gl, gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
   } catch (e) { console.warn('damla', e); return null; }
-  document.body.prepend(tuval);
+  kap.prepend(tuval);
   gl.useProgram(pr);
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -146,8 +147,8 @@ export function damlaSahne(hero, { kelimeler, font, giris = false } = {}) {
     dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
     tuval.width = Math.round(W * dpr); tuval.height = Math.round(H * dpr);
     gl.viewport(0, 0, tuval.width, tuval.height);
-    const r = hero.getBoundingClientRect(); heroH = r.bottom + scrollY;
-    gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, heroCiz(hero, W, heroH, dpr));
+    const r = hero.getBoundingClientRect(); heroH = r.bottom + kaydirma();
+    gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, heroCiz(hero, W, heroH, dpr, kaydirma()));
   };
   boyutla();
   addEventListener('resize', boyutla);
@@ -159,14 +160,15 @@ export function damlaSahne(hero, { kelimeler, font, giris = false } = {}) {
     hx, hy, r: r * R, x: hx * innerWidth, y: giris && !az ? -80 - i * 70 : hy * innerHeight, vx: 0, vy: 0, faz: i * 1.7,
   }));
   const parmak = { aktif: false, x: 0, y: 0 };
-  let patlama = null, sonKay = scrollY, t0 = performance.now(), son = t0, bitti = false, kare = 0;
+  tuval._damlalar = D; // hata ayıklama için
+  let patlama = null, sonKay = kaydirma(), t0 = performance.now(), son = t0, bitti = false, kare = 0;
 
   const ciz = () => {
     const d = new Float32Array(28), v = new Float32Array(28);
     const liste = patlama ? [...D, patlama] : D;
     liste.forEach((k, i) => { d.set([k.x, k.y, k.r, 0], i * 4); v.set([k.vx, k.vy, 0, 0], i * 4); });
     gl.uniform2f(u.res, tuval.width, tuval.height); gl.uniform1f(u.dpr, dpr);
-    gl.uniform1f(u.scroll, scrollY); gl.uniform1f(u.heroH, heroH);
+    gl.uniform1f(u.scroll, kaydirma()); gl.uniform1f(u.heroH, heroH);
     gl.uniform1f(u.t, (son - t0) / 1000); gl.uniform1f(u.soluk, .12);
     gl.uniform4fv(u.d, d); gl.uniform4fv(u.v, v); gl.uniform1i(u.n, liste.length);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -176,7 +178,7 @@ export function damlaSahne(hero, { kelimeler, font, giris = false } = {}) {
     if (!hero.isConnected) { yokEt(); return; }
     const dt = Math.min(.033, (simdi - son) / 1000); son = simdi;
     const ts = (simdi - t0) / 1000;
-    const dy = scrollY - sonKay; sonKay = scrollY;
+    const ky = kaydirma(), dy = ky - sonKay; sonKay = ky;
     D.forEach((k, i) => {
       let tx, ty, yay = 2.4;
       if (patlama) { tx = patlama.x; ty = patlama.y; yay = 14; }
