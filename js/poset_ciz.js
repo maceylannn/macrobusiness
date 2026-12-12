@@ -172,7 +172,7 @@ export async function cizPoset(a, canvas, olcek = 1) {
   const logo = await resim('img/logo_siyah.png');
   const tab = H - 4 * mm;
   if (logo) {
-    const lw = 17 * mm, lh = lw * logo.height / logo.width;
+    const lw = 25 * mm, lh = lw * logo.height / logo.width;
     if (hale) { c.save(); c.shadowColor = '#fff'; c.shadowBlur = 1.6 * mm; for (let i = 0; i < 3; i++) c.drawImage(logo, L, tab - lh, lw, lh); c.restore(); }
     c.drawImage(logo, L, tab - lh, lw, lh);
   }
