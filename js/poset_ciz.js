@@ -9,7 +9,7 @@ const PT = 25.4 / 72;                 // 1 pt = mm
 
 /** Dokular: son karar verilen en başta */
 export const POSET_KONSEPT = {
-  duvar: { ad: 'Duvar motifi', alt: 'Mağaza duvar kâğıdının motifi, sağ üstte tek ve bütün' },
+  duvar: { ad: 'Duvar motifi', alt: 'Giriş tabelasındaki gibi büyük, sağ üst köşeden kesilir' },
   yayin: { ad: 'Yayın', alt: 'Zımbadaki ▲\'dan yayılan yaylar (Macro Online işareti)' },
   ucgen: { ad: 'Büyük ▲', alt: 'Logonun işareti köşeden taşar' },
   sade: { ad: 'Sade', alt: 'Dokusuz, en temiz baskı' },
@@ -39,9 +39,9 @@ const KOL = 'M0 220 C-8 196 -28 178 -62 162 C-134 128 -192 72 -190 0 C-188 -70 -
   + 'C-64 -128 -42 -104 -44 -78 C-46 -58 -70 -54 -80 -68 C-86 -82 -94 -92 -106 -90 '
   + 'C-126 -86 -134 -48 -134 10 C-134 84 -116 150 -72 178 C-44 190 -18 204 0 220 Z';
 let duvarYol = null;
-function duvarMotif(c, cx, cy, olcek, renk) {
+function duvarMotif(c, cx, cy, olcek, renk, aci = 0) {
   duvarYol ??= { cerceve: new Path2D(cb(90, 36) + ' ' + cb(64, 27)), ic: new Path2D(cb(46, 20)), kol: new Path2D(KOL) };
-  c.save(); c.translate(cx, cy); c.scale(olcek, olcek); c.fillStyle = renk;
+  c.save(); c.translate(cx, cy); c.rotate(aci * Math.PI / 180); c.scale(olcek, olcek); c.fillStyle = renk;
   c.fill(duvarYol.cerceve, 'evenodd'); c.fill(duvarYol.ic);
   for (const sx of [1, -1]) { c.save(); c.scale(sx, 1); c.fill(duvarYol.kol); c.beginPath(); c.arc(-60, -72, 17, 0, Math.PI * 2); c.fill(); c.restore(); }
   c.restore();
@@ -100,7 +100,7 @@ export async function cizPoset(a, canvas, olcek = 1) {
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
   const k = POSET_KONSEPT[a.posetKonsept] ? a.posetKonsept : 'duvar';
-  if (k === 'duvar') duvarMotif(c, 70 * mm, 9.4 * mm, .06 * mm, '#E3E3E5'); // kart uzasa da sağ üstte, satırlara değmez
+  if (k === 'duvar') duvarMotif(c, 78 * mm, 3 * mm, .105 * mm, '#E3E3E5', -90); // giriş tabelasındaki gibi: sağ üst köşeden kesilir, satırlara değmez
   // doku: kart uzadıkça birlikte uzar
   if (k === 'yayin') { c.save(); c.lineWidth = .2 * mm; [6, 11, 17, 24, 32, 41, 51, 62, 74, 87].forEach((r, i) => { c.strokeStyle = `rgba(15,15,15,${Math.max(.03, .15 - i * .014)})`; c.beginPath(); c.arc(W / 2, 5.2 * mm, r * mm, 0, Math.PI * 2); c.stroke(); }); c.restore(); }
   if (k === 'ucgen') { c.save(); c.fillStyle = '#F1F1F2'; const w = 40 * mm, h = 35 * mm, x = W + 9 * mm - w, y = H + 4 * mm - h; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); c.restore(); }
