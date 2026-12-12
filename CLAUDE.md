@@ -125,3 +125,6 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 
 ## v27: fotoğraf saklama düzeltmesi
 - iPhone ana ekran uygulamasında IndexedDB'deki Blob'lar zamanla okunamaz oluyordu (WebKit hatası); poşet kartı fotoğrafı çıktıya girmiyordu. `foto.js` artık `{t, d: ArrayBuffer}` saklar; eski Blob kayıtları okunmaya çalışılır. Açılamayan fotoğrafta editör "yeniden seçin" uyarısı verir.
+
+## v28: poşet kartında uzun kampanya adı
+- Ad sığmazsa artık kesilmez/tarih silinmez: `satirDuzen` adı alt satırlara kaydırır (ilk satır sağdaki kampanya metnine kadar, sonrakiler tam genişlik), tarih son satıra sığmazsa kendi satırına iner. Her ek satır `SATIR_EK` 3,1 mm; `posetOlcu` → `duzen`, `listeH`; kart ve A4 dizilimi buna göre. Sağdaki kampanya metni (`sagDuzen`) `SAG_MAX` 40 mm'yi aşarsa alt satıra iner ("Ortalama gramaj …" gibi etiket+değerde etiket üstte, değer altta); hücre en uzun taraf kadar uzar, kısa taraf (kampanya metni ya da ad+tarih) hücrenin dikey ortasına gelir. Ad satırları kampanya metninin soluna kadar. Kısa adlı kartlar eskisiyle piksel aynı.
