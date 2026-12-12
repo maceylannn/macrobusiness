@@ -12,6 +12,7 @@ const KONSEPT_SIRA = Object.keys(KONSEPT);
 // QR afişlerinin kendi şablonları var (a.qrKonsept); kampanya konseptleri (a.konsept) etkilenmez
 const sablonListe = a => a.tur === 'poset' ? POSET_KONSEPT : a.tur === 'qr' ? QR_KONSEPT : a.tur === 'duyuru' ? DUYURU_KONSEPT : KONSEPT;
 const sablonAnahtar = a => a.tur === 'poset' ? 'posetKonsept' : a.tur === 'qr' ? 'qrKonsept' : a.tur === 'duyuru' ? 'duyuruKonsept' : 'konsept';
+const sablonVars = a => a.tur === 'poset' ? 'duvar' : 'klasik'; // listede olmayan şablon (kaldırılmış doku) buna döner
 const sonAyar = a => a.tur === 'poset' ? 'sonPosetKonsept' : a.tur === 'qr' ? 'sonQrKonsept' : a.tur === 'duyuru' ? 'sonDuyuruKonsept' : 'sonKonsept';
 
 const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'poset', 'urun'];
@@ -19,7 +20,7 @@ const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k
 const DUYURU_VARS = () => ({ duyuruSablon: 'envanter', urun: 'Sevgili misafirlerimiz,', tarih: '', saat1: '', saat2: '', tarih2: '', neden: '', saatler: '', metin: '', metinElle: false, enOzel: '', imza: '', magaza: db().sablon?.magaza || 'Bornova Macrocenter', duyuruKonsept: db().ayar?.sonDuyuruKonsept || 'klasik', ingilizce: true, boyut: 'A4' });
 const DUYURU_IKON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const POSET_ADRES = { 'bornova macrocenter': 'Evka 3 Mah., 113 Sk., No: 56/A, Bornova/İzmir' };
-const POSET_VARS_ = () => { const m = db().sablon?.magaza || 'Bornova Macrocenter'; return { ...POSET_VARS(m, POSET_ADRES[m.toLocaleLowerCase('tr-TR')] || ''), posetKonsept: db().ayar?.sonPosetKonsept || 'duvar' }; };
+const POSET_VARS_ = () => { const m = db().sablon?.magaza || 'Bornova Macrocenter'; return { ...POSET_VARS(m, POSET_ADRES[m.toLocaleLowerCase('tr-TR')] || ''), posetKonsept: POSET_KONSEPT[db().ayar?.sonPosetKonsept] ? db().ayar.sonPosetKonsept : 'duvar' }; };
 const QR_VARS = () => ({ urun: 'Tıkla Gel Al', urunAlt: "Macro Online'dan sipariş verin, mağazadan teslim alın.", magaza: db().sablon?.magaza || 'Bornova Macrocenter', qrLink: '', enOzel: '' });
 // Hazır etiketler (afişte üstte çip olarak görünür; birden fazlası seçilebilir)
 const HAZIR_ETIKET = {
@@ -63,7 +64,7 @@ export function goster(g, param) {
     <div class="secim-hizli" id="a-hizli"><button data-h="hepsi">Görünenlerin hepsi</button>${bugunSay ? `<button data-h="bugun">Bugün hazırlananlar <i>${bugunSay}</i></button>` : ''}<button data-h="temizle">Seçimi temizle</button></div>
     <div class="liste" id="a-liste">${liste.map(a => `<div class="kart afis-kart ${toplu.includes(a.id) ? 'yeni-taslak' : ''}" data-kart="${a.id}"><button class="afis-kucuk" data-ac="${a.id}" aria-label="Aç"><canvas data-kucuk="${a.id}"></canvas></button>
       <button class="govde" data-ac="${a.id}" style="text-align:left"><div class="bas">${esc(afisAdi(a))}</div>
-      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a).klasik).ad : ''} · ${BOYUT_AD[a.boyut] || a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div>
+      <div class="alt">${esc(TUR_AD[a.tur || 'urun'] || '')}${a.tur && a.tur !== 'urun' ? ' · ' + (sablonListe(a)[a[sablonAnahtar(a)]] || sablonListe(a)[sablonVars(a)]).ad : ''} · ${BOYUT_AD[a.boyut] || a.boyut}${a.money ? ' · Money' : ''}${a.bas || a.bit ? ' · ' + tarihAraligi(a.bas, a.bit) : ''}</div>
       <div class="alt" style="color:var(--acik)">${aklAdi(a.klasor) && (q || !klasorF) ? `<span class="afis-klasor">${KLASOR_IKON}${esc(aklAdi(a.klasor))}</span>` : ''}${a.guncel ? new Date(a.guncel).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : ''}</div></button>
       <button class="ikon-btn" data-yinele="${a.id}" aria-label="Kopyasını oluştur">${IKON.kopya}</button><span class="secim-tik"></span></div>`).join('')
       || `<div class="bos"><b>${q ? 'Sonuç yok' : klasorF ? 'Klasör boş' : 'Henüz afiş yok'}</b>${q ? `"${esc(arama)}" hiçbir afişte geçmiyor.` : klasorF ? 'Sağ üstteki seçim simgesiyle afişleri buraya taşıyın ya da yukarıdan yeni afiş açın; yeni afiş bu klasöre kaydedilir.' : 'Yukarıdan bir tür seçin.'}</div>`}</div></div>
@@ -385,7 +386,7 @@ const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>$
 
 /** Konsept şeridi: her konseptin canlı küçük önizlemesi + adı */
 function konseptHtml(a) {
-  const L = sablonListe(a), sec = L[a[sablonAnahtar(a)]] ? a[sablonAnahtar(a)] : 'klasik';
+  const L = sablonListe(a), sec = L[a[sablonAnahtar(a)]] ? a[sablonAnahtar(a)] : sablonVars(a);
   return `<div class="konsept-serit ${a.tur === 'poset' ? 'yatay-kc' : ''}" id="konsept-serit">${Object.keys(L).map(k => `<button type="button" data-konsept="${k}" class="${k === sec ? 'secili' : ''}"><span class="kc"><canvas data-kc="${k}"></canvas></span><b>${esc(L[k].ad)}</b></button>`).join('')}<i class="konsept-isaret"></i></div>
     <div class="konsept-alt"><span id="konsept-aciklama">${esc(L[sec].alt)}</span><span>‹ kaydırarak değiştirin ›</span></div>`;
 }
@@ -518,6 +519,7 @@ function editor(a, ek) {
   const yeni = !a;
   a = a ? { ...a } : yeniAfis(ek);
   a.etiketler = etiketler(a); delete a.etiket;
+  if (a.tur === 'poset' && !POSET_KONSEPT[a.posetKonsept]) a.posetKonsept = 'duvar';
   if (!a.tur) a.tur = 'urun';
   hazir = null;
   altSayfa({
@@ -532,7 +534,7 @@ function editor(a, ek) {
   // ---- Konsept seçimi: küçük önizlemeler, yumuşak geçiş, önizlemede kaydırma
   const seritVar = () => a.tur && a.tur !== 'urun'; // kampanya konseptleri ya da QR şablonları
   const L = () => sablonListe(a), SIRA = () => Object.keys(L()), ANH = () => sablonAnahtar(a);
-  const secili = () => L()[a[ANH()]] ? a[ANH()] : 'klasik';
+  const secili = () => L()[a[ANH()]] ? a[ANH()] : sablonVars(a);
   const konseptCiz = () => {
     const alan = $('#af-konsept');
     alan.innerHTML = seritVar() ? konseptHtml(a) : '';
