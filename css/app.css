@@ -1098,3 +1098,13 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 @media (prefers-reduced-motion:reduce){.ge-selam i{animation:none}}
 .giris-ekran .ge-baslik,.a2-hero{-webkit-user-select:none;user-select:none}
 .gorunum.sessiz *{animation:none!important}
+
+/* Poşet kartı: dinamik kampanya satırları */
+.ps-liste{display:flex;flex-direction:column;gap:8px}
+.ps-satir{border:1px solid var(--cizgi);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.ps-satir input:not([type=checkbox]){border:0;border-bottom:1px solid var(--cizgi);background:none;font:inherit;font-size:15px;padding:4px 0;min-width:0;width:100%;outline:none}
+.ps-ust{display:flex;align-items:center;gap:6px}.ps-ust input{font-weight:600}
+.ps-alt{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}.ps-alt input{font-size:13px!important}
+.ps-money{font-size:12px;border:1px solid var(--cizgi);padding:4px 8px;display:flex;align-items:center;gap:4px}
+.ps-money input{display:none}.ps-money.secili{border-color:#B5121B;color:#B5121B;font-weight:600}
+.konsept-serit.yatay-kc .kc{width:92px;height:auto;aspect-ratio:auto;display:grid;place-items:center}.konsept-serit.yatay-kc .kc canvas{width:100%!important;height:auto!important;display:block}

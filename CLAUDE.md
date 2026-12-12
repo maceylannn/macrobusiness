@@ -116,3 +116,8 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 ## v23: geçiş düzeltmesi (kullanıcı şikâyeti: kasıyor, işkence gibi)
 - Aynı sekmede yeniden çizim (afiş kapanınca, liste yenilenince `MB.git(aynı)`) efektsiz: view transition yok, `.giris` yok, `.gorunum.sessiz` çocuk animasyonlarını kapatır, kaydırma yerinde kalır.
 - `camGecis(x, y, ciz, yon)`: yalnız opacity + transform. Sekmeden sekmeye yöne göre 28px kayma + solma (eski 160 ms, yeni 300 ms, gecikme 70 ms); ana sayfa ile arasında dokunulan noktadan .94→1 büyüme. Daire maskesi, filtre ve halka kaldırıldı. Geçiş sürerken yenisi gelirse anında değişir.
+
+## v24: Poşet kartı (`js/poset_ciz.js`, afiş türü `poset`)
+- Kasada müşteri poşetine zımbalanan 85 mm genişlikte kart. Metinler kullanıcının: "Güzel keşifler,⏎kutlamaya değer.", gri "Yaklaşan kampanyalarımızı takviminize not edin.", kampanya satırları (ad + gri tarih, sağda kampanya, Money kırmızı), gri "Sizin için özenle seçtik, yine bekleriz.", solda logo, sağda mağaza + adres. Hepsi editörde düzenlenir.
+- Kampanya satırları dinamik (`a.satirlar`; Ekle/sil, "Kampanyalardan doldur" = bitmemiş kampanyaların maddeleri, `maddeOzet`). Kart boyu satır sayısıyla uzar (`posetOlcu`; 3 satır = 55 mm). PDF: `posetYaprak` A4'e en verimli dizilim + kesim izleri (3 → 10 kart, 6 → 8, 10 → 6). JPG tek kart; PPT yok.
+- Dokular (`POSET_KONSEPT`, `a.posetKonsept`, `ayar.sonPosetKonsept`), son karar en başta: **Duvar motifi** (mağaza duvar kâğıdı: kalın çerçeveli eşkenar dörtgen + kancalı C kolları + sivri kuyruk; düz açık gri dolgu, sağ üstte bütün, kenarlara ve satırlara değmez), Karo, Yayın, Duvar kâğıdı ▲, Büyük ▲, Sade.
