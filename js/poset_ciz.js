@@ -1,15 +1,18 @@
 // Poşet kartı: kasada müşteri poşetine zımbalanan kartvizit boyutunda kart (85 mm genişlik).
 // Kampanya sayısı arttıkça kart uzar; A4 yaprağına sığan kart sayısı buna göre değişir, doku kartla birlikte uzar.
+import { fotoResim } from './foto.js';
 const SIYAH = '#0F0F0F', GRI = '#505050', SOLUK = '#8C8D90', CIZGI = '#C7C8CB', KIRMIZI = '#B5121B';
 const HN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 const DPI = 300;
 export const POSET_GEN = 85;          // mm
 const SATIR = 4.7;                    // mm, bir kampanya satırı
 const PT = 25.4 / 72;                 // 1 pt = mm
+const FOTO_H = 23;                    // mm, isteğe bağlı fotoğraf bandı
+export const POSET_TEL = { 'bornova macrocenter': '+90 538 231 4548' };
 
 /** Dokular: son karar verilen en başta */
 export const POSET_KONSEPT = {
-  duvar: { ad: 'Duvar motifi', alt: 'Mağaza duvar kâğıdının motifi, sağ üstte tek ve bütün' },
+  duvar: { ad: 'Köşe motifi', alt: 'Duvardaki çimento karodan esinlenen rozet; merkezi köşede, çeyreği görünür' },
   yayin: { ad: 'Yayın', alt: 'Zımbadaki ▲\'dan yayılan yaylar (Macro Online işareti)' },
   ucgen: { ad: 'Büyük ▲', alt: 'Logonun işareti köşeden taşar' },
   sade: { ad: 'Sade', alt: 'Dokusuz, en temiz baskı' },
@@ -25,25 +28,35 @@ export const POSET_VARS = (magaza = 'Bornova Macrocenter', adres = '') => ({
     { ad: 'Bulaşık deterjanı', tarih: '18 – 24 Ara', metin: '3 al 2 öde', money: false },
     { ad: 'Sızma zeytinyağı', tarih: '22 – 28 Ara', metin: "Money'e özel %25", money: true },
   ],
-  magaza, adres, boyut: 'POSET',
+  magaza, adres, telefon: POSET_TEL[String(magaza).toLocaleLowerCase('tr-TR')] || '', foto: '', fotoY: 50, boyut: 'POSET',
 });
+/** Hazır şablonlar: dokununca alanlar dolar (fotoğrafı kullanıcı seçer) */
+export const POSET_SABLON = {
+  kampanya: { ad: 'Yaklaşan kampanyalar', alan: { urun: 'Güzel keşifler,\nkutlamaya değer.', ustNot: 'Yaklaşan kampanyalarımızı takviminize not edin.', altNot: 'Sizin için özenle seçtik, yine bekleriz.' } },
+  hindi: { ad: 'Yılbaşı hindisi', alan: { urun: 'Yılbaşına özel hindi\nsiparişleriniz alınır.', ustNot: '', altNot: '', satirlar: [
+    { ad: 'Bolca Poşetli Bütün Hindi', tarih: '· kg', metin: 'Ortalama gramaj 5 – 7 kg', money: false },
+    { ad: 'Bolca Poşetli Yarım Hindi', tarih: '· kg', metin: 'Ortalama gramaj 2,5 – 3,5 kg', money: false },
+  ] } },
+};
 
 const resimler = {};
 const resim = src => resimler[src] ??= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 
-/* ---------- Duvar motifi: mağaza duvar kâğıdı (Bira/Şarap reyonu fotoğrafından) ----------
-   Dolu, düz açık gri şekiller (kontur yok): kalın çerçeveli eşkenar dörtgen + dolu iç dörtgen,
-   iki yandan kucaklayan kancalı kalın C kolları, altta sivri kuyrukta birleşir. Kartın içinde bütün kalır. */
-const cb = (R, k) => `M0 ${-R} Q${k} ${-k} ${R} 0 Q${k} ${k} 0 ${R} Q${-k} ${k} ${-R} 0 Q${-k} ${-k} 0 ${-R} Z`;
-const KOL = 'M0 220 C-8 196 -28 178 -62 162 C-134 128 -192 72 -190 0 C-188 -70 -150 -124 -100 -126 '
-  + 'C-64 -128 -42 -104 -44 -78 C-46 -58 -70 -54 -80 -68 C-86 -82 -94 -92 -106 -90 '
-  + 'C-126 -86 -134 -48 -134 10 C-134 84 -116 150 -72 178 C-44 190 -18 204 0 220 Z';
-let duvarYol = null;
-function duvarMotif(c, cx, cy, olcek, renk) {
-  duvarYol ??= { cerceve: new Path2D(cb(90, 36) + ' ' + cb(64, 27)), ic: new Path2D(cb(46, 20)), kol: new Path2D(KOL) };
+/* ---------- Köşe motifi: duvardaki çimento karodan esinlenen rozet (aynısı değil) ----------
+   Merkez kartın köşesinde, çeyreği görünür: içbükey dört köşeli yıldız, halka, 8 yaprak, aralarda küçük dörtgenler,
+   ince dış halka. Düz açık gri dolgu, kontur yok. Ölçü mm, dış yarıçap 22,2. (Poset_Kartlari/kose.js ile aynı) */
+const yildizY = (R, k) => `M0 ${-R} Q${k} ${-k} ${R} 0 Q${k} ${k} 0 ${R} Q${-k} ${k} ${-R} 0 Q${-k} ${-k} 0 ${-R} Z`;
+const yaprakY = (r1, r2, w) => `M${r1} 0 Q${(r1 + r2) / 2} ${w} ${r2} 0 Q${(r1 + r2) / 2} ${-w} ${r1} 0 Z`;
+const dortgenY = (r, k) => `M${r - k} 0 L${r} ${-k * .8} L${r + k} 0 L${r} ${k * .8} Z`;
+let koseYol = null;
+function koseMotif(c, cx, cy, olcek, renk) { // olcek: piksel / mm
+  koseYol ??= { yildiz: new Path2D(yildizY(7.5, 1.6)), yaprak: new Path2D(yaprakY(12.8, 19.4, 3.4)), dortgen: new Path2D(dortgenY(17.4, 1.25)) };
   c.save(); c.translate(cx, cy); c.scale(olcek, olcek); c.fillStyle = renk;
-  c.fill(duvarYol.cerceve, 'evenodd'); c.fill(duvarYol.ic);
-  for (const sx of [1, -1]) { c.save(); c.scale(sx, 1); c.fill(duvarYol.kol); c.beginPath(); c.arc(-60, -72, 17, 0, Math.PI * 2); c.fill(); c.restore(); }
+  c.save(); c.rotate(Math.PI / 4); c.fill(koseYol.yildiz); c.restore();
+  for (const [r1, r2] of [[9.4, 11.4], [20.7, 22.2]]) { c.beginPath(); c.arc(0, 0, r2, 0, Math.PI * 2); c.arc(0, 0, r1, 0, Math.PI * 2, true); c.fill(); }
+  for (let i = 0; i < 8; i++) {
+    c.save(); c.rotate(i * Math.PI / 4); c.fill(koseYol.yaprak); c.rotate(Math.PI / 8); c.fill(koseYol.dortgen); c.restore();
+  }
   c.restore();
 }
 
@@ -77,16 +90,18 @@ function yaz(c, t, x, y, hale) {
 export function posetOlcu(a, c) {
   const mm = 10, cc = c || document.createElement('canvas').getContext('2d');
   const bol = () => String(a.urun || '').split(/\n/).flatMap(l => sar(cc, l, 73 * mm));
-  font(cc, 13.5, mm, 500); let satirlarB = bol();
-  let bPt = 13.5;
-  if (satirlarB.length > 1) { bPt = 12.4; font(cc, bPt, mm, 500); satirlarB = bol().slice(0, 3); }
+  const f = !!a.foto, ust0 = f ? FOTO_H + 3.4 : 9.4;
+  let bPt = f ? 11 : 13.5;
+  font(cc, bPt, mm, 500); let satirlarB = bol();
+  if (satirlarB.length > 1 && !f) { bPt = 12.4; font(cc, bPt, mm, 500); satirlarB = bol(); }
+  satirlarB = satirlarB.slice(0, 3);
   const bH = bPt * PT, n = Math.max(1, (a.satirlar || []).length);
-  const baslikAlt = 9.4 + satirlarB.length * bH * 1.04;
+  const baslikAlt = ust0 + satirlarB.length * bH * 1.04;
   const ust = a.ustNot ? baslikAlt + 1.8 : baslikAlt;
   const liste = ust + (a.ustNot ? 3.7 : 1.6);
   const altNot = liste + n * SATIR + 1.3;
-  const h = (a.altNot ? altNot + 2.05 : altNot - 1) + 13.5;
-  return { bPt, satirlarB, ust, liste, altNot, h: Math.max(48, +h.toFixed(2)), n };
+  const h = (a.altNot ? altNot + 2.05 : altNot - 1) + 13.5 + (a.telefon ? 2.3 : 0);
+  return { bPt, satirlarB, ust0, ust, liste, altNot, h: Math.max(48, +h.toFixed(2)), n, f };
 }
 
 /** Tek kart çizimi */
@@ -100,7 +115,15 @@ export async function cizPoset(a, canvas, olcek = 1) {
   const c = canvas.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
   const k = POSET_KONSEPT[a.posetKonsept] ? a.posetKonsept : 'duvar';
-  if (k === 'duvar') duvarMotif(c, 70 * mm, 9.4 * mm, .06 * mm, '#E3E3E5'); // kart uzasa da sağ üstte, satırlara değmez
+  const foto = O.f ? await fotoResim(a.foto) : null;
+  if (k === 'duvar') { // köşe rozeti: fotoğraf varsa onun altındaki köşede, küçültülmüş
+    c.save(); if (O.f) { c.beginPath(); c.rect(0, FOTO_H * mm, W, H); c.clip(); }
+    koseMotif(c, W, (O.f ? FOTO_H : 0) * mm, (O.f ? .68 : 1) * mm, '#E3E3E5'); c.restore();
+  }
+  if (foto) { // kapla: band doldurulur, yatayda ortalanır, dikeyde fotoY
+    const bw = W, bh = FOTO_H * mm, o = Math.max(bw / foto.width, bh / foto.height), sw = bw / o, sh = bh / o;
+    c.drawImage(foto, (foto.width - sw) / 2, (foto.height - sh) * ((a.fotoY ?? 50) / 100), sw, sh, 0, 0, bw, bh);
+  }
   // doku: kart uzadıkça birlikte uzar
   if (k === 'yayin') { c.save(); c.lineWidth = .2 * mm; [6, 11, 17, 24, 32, 41, 51, 62, 74, 87].forEach((r, i) => { c.strokeStyle = `rgba(15,15,15,${Math.max(.03, .15 - i * .014)})`; c.beginPath(); c.arc(W / 2, 5.2 * mm, r * mm, 0, Math.PI * 2); c.stroke(); }); c.restore(); }
   if (k === 'ucgen') { c.save(); c.fillStyle = '#F1F1F2'; const w = 40 * mm, h = 35 * mm, x = W + 9 * mm - w, y = H + 4 * mm - h; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); c.restore(); }
@@ -112,7 +135,7 @@ export async function cizPoset(a, canvas, olcek = 1) {
   // başlık
   font(c, O.bPt, mm, 500);
   const bH = O.bPt * PT * mm;
-  O.satirlarB.forEach((s, i) => yaz(c, s, L, 9.4 * mm + bH * .8 + i * bH * 1.04, hale));
+  O.satirlarB.forEach((s, i) => yaz(c, s, L, O.ust0 * mm + bH * .8 + i * bH * 1.04, hale));
   // üst not
   if (a.ustNot) { font(c, 5.8, mm); c.fillStyle = SOLUK; yaz(c, sar(c, a.ustNot, R - L)[0] || '', L, O.ust * mm + 1.65 * mm, hale); }
   // kampanya satırları
@@ -121,9 +144,16 @@ export async function cizPoset(a, canvas, olcek = 1) {
   satirlar.forEach((s, i) => {
     const y = (O.liste + i * SATIR) * mm, by = y + 3.25 * mm;
     c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke();
-    font(c, 7.2, mm, 600); const mw = s.metin ? c.measureText(s.metin).width : 0;
-    c.fillStyle = s.money ? KIRMIZI : SIYAH; c.textAlign = 'right'; if (s.metin) yaz(c, s.metin, R, by, hale); c.textAlign = 'left';
-    font(c, 7.2, mm); c.fillStyle = SIYAH;
+    const pt = O.f ? 6.4 : 7.2;
+    // "Ortalama gramaj 5 – 7 kg" → etiket gri, değer koyu ("%20 indirim", "3 al 2 öde" olduğu gibi)
+    const p = !s.money && /^([A-Za-zÇĞİÖŞÜçğıöşü][^\d%]*\s)(\d.*)$/.exec(s.metin || '');
+    c.textAlign = 'right'; let mw = 0;
+    if (p) {
+      font(c, pt, mm, 600); c.fillStyle = SIYAH; yaz(c, p[2], R, by, hale); const dw = c.measureText(p[2]).width;
+      font(c, pt - .6, mm); c.fillStyle = SOLUK; yaz(c, p[1], R - dw, by, hale); mw = dw + c.measureText(p[1]).width;
+    } else if (s.metin) { font(c, pt, mm, 600); c.fillStyle = s.money ? KIRMIZI : SIYAH; yaz(c, s.metin, R, by, hale); mw = c.measureText(s.metin).width; }
+    c.textAlign = 'left';
+    font(c, pt, mm, O.f ? 500 : 400); c.fillStyle = SIYAH;
     let ad = s.ad || ''; const maxAd = R - L - mw - 3 * mm;
     while (ad && c.measureText(ad).width > maxAd) ad = ad.slice(0, -2) + '…';
     yaz(c, ad, L, by, hale);
@@ -142,9 +172,10 @@ export async function cizPoset(a, canvas, olcek = 1) {
     c.drawImage(logo, L, tab - lh, lw, lh);
   }
   c.textAlign = 'right';
-  font(c, 5.4, mm); const adres = (a.adres || '').split(' · ')[0];
-  c.fillStyle = GRI; if (adres) yaz(c, adres, R, tab - .15 * mm, hale);
-  font(c, 5.4, mm, 600); c.fillStyle = SIYAH; yaz(c, a.magaza || '', R, tab - (adres ? 2.55 : .15) * mm, hale);
+  const kunye = [(a.adres || '').split(' · ')[0], a.telefon || ''].filter(Boolean).reverse(); // alttan yukarı
+  font(c, 5.2, mm); c.fillStyle = GRI;
+  kunye.forEach((t, i) => yaz(c, t, R, tab - (.15 + i * 2.4) * mm, hale));
+  font(c, 5.2, mm, 600); c.fillStyle = SIYAH; yaz(c, a.magaza || '', R, tab - (.15 + kunye.length * 2.4) * mm, hale);
   c.textAlign = 'left';
   return { W, H, mmW, mmH };
 }

@@ -4,7 +4,7 @@ import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bil
 import { canvasPdf, sayfaJpeg, jpeglerPdf } from './pdf.js';
 import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng, KOSUL_ONERI, kartIcerik, hesap } from './afis_ciz.js';
 import { fotoKaydet, fotoSil } from './foto.js';
-import { POSET_KONSEPT, POSET_VARS, posetOlcu, posetYaprak } from './poset_ciz.js';
+import { POSET_KONSEPT, POSET_VARS, POSET_SABLON, posetOlcu, posetYaprak } from './poset_ciz.js';
 import { maddeOzet } from './ayikla.js';
 import { kampanyaDurum } from './kampanya.js';
 import { afisPptx } from './pptx.js';
@@ -447,9 +447,14 @@ function posetFormHtml(a) {
   return `
     <div class="tur-serit">${TUR_SIRA.map(t => `<button type="button" data-tur="${t}" class="${t === a.tur ? 'secili' : ''}">${esc(TUR_AD[t])}</button>`).join('')}</div>
     <form id="af" class="izgara" autocomplete="off">
+      <div class="tam"><div class="etk-grup" style="margin-top:0">Hazır şablon</div><div class="cip-serit sar" id="ps-sablon">${Object.entries(POSET_SABLON).map(([k, x]) => `<button type="button" data-ps-sablon="${k}">${esc(x.ad)}</button>`).join('')}</div></div>
       <p class="ipucu tam" id="ps-bilgi" style="margin:0">${posetBilgi(a)}</p>
+      <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Fotoğraf</h2><span class="etiket">isteğe bağlı · kartın üstünde bant</span></div></div>
+      <div class="tam yatay" style="gap:8px"><label class="btn ikincil" style="position:relative;flex:1">${IKON.arti} ${a.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf seç'}<input type="file" accept="image/*" id="af-foto" style="position:absolute;inset:0;opacity:0"></label>
+        ${a.foto ? '<button type="button" class="btn ikincil" id="af-foto-sil" style="flex:none">Kaldır</button>' : ''}</div>
+      ${a.foto ? `<label class="alan tam"><span>Fotoğraf konumu · yukarı ↔ aşağı</span><input type="range" name="fotoY" min="0" max="100" value="${a.fotoY ?? 50}"></label>` : ''}
       <label class="alan tam"><span>Başlık</span><textarea name="urun" rows="2">${esc(a.urun || '')}</textarea></label>
-      <div class="tam">${alanH(a, 'ustNot', 'Üst not (gri)', 'Yaklaşan kampanyalarımızı takviminize not edin.')}</div>
+      <div class="tam">${alanH(a, 'ustNot', 'Not (gri, başlığın altında · boş bırakılabilir)', 'ör. Hindilerimiz soslanarak hazırlanır.')}</div>
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Kampanyalar</h2><span class="etiket" id="ps-say">${(a.satirlar || []).length} satır · kart uzar</span></div></div>
       <div class="tam ps-liste" id="ps-liste">${(a.satirlar || []).map(posetSatirHtml).join('')}</div>
       <div class="tam yatay" style="gap:8px"><button type="button" class="btn ikincil" id="ps-ekle" style="flex:1">${IKON.arti} Ekle</button><button type="button" class="btn ikincil" id="ps-doldur" style="flex:1">Kampanyalardan doldur</button></div>
@@ -457,6 +462,7 @@ function posetFormHtml(a) {
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Künye</h2><span class="etiket">kartın sağ altı</span></div></div>
       <div class="tam">${alanH(a, 'magaza', 'Mağaza adı', 'Bornova Macrocenter')}</div>
       <div class="tam">${alanH(a, 'adres', 'Adres', 'Evka 3 Mah., 113 Sk., No: 56/A, Bornova/İzmir')}</div>
+      <div class="tam">${alanH(a, 'telefon', 'Telefon', '+90 538 231 4548')}</div>
       <p class="ipucu tam" style="margin:0">PDF kartları A4'e en verimli dizilimle ve kesim izleriyle basar; %100 ölçekle yazdırın. JPG tek karttır.</p>
     </form>`;
 }
@@ -520,6 +526,7 @@ function editor(a, ek) {
   a = a ? { ...a } : yeniAfis(ek);
   a.etiketler = etiketler(a); delete a.etiket;
   if (a.tur === 'poset' && !POSET_KONSEPT[a.posetKonsept]) a.posetKonsept = 'duvar';
+  if (a.tur === 'poset' && a.telefon === undefined) a.telefon = POSET_VARS_().telefon;
   if (!a.tur) a.tur = 'urun';
   hazir = null;
   altSayfa({
@@ -603,7 +610,7 @@ function editor(a, ek) {
       for (const [k, v] of Object.entries(TURLER[t]?.vars || {})) if (!a._dokunuldu?.[k]) a[k] = v;
       if (t === 'qr') Object.assign(a, QR_VARS(), a.qrKonsept ? {} : { qrKonsept: db().ayar?.sonQrKonsept || 'klasik' });
       if (t === 'duyuru' && !a.duyuruSablon) Object.assign(a, DUYURU_VARS());
-      if (t === 'poset') { const v = POSET_VARS_(); for (const k of ['ustNot', 'altNot', 'adres', 'posetKonsept', 'satirlar']) if (a[k] === undefined) a[k] = v[k]; if (!a._dokunuldu?.urun || !a.urun) a.urun = v.urun; a.boyut = 'POSET'; }
+      if (t === 'poset') { const v = POSET_VARS_(); for (const k of ['ustNot', 'altNot', 'adres', 'telefon', 'posetKonsept', 'satirlar']) if (a[k] === undefined) a[k] = v[k]; if (!a._dokunuldu?.urun || !a.urun) a.urun = v.urun; a.boyut = 'POSET'; }
       if (t !== 'poset' && a.boyut === 'POSET') a.boyut = 'A4';
       if (t !== 'duyuru' && ['HIKAYE', 'EKRAN'].includes(a.boyut)) a.boyut = 'A4';
       formCiz(); konseptCiz(); yenile();
@@ -621,6 +628,12 @@ function editor(a, ek) {
   };
   function posetBagla() {
     const L = $('#ps-liste'); if (!L) return;
+    $('#ps-sablon').onclick = e => {
+      const b = e.target.closest('[data-ps-sablon]'); if (!b) return;
+      oku(); const x = POSET_SABLON[b.dataset.psSablon].alan;
+      Object.assign(a, JSON.parse(JSON.stringify(x)));
+      formCiz(); yenile(); bildir(x.satirlar && !a.foto ? 'Şablon dolduruldu · üstteki fotoğrafı seçin' : 'Şablon dolduruldu');
+    };
     const yeniden = () => { L.innerHTML = a.satirlar.map(posetSatirHtml).join(''); $('#ps-say').textContent = `${a.satirlar.length} satır · kart uzar`; yenile(); };
     L.onclick = e => { const b = e.target.closest('[data-ps-sil]'); if (!b) return; oku(); a.satirlar.splice(+b.dataset.psSil, 1); yeniden(); };
     L.onchange = e => { if (e.target.dataset.s === 'money') e.target.closest('label').classList.toggle('secili', e.target.checked); };
