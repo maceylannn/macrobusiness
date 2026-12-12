@@ -8,15 +8,22 @@ async function islem(kip, fn) {
   const db = await ac();
   return new Promise((ok, no) => { const t = db.transaction('f', kip); const r = fn(t.objectStore('f')); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); });
 }
-export const fotoKoy = (k, blob) => islem('readwrite', s => s.put(blob, k));
-export const fotoAl = k => islem('readonly', s => s.get(k));
+// iPhone (ana ekran uygulaması) IndexedDB'deki Blob'ları zamanla okunamaz yapabiliyor (WebKit hatası);
+// bu yüzden ham bayt (ArrayBuffer) olarak saklanır. Eski kayıtlar Blob olarak okunmaya çalışılır.
+export const fotoKoy = async (k, blob) => { const d = await blob.arrayBuffer(); return islem('readwrite', s => s.put({ t: blob.type || 'image/jpeg', d }, k)); };
+export const fotoAl = async k => {
+  const v = await islem('readonly', s => s.get(k));
+  if (!v) return null;
+  if (v instanceof Blob) { try { return new Blob([await v.arrayBuffer()], { type: v.type }); } catch { return null; } }
+  return v.d ? new Blob([v.d], { type: v.t || 'image/jpeg' }) : null;
+};
 export const fotoSil = k => islem('readwrite', s => s.delete(k));
 
 const onbellek = new Map();
 /** Çizim için resim (önbellekli). Bulunamazsa null. */
 export function fotoResim(k) {
   if (!k) return Promise.resolve(null);
-  if (!onbellek.has(k)) onbellek.set(k, fotoAl(k).then(b => (b ? createImageBitmap(b) : null)).catch(() => null));
+  if (!onbellek.has(k)) onbellek.set(k, fotoAl(k).then(b => (b ? createImageBitmap(b) : null)).catch(() => null).then(r => { if (!r) onbellek.delete(k); return r; }));
   return onbellek.get(k);
 }
 

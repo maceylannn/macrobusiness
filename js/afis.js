@@ -3,7 +3,7 @@ import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bildir, dosyaPaylas, IKON, onay } from './util.js';
 import { canvasPdf, sayfaJpeg, jpeglerPdf } from './pdf.js';
 import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng, KOSUL_ONERI, kartIcerik, hesap } from './afis_ciz.js';
-import { fotoKaydet, fotoSil } from './foto.js';
+import { fotoKaydet, fotoSil, fotoResim } from './foto.js';
 import { POSET_KONSEPT, POSET_VARS, POSET_SABLON, posetOlcu, posetYaprak } from './poset_ciz.js';
 import { maddeOzet } from './ayikla.js';
 import { kampanyaDurum } from './kampanya.js';
@@ -778,6 +778,7 @@ function editor(a, ek) {
   }
 
   formCiz(); konseptCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(hazirla, 600);
+  if (a.foto) fotoResim(a.foto).then(r => { if (!r) bildir('Fotoğraf bu telefonda açılamadı · "Fotoğrafı değiştir" ile yeniden seçin'); });
   const pptGoster = () => { $('#af-ppt').hidden = a.tur === 'poset'; }; pptGoster(); $('#af-form').addEventListener('click', () => setTimeout(pptGoster, 50));
   $('#af-ppt').onclick = () => { oku(); kaydetA(); al('ppt'); };
   $('#af-pdf').onclick = () => { oku(); kaydetA(); al('pdf'); };
