@@ -10,9 +10,7 @@ const PT = 25.4 / 72;                 // 1 pt = mm
 /** Dokular: son karar verilen en başta */
 export const POSET_KONSEPT = {
   duvar: { ad: 'Duvar motifi', alt: 'Mağaza duvar kâğıdının motifi, sağ üstte tek ve bütün' },
-  karo: { ad: 'Karo', alt: 'Mağazanın duvar kâğıdındaki çimento karo deseni' },
   yayin: { ad: 'Yayın', alt: 'Zımbadaki ▲\'dan yayılan yaylar (Macro Online işareti)' },
-  izgara: { ad: 'Duvar kâğıdı ▲', alt: 'Logodaki ▲, şaşırtmalı ızgarada' },
   ucgen: { ad: 'Büyük ▲', alt: 'Logonun işareti köşeden taşar' },
   sade: { ad: 'Sade', alt: 'Dokusuz, en temiz baskı' },
 };
@@ -46,37 +44,6 @@ function duvarMotif(c, cx, cy, olcek, renk) {
   c.save(); c.translate(cx, cy); c.scale(olcek, olcek); c.fillStyle = renk;
   c.fill(duvarYol.cerceve, 'evenodd'); c.fill(duvarYol.ic);
   for (const sx of [1, -1]) { c.save(); c.scale(sx, 1); c.fill(duvarYol.kol); c.beginPath(); c.arc(-60, -72, 17, 0, Math.PI * 2); c.fill(); c.restore(); }
-  c.restore();
-}
-
-/* ---------- Karo deseni: mağaza duvar kâğıdı (çimento karo) ----------
-   Düğümlerde iç içe eşkenar dörtgen, dörtgenin uçlarından kenar boyunca açılıp merkeze kıvrılan kollar,
-   kenar ortasında komşu karoyla birleşen yaprak, karo merkezinde halka + göbek. 4 kat dönel simetri. */
-const KARO_CEYREK = [
-  ['M19 0 L0 19 L-19 0 L0 -19 Z', 0], ['M7.5 0 L0 7.5 L-7.5 0 L0 -7.5 Z', 1],
-  ['M19 0 C33 0 45 7 44 19 C43.3 27 34 29.5 30.5 24 C28 20 31 16.5 34.5 18', 0],
-  ['M0 19 C0 33 7 45 19 44 C27 43.3 29.5 34 24 30.5 C20 28 16.5 31 18 34.5', 0],
-  ['M50 -9 C44 -3 44 3 50 9 C56 3 56 -3 50 -9 Z', 0],
-];
-let karoYollar = null;
-function karo(c, x0, y0, w, h, kenar, renk, kalin = 5.2) {
-  karoYollar ??= KARO_CEYREK.map(([d, dolu]) => [new Path2D(d), dolu]);
-  c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip();
-  c.strokeStyle = c.fillStyle = renk; c.lineCap = c.lineJoin = 'round';
-  const s = kenar / 100;
-  // desen kartın üst ortasındaki zımbaya hizalanır: bir düğüm tam zımbanın üstünde
-  const ox = x0 + w / 2 - Math.ceil(w / 2 / kenar + 1) * kenar, oy = y0 - kenar;
-  for (let y = oy; y < y0 + h + kenar; y += kenar) for (let x = ox; x < x0 + w + kenar; x += kenar) {
-    c.save(); c.translate(x, y); c.scale(s, s); c.lineWidth = kalin;
-    for (const a of [0, 90, 180, 270]) {
-      c.save(); c.translate(50, 50); c.rotate(a * Math.PI / 180); c.translate(-50, -50);
-      for (const [p, dolu] of karoYollar) dolu ? c.fill(p) : c.stroke(p);
-      c.restore();
-    }
-    c.beginPath(); c.arc(50, 50, 15, 0, Math.PI * 2); c.stroke();
-    c.beginPath(); c.arc(50, 50, 5, 0, Math.PI * 2); c.fill();
-    c.restore();
-  }
   c.restore();
 }
 
@@ -135,11 +102,9 @@ export async function cizPoset(a, canvas, olcek = 1) {
   const k = POSET_KONSEPT[a.posetKonsept] ? a.posetKonsept : 'duvar';
   if (k === 'duvar') duvarMotif(c, 70 * mm, 9.4 * mm, .06 * mm, '#E3E3E5'); // kart uzasa da sağ üstte, satırlara değmez
   // doku: kart uzadıkça birlikte uzar
-  if (k === 'karo') karo(c, 0, 0, W, H, 27 * mm, '#E1E1E3');
   if (k === 'yayin') { c.save(); c.lineWidth = .2 * mm; [6, 11, 17, 24, 32, 41, 51, 62, 74, 87].forEach((r, i) => { c.strokeStyle = `rgba(15,15,15,${Math.max(.03, .15 - i * .014)})`; c.beginPath(); c.arc(W / 2, 5.2 * mm, r * mm, 0, Math.PI * 2); c.stroke(); }); c.restore(); }
-  if (k === 'izgara') { c.save(); c.fillStyle = 'rgba(15,15,15,.075)'; const sx = 4.4 * mm, sy = 3.8 * mm, t = .8 * mm; for (let j = 0, y = 0; y < H + sy; j++, y += sy) for (let x = (j % 2) * sx / 2; x < W + sx; x += sx) { c.beginPath(); c.moveTo(x, y - t * .7); c.lineTo(x + t * .5, y + t * .6); c.lineTo(x - t * .5, y + t * .6); c.fill(); } c.restore(); }
   if (k === 'ucgen') { c.save(); c.fillStyle = '#F1F1F2'; const w = 40 * mm, h = 35 * mm, x = W + 9 * mm - w, y = H + 4 * mm - h; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); c.restore(); }
-  const hale = k === 'karo' ? 1.1 * mm : 0;
+  const hale = 0;
 
   zimba(c, W / 2, 3.6 * mm, mm);
   const L = 6 * mm, R = W - 6 * mm;
