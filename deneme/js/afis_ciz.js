@@ -2,6 +2,7 @@
 import { sayi, fiyat as fiyatYaz } from './util.js';
 import { fotoResim } from './foto.js';
 import { qrCiz } from './qr.js';
+import { cizPoset } from './poset_ciz.js';
 
 export const BOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148], HIKAYE: [108, 192], EKRAN: [192, 108] };
 // Ekran ölçüleri (Instagram hikâyesi 1080×1920, yatay ekran 1920×1080) için dpi
@@ -1374,6 +1375,7 @@ async function cizDuyuru(a, canvas, olcek = 1) {
 export async function ciz(a, canvas, olcek = 1, kayit = null) {
   const c = canvas.getContext('2d');
   if (kayit) { c.__kayit = kayit; c.fillText = function (t, x, y) { kayitEkle(this, t, x, y); }; }
+  if (a.tur === 'poset') return cizPoset(a, canvas, olcek);
   if (a.tur === 'qr') return cizQr(a, canvas, olcek);
   if (a.tur === 'duyuru') return cizDuyuru(a, canvas, olcek);
   if (a.tur && a.tur !== 'urun') return cizKampanya(a, canvas, olcek);
