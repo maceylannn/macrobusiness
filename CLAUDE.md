@@ -128,3 +128,7 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 
 ## v28: poşet kartında uzun kampanya adı
 - Ad sığmazsa artık kesilmez/tarih silinmez: `satirDuzen` adı alt satırlara kaydırır (ilk satır sağdaki kampanya metnine kadar, sonrakiler tam genişlik), tarih son satıra sığmazsa kendi satırına iner. Her ek satır `SATIR_EK` 3,1 mm; `posetOlcu` → `duzen`, `listeH`; kart ve A4 dizilimi buna göre. Sağdaki kampanya metni (`sagDuzen`) `SAG_MAX` 40 mm'yi aşarsa alt satıra iner ("Ortalama gramaj …" gibi etiket+değerde etiket üstte, değer altta); hücre en uzun taraf kadar uzar, kısa taraf (kampanya metni ya da ad+tarih) hücrenin dikey ortasına gelir. Ad satırları kampanya metninin soluna kadar. Kısa adlı kartlar eskisiyle piksel aynı.
+
+## v29: poşet kartı alt alta düzen ve geçen kampanyalar
+- Tüm satırlar sığarsa yan yana (eskisiyle piksel aynı); bir satır bile sığmazsa kartın TÜM satırları (`satirDuzen` → `yan: false`) alt alta: üstte ad tam genişlikte, altında solda gri tarih, sağda kampanya metni (gerekirse birkaç satır, sağa yaslı). Tarih hiç kaybolmaz. Ad ve kampanya metninde Enter ile elle satır sonu (editörde kendiliğinden büyüyen textarea).
+- Geçen kampanya (`gectiMi`): `s.gecti` elle verildiyse o, yoksa tarihteki son gün + ay adından (yıl dönümü düzeltmeli). Gri ve üstü çizili basılır, müşteri kaçırdığını görür. Editörde her satırda "Geçti" düğmesi (otomatik işaretlenir, dokununca elle).

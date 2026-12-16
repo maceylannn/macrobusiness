@@ -88,36 +88,56 @@ function yaz(c, t, x, y, hale) {
 
 const SATIR_EK = 3.1;                  // mm, uzun adda eklenen her alt satır
 const TARIH_ARA = 1.4;                 // mm, ad ile tarih arası
-const SAG_MAX = 40;                     // mm, sağdaki kampanya metni bundan uzunsa alt satıra iner
-/** Sağdaki kampanya metni: satırlar (her satır parçalar: g = gri etiket) ve en geniş satırın genişliği.
-   "Ortalama gramaj 5 – 7 kg" → gri etiket + koyu değer; sığmazsa etiket üstte, değer altta. */
-function sagDuzen(c, s, pt, mm) {
+const SAG_MAX = 40;                     // mm, yan yana düzende kampanya metninin en fazla genişliği
+const AYLAR = ['oca', 'şub', 'mar', 'nis', 'may', 'haz', 'tem', 'ağu', 'eyl', 'eki', 'kas', 'ara'];
+/** Kampanya geçti mi? s.gecti elle verildiyse o; yoksa tarihteki son günden (ör. "12 – 13 Aralık", "15 – 21 Ara") */
+export function gectiMi(s, bugun = new Date()) {
+  if (s.gecti === true || s.gecti === false) return s.gecti;
+  const t = String(s.tarih || '').toLocaleLowerCase('tr-TR');
+  const m = [...t.matchAll(/(\d{1,2})\s*\.?\s*([a-zçğıöşü]{3,})/g)].at(-1);
+  if (!m) return false;
+  const ay = AYLAR.findIndex(x => m[2].startsWith(x)); if (ay < 0) return false;
+  let yil = bugun.getFullYear();
+  if (ay - bugun.getMonth() > 6) yil--; else if (bugun.getMonth() - ay > 6) yil++;
+  return new Date(yil, ay, +m[1], 23, 59, 59) < bugun;
+}
+const parcala = t => String(t || '').split(/\n/).map(x => x.trim()).filter(Boolean);
+/** Kampanya metninin satırları (parçalar: g = gri etiket). "Ortalama gramaj 5 – 7 kg" → gri etiket + koyu değer;
+   sığmazsa etiket üstte, değer altta. Elle satır sonu (Enter) korunur. */
+function sagDuzen(c, s, pt, mm, max) {
   if (!s.metin) return { l: [], w: 0 };
   const yazi = g => (g ? font(c, pt - .6, mm) : font(c, pt, mm, 600));
   const gen = (t, g) => { yazi(g); return c.measureText(t).width; };
-  const sarG = (t, g) => { yazi(g); return sar(c, t, SAG_MAX * mm); };
-  const p = !s.money && /^([A-Za-zÇĞİÖŞÜçğıöşü][^\d%]*\s)(\d.*)$/.exec(s.metin);
+  const sarG = (t, g) => { yazi(g); return sar(c, t, max); };
+  const p = !s.money && !/\n/.test(s.metin) && /^([A-Za-zÇĞİÖŞÜçğıöşü][^\d%]*\s)(\d.*)$/.exec(s.metin);
   let l;
-  if (p) l = gen(p[1], 1) + gen(p[2], 0) <= SAG_MAX * mm ? [[{ t: p[1], g: 1 }, { t: p[2], g: 0 }]]
+  if (p) l = gen(p[1], 1) + gen(p[2], 0) <= max ? [[{ t: p[1], g: 1 }, { t: p[2], g: 0 }]]
     : [...sarG(p[1].trim(), 1).map(t => [{ t, g: 1 }]), ...sarG(p[2], 0).map(t => [{ t, g: 0 }])];
-  else l = gen(s.metin, 0) <= SAG_MAX * mm ? [[{ t: s.metin, g: 0 }]] : sarG(s.metin, 0).map(t => [{ t, g: 0 }]);
-  return { l, w: Math.max(...l.map(x => x.reduce((t, q) => t + gen(q.t, q.g), 0))) };
+  else l = parcala(s.metin).flatMap(x => (gen(x, 0) <= max ? [x] : sarG(x, 0))).map(t => [{ t, g: 0 }]);
+  return { l, w: Math.max(0, ...l.map(x => x.reduce((t, q) => t + gen(q.t, q.g), 0))) };
 }
-/** Bir kampanya satırının düzeni: ad ve kampanya metni sığmazsa alt satırlara iner, tarih sığmazsa kendi satırına;
-   hücre en uzun taraf kadar uzar, kısa taraf hücrenin dikey ortasına gelir */
-function satirDuzen(c, s, f, mm) {
-  const pt = f ? 6.4 : 7.2, agir = f ? 500 : 400, sag = sagDuzen(c, s, pt, mm);
-  const gen = 73 * mm - sag.w - (s.metin ? 3 * mm : 0);
-  font(c, 5.6, mm); const tw = s.tarih ? c.measureText(s.tarih).width + TARIH_ARA * mm : 0;
+/** Bir kampanya satırının düzeni.
+   Yan yana (sığıyorsa, eskisiyle aynı): solda ad + gri tarih, sağda kampanya metni.
+   Alt alta (sığmıyorsa): üstte ad tam genişlikte (gerekirse birkaç satır), altında solda tarih, sağda kampanya metni
+   (gerekirse birkaç satır). Tarih hiçbir zaman kaybolmaz. */
+function satirDuzen(c, s, f, mm, altAlta = false) {
+  const pt = f ? 6.4 : 7.2, agir = f ? 500 : 400, tam = 73 * mm;
+  font(c, 5.6, mm); const tw = s.tarih ? c.measureText(s.tarih).width : 0;
+  const yan = sagDuzen(c, s, pt, mm, SAG_MAX * mm);
   font(c, pt, mm, agir);
-  const kelime = String(s.ad || '').split(/\s+/).filter(Boolean), ad = [];
-  let x = '';
-  for (const k of kelime) { const d = x ? x + ' ' + k : k; if (c.measureText(d).width > gen && x) { ad.push(x); x = k; } else x = d; }
-  if (x || !ad.length) ad.push(x);
-  ad.forEach((l, i) => { let t = l; while (t.length > 1 && c.measureText(t).width > gen) t = t.slice(0, -2) + '…'; ad[i] = t; });
-  const tarihAyri = !!s.tarih && c.measureText(ad.at(-1)).width + tw > gen;
-  const solN = ad.length + (tarihAyri ? 1 : 0), n = Math.max(solN, sag.l.length, 1);
-  return { ad, tarihAyri, sag, solN, n, h: SATIR + (n - 1) * SATIR_EK };
+  const ad = parcala(s.ad);
+  if (!altAlta && ad.length <= 1 && yan.l.length <= 1) {
+    const gen = tam - yan.w - (s.metin ? 3 * mm : 0);
+    if (c.measureText(ad[0] || '').width + (s.tarih ? tw + TARIH_ARA * mm : 0) <= gen)
+      return { yan: true, ad: [ad[0] || ''], sag: yan, n: 1, h: SATIR };
+  }
+  // alt alta
+  font(c, pt, mm, agir);
+  const adL = ad.flatMap(x => sar(c, x, tam)).map(t => { while (t.length > 1 && c.measureText(t).width > tam) t = t.slice(0, -2) + '…'; return t; });
+  const sag = sagDuzen(c, s, pt, mm, tam - (s.tarih ? tw + 3 * mm : 0));
+  const altN = Math.max(s.tarih ? 1 : 0, sag.l.length);
+  const n = Math.max(1, adL.length + altN);
+  return { yan: false, ad: adL, sag, altN, n, h: SATIR + (n - 1) * SATIR_EK };
 }
 
 /** Ölçü: satır sayısına ve başlığa göre kartın yüksekliği (mm) */
@@ -133,7 +153,10 @@ export function posetOlcu(a, c) {
   const baslikAlt = ust0 + satirlarB.length * bH * 1.04;
   const ust = a.ustNot ? baslikAlt + 1.8 : baslikAlt;
   const liste = ust + (a.ustNot ? 3.7 : 1.6);
-  const duzen = ((a.satirlar || []).length ? a.satirlar : [{}]).map(x => satirDuzen(cc, x, f, mm));
+  const liste0 = (a.satirlar || []).length ? a.satirlar : [{}];
+  let duzen = liste0.map(x => satirDuzen(cc, x, f, mm));
+  // bir satır bile sığmıyorsa hepsi alt alta: ad üstte, altında solda tarih, sağda kampanya; hizalar tek düze
+  if (duzen.some(d => !d.yan)) duzen = liste0.map(x => satirDuzen(cc, x, f, mm, true));
   const listeH = duzen.reduce((t, d) => t + d.h, 0);
   const altNot = liste + listeH + 1.3;
   const h = (a.altNot ? altNot + 2.05 : altNot - 1) + 13.5 + (a.telefon ? 2.3 : 0);
@@ -181,26 +204,37 @@ export async function cizPoset(a, canvas, olcek = 1) {
   satirlar.forEach((s, i) => {
     const D = O.duzen[i], y = yS * mm, by = y + 3.25 * mm; yS += D.h;
     c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke();
-    const pt = O.f ? 6.4 : 7.2, EK = SATIR_EK * mm;
-    // kampanya metni: satırları hücrenin dikey ortasında, sağa yaslı (tek satırda eskisiyle aynı yer)
-    const sy = y + (D.h / 2 + 3.25 - SATIR / 2) * mm;
-    c.textAlign = 'right';
-    D.sag.l.forEach((parca, j) => {
-      let x = R; const yy = sy + (j - (D.sag.l.length - 1) / 2) * EK;
-      for (const q of [...parca].reverse()) {
-        if (q.g) { font(c, pt - .6, mm); c.fillStyle = SOLUK; } else { font(c, pt, mm, 600); c.fillStyle = s.money ? KIRMIZI : SIYAH; }
-        yaz(c, q.t, x, yy, hale); x -= c.measureText(q.t).width;
-      }
-    });
-    c.textAlign = 'left';
-    // ad + tarih: hücreden kısaysa o da ortaya gelir
-    const ay = by + (D.n - D.solN) / 2 * EK;
-    font(c, pt, mm, O.f ? 500 : 400); c.fillStyle = SIYAH;
-    D.ad.forEach((t, j) => yaz(c, t, L, ay + j * EK, hale));
-    if (s.tarih) {
-      const sonY = ay + (D.ad.length - 1) * EK;
-      const x = D.tarihAyri ? L : L + c.measureText(D.ad.at(-1)).width + TARIH_ARA * mm;
-      font(c, 5.6, mm); c.fillStyle = SOLUK; yaz(c, s.tarih, x, D.tarihAyri ? sonY + EK : sonY, hale);
+    const pt = O.f ? 6.4 : 7.2, EK = SATIR_EK * mm, g = gectiMi(s);
+    // geçen kampanya: gri ve üstü çizili, müşteri kaçırdığını görsün
+    const cizik = (t, x, yy, sag, yukseklik) => {
+      if (!g || !t) return;
+      const w = c.measureText(t).width, x0 = sag ? x - w : x;
+      c.save(); c.strokeStyle = SOLUK; c.lineWidth = .2 * mm; c.beginPath();
+      c.moveTo(x0, yy - yukseklik * PT * mm * .32); c.lineTo(x0 + w, yy - yukseklik * PT * mm * .32); c.stroke(); c.restore();
+    };
+    const sagCiz = (yy0) => {
+      c.textAlign = 'right';
+      D.sag.l.forEach((parca, j) => {
+        let x = R; const yy = yy0 + j * EK;
+        for (const q of [...parca].reverse()) {
+          if (q.g) { font(c, pt - .6, mm); c.fillStyle = SOLUK; } else { font(c, pt, mm, 600); c.fillStyle = g ? SOLUK : s.money ? KIRMIZI : SIYAH; }
+          yaz(c, q.t, x, yy, hale); cizik(q.t, x, yy, true, q.g ? pt - .6 : pt); x -= c.measureText(q.t).width;
+        }
+      });
+      c.textAlign = 'left';
+    };
+    const adCiz = (t, yy) => { font(c, pt, mm, O.f ? 500 : 400); c.fillStyle = g ? SOLUK : SIYAH; yaz(c, t, L, yy, hale); cizik(t, L, yy, false, pt); };
+    const tarihCiz = (x, yy) => { if (!s.tarih) return; font(c, 5.6, mm); c.fillStyle = SOLUK; yaz(c, s.tarih, x, yy, hale); cizik(s.tarih, x, yy, false, 5.6); };
+    if (D.yan) {
+      sagCiz(by);
+      adCiz(D.ad[0], by);
+      font(c, pt, mm, O.f ? 500 : 400);
+      tarihCiz(L + c.measureText(D.ad[0]).width + TARIH_ARA * mm, by);
+    } else {
+      D.ad.forEach((t, j) => adCiz(t, by + j * EK));
+      const alt = by + D.ad.length * EK;
+      tarihCiz(L, alt);
+      sagCiz(alt);
     }
   });
   const son = (O.liste + O.listeH) * mm;

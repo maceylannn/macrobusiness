@@ -4,7 +4,7 @@ import { $, $$, esc, id, sayi, girdi, fiyat as fiyatYaz, altSayfa, altKapat, bil
 import { canvasPdf, sayfaJpeg, jpeglerPdf } from './pdf.js';
 import { ciz, TURLER, MARKA, BOYUT, KONSEPT, QR_KONSEPT, DUYURU_KONSEPT, DUYURU_SABLON, duyuruMetni, kosulMetni, tarihAraligi, etiketler, qrAdres, qrPng, KOSUL_ONERI, kartIcerik, hesap } from './afis_ciz.js';
 import { fotoKaydet, fotoSil, fotoResim } from './foto.js';
-import { POSET_KONSEPT, POSET_VARS, POSET_SABLON, posetOlcu, posetYaprak } from './poset_ciz.js';
+import { POSET_KONSEPT, POSET_VARS, POSET_SABLON, posetOlcu, posetYaprak, gectiMi } from './poset_ciz.js';
 import { maddeOzet } from './ayikla.js';
 import { kampanyaDurum } from './kampanya.js';
 import { afisPptx } from './pptx.js';
@@ -435,9 +435,12 @@ function duyuruFormHtml(a) {
     </form>`;
 }
 function posetSatirHtml(s, i) {
-  return `<div class="ps-satir" data-i="${i}"><div class="ps-ust"><input data-s="ad" value="${esc(s.ad || '')}" placeholder="Ürün" autocomplete="off"><button type="button" class="ikon-btn" data-ps-sil="${i}" aria-label="Satırı sil">${IKON.sil}</button></div>
-    <div class="ps-alt"><input data-s="tarih" value="${esc(s.tarih || '')}" placeholder="15 – 21 Ara" autocomplete="off"><input data-s="metin" value="${esc(s.metin || '')}" placeholder="%20 indirim" autocomplete="off">
-    <label class="ps-money ${s.money ? 'secili' : ''}"><input type="checkbox" data-s="money" ${s.money ? 'checked' : ''}>Money</label></div></div>`;
+  const g = gectiMi(s), elle = s.gecti === true || s.gecti === false ? ' data-elle="1"' : '';
+  return `<div class="ps-satir ${g ? 'gecti' : ''}" data-i="${i}"><div class="ps-ust"><textarea data-s="ad" rows="1" placeholder="Ürün / kampanya adı · Enter ile alt satır" autocomplete="off">${esc(s.ad || '')}</textarea><button type="button" class="ikon-btn" data-ps-sil="${i}" aria-label="Satırı sil">${IKON.sil}</button></div>
+    <div class="ps-alt"><input data-s="tarih" value="${esc(s.tarih || '')}" placeholder="15 – 21 Ara" autocomplete="off">
+    <label class="ps-money ${s.money ? 'secili' : ''}"><input type="checkbox" data-s="money" ${s.money ? 'checked' : ''}>Money</label>
+    <label class="ps-money ps-gecti ${g ? 'secili' : ''}" title="Tarihi geçen kampanya gri ve üstü çizili basılır"><input type="checkbox" data-s="gecti" ${g ? 'checked' : ''}${elle}>Geçti</label></div>
+    <textarea data-s="metin" rows="1" placeholder="Kampanya (ör. 2 al 1 Money iade) · Enter ile alt satır" autocomplete="off">${esc(s.metin || '')}</textarea></div>`;
 }
 function posetBilgi(a) {
   const O = posetOlcu(a), sut = Math.floor(190 / 85), sat = Math.floor(277 / O.h);
@@ -634,9 +637,16 @@ function editor(a, ek) {
       Object.assign(a, JSON.parse(JSON.stringify(x)));
       formCiz(); yenile(); bildir(x.satirlar && !a.foto ? 'Şablon dolduruldu · üstteki fotoğrafı seçin' : 'Şablon dolduruldu');
     };
-    const yeniden = () => { L.innerHTML = a.satirlar.map(posetSatirHtml).join(''); $('#ps-say').textContent = `${a.satirlar.length} satır · kart uzar`; yenile(); };
+    const yeniden = () => { L.innerHTML = a.satirlar.map(posetSatirHtml).join(''); $('#ps-say').textContent = `${a.satirlar.length} satır · kart uzar`; requestAnimationFrame(() => $$('#ps-liste textarea').forEach(boy)); yenile(); };
     L.onclick = e => { const b = e.target.closest('[data-ps-sil]'); if (!b) return; oku(); a.satirlar.splice(+b.dataset.psSil, 1); yeniden(); };
-    L.onchange = e => { if (e.target.dataset.s === 'money') e.target.closest('label').classList.toggle('secili', e.target.checked); };
+    L.onchange = e => {
+      const k = e.target.dataset.s;
+      if (k === 'money' || k === 'gecti') e.target.closest('label').classList.toggle('secili', e.target.checked);
+      if (k === 'gecti') { e.target.dataset.elle = '1'; e.target.closest('.ps-satir').classList.toggle('gecti', e.target.checked); }
+    };
+    const boy = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+    L.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') boy(e.target); });
+    requestAnimationFrame(() => $$('#ps-liste textarea').forEach(boy));
     $('#ps-ekle').onclick = () => { oku(); a.satirlar.push({ ad: '', tarih: '', metin: '', money: false }); yeniden(); $$('#ps-liste [data-s="ad"]').at(-1)?.focus(); };
     $('#ps-doldur').onclick = () => {
       const AYK = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -692,7 +702,7 @@ function editor(a, ek) {
       a[el.name] = el.type === 'checkbox' ? el.checked : ['fiyat', 'eskiFiyat', 'indirim', 'x', 'y', 'yuzde', 'rafFiyat'].includes(el.name) ? (sayi(el.value) ?? '') : el.type === 'range' ? +el.value : el.value;
     }
     if (a.tur === 'poset' && $('#ps-liste')) {
-      a.satirlar = $$('#ps-liste .ps-satir').map(x => ({ ad: $('[data-s=ad]', x).value, tarih: $('[data-s=tarih]', x).value, metin: $('[data-s=metin]', x).value, money: $('[data-s=money]', x).checked }));
+      a.satirlar = $$('#ps-liste .ps-satir').map(x => ({ ad: $('[data-s=ad]', x).value, tarih: $('[data-s=tarih]', x).value, metin: $('[data-s=metin]', x).value, money: $('[data-s=money]', x).checked, gecti: (g => (g.dataset.elle ? g.checked : undefined))($('[data-s=gecti]', x)) }));
       const b = $('#ps-bilgi'); if (b) b.innerHTML = posetBilgi(a);
     }
     if (a.qrGoster && !a.magaza) a.magaza = db().sablon?.magaza || 'Bornova Macrocenter';
