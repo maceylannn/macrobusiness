@@ -132,3 +132,10 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 ## v29: poşet kartı alt alta düzen ve geçen kampanyalar
 - Tüm satırlar sığarsa yan yana (eskisiyle piksel aynı); bir satır bile sığmazsa kartın TÜM satırları (`satirDuzen` → `yan: false`) alt alta: üstte ad tam genişlikte, altında solda gri tarih, sağda kampanya metni (gerekirse birkaç satır, sağa yaslı). Tarih hiç kaybolmaz. Ad ve kampanya metninde Enter ile elle satır sonu (editörde kendiliğinden büyüyen textarea).
 - Geçen kampanya (`gectiMi`): `s.gecti` elle verildiyse o, yoksa tarihteki son gün + ay adından (yıl dönümü düzeltmeli). Gri ve üstü çizili basılır, müşteri kaçırdığını görür. Editörde her satırda "Geçti" düğmesi (otomatik işaretlenir, dokununca elle).
+
+## v30 (yalnız deneme): Rehber — mail için doğru kişi (`deneme/js/rehber.js`, yol `rehber`)
+- Ana sayfa menüsünden açılır (alt 5 sekme değişmedi); giriş yapan herkes görür. Sekmeler: Kime yazayım? · Kurum şeması · Veri.
+- Kişi: ad, unvan, birim, bölge, üst (yönetici), e-posta, ek anahtar kelimeler. Seviye unvandan (`seviye`): Genel Müdür, GM Yardımcısı, Direktör = üst yönetim (kırmızı ▲, doğrudan mail riskli, öneriye girmez); Grup Müdürü siyah ◆.
+- Arama (`ara`): her kelime kişinin kendi kelimelerinde ya da (üst yönetim dışı) üstlerinin birim/bölge/etiketinde geçmeli; kelime eklendikçe daralır. To = eşleşen alt ağaçların tepesi (üst yönetimse bir alta iner), CC = To'nun zinciri grup müdürüne kadar, üst yönetim ayrı kutuda. Konu etiketi `[Pazarlama · Sebze · Kuzey]` kopyalanır.
+- Veri YALNIZCA cihazda (`macrobusiness.rehber`), yedeğe girmez. İçe alma: satır başına `Ad | Unvan | Birim | Bölge | Yöneticisi | e-posta | ek kelimeler` (sekme de olur). Depoya gerçek kişi/kurum bilgisi YAZILMAZ; örnek veri uydurmadır ("Örnek" adlı).
+- Mail gönderme yok; uygulama yalnız kopyalar.
