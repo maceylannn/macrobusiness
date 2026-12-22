@@ -3,6 +3,8 @@
 // Ürün görselleri data: URL olarak gelir (yer imi aracı), böylece tuval "kirlenmez" ve PDF/JPG alınabilir.
 
 import { fotoResim } from './foto.js';
+import { qrCiz } from './qr.js';
+import { qrAdres, MARKA } from './afis_ciz.js';
 
 const SIYAH = '#0F0F0F', GRI = '#505050', KIRMIZI = '#B5121B', ZEMIN = '#F4F4F5', CIZGI = '#E4E4E7';
 const HN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
@@ -32,7 +34,7 @@ export function resim(src) {
   if (!resimler.has(src)) resimler.set(src, new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
   return resimler.get(src);
 }
-const LOGO = new URL('../img/logo_beyaz.png', import.meta.url).href;
+const LOGO = new URL('../img/logo_beyaz.png', import.meta.url).href, LOGO_SIYAH = new URL('../img/logo_siyah.png', import.meta.url).href;
 
 /* ---------- kampanya türleri ---------- */
 export const VTUR = {
@@ -46,24 +48,32 @@ export const VTUR = {
 };
 /** Türden gelen hazır içerik: büyük yazı, alt yazı, kart etiketi, çip, açıklama (2 seçenek), İngilizce, yasal ek */
 export function icerik(a) {
+  const ic = icerikHam(a); if (!a.karisik) return ic;
+  // kampanya koşulu "farklı ürünler birlikte alınabilir" diyorsa "aynı üründen" yazılmaz
+  const x = Math.max(1, +a.x || 1), y = Math.max(1, +a.y || 1), p = +a.p || 0, dusuk = 'İndirim düşük fiyatlı üründe uygulanır.';
+  const ilk = { hediye: `${x} alana ${y} hediye.`, al_ode: `${x} al ${y} öde.`, ikinci: `2. üründe %${p} indirim.` }[a.kTur];
+  if (a.kTur === 'al_iade') return { ...ic, cipler: [ic.cip, 'Karışık alınabilir'] };
+  return ilk ? { ...ic, cip: 'Karışık alınabilir', ac: [`${ilk} Listedeki ürünleri karışık alabilirsiniz.`, `${ilk} ${dusuk}`], ek: `Farklı ürünler birlikte alınabilir. ${dusuk}` } : ic;
+}
+function icerikHam(a) {
   const x = Math.max(1, +a.x || 1), y = Math.max(1, +a.y || 1), p = Math.max(1, Math.min(99, +a.p || 0));
   switch (a.kTur) {
-    case 'hediye': return { b: `${x}+${y}`, alt: 'HEDİYE', etiket: `${x}+${y}`, cip: 'Aynı üründen',
+    case 'hediye': return { b: `${x}+${y}`, alt: 'HEDİYE', etiket: `${x}+${y} HEDİYE`, cip: 'Aynı üründen',
       ac: [`${x} alana ${y} hediye. Listedeki ürünlerden aynı üründen ${x + y} adet alın, ${y === 1 ? 'birini' : y + ' tanesini'} ödemeyin.`, `${x} alana ${y} hediye. Hediye ürün aynı üründür.`],
       en: `Buy ${x}, get ${y} free`, ek: 'Hediye ürün aynı üründür.' };
     case 'al_ode': return { b: `${x} AL`, alt: `${y} ÖDE`, etiket: `${x} AL ${y} ÖDE`, cip: 'Aynı üründen',
       ac: [`${x} al ${y} öde. Listedeki ürünlerden aynı üründen ${x} adet alın, ${y} adet ödeyin.`, `${x} al ${y} öde. ${x - y} ürün bizden.`],
       en: `Buy ${x}, pay for ${y}`, ek: 'Kampanya aynı üründe geçerlidir.' };
-    case 'al_iade': return { b: `${x} AL`, alt: `${y} İADE`, etiket: `${x} AL ${y} İADE`, cip: "Money'e özel", money: true,
+    case 'al_iade': return { b: `${x} AL`, alt: `${y} İADE`, etiket: `${x} AL ${y} İADE`, hucre: [`${x} AL ${y} İADE`, 'MONEY'], cip: "Money'e özel", money: true,
       ac: [`${x} al ${y} iade. ${x} adet alın, ${y} ürünün bedeli Money kartınıza yüklenir.`, `${x} al ${y} Money iade. Money kartınızı kasada okutmayı unutmayın.`],
       en: `Buy ${x}, get ${y} back as Money`, ek: 'İade tutarı Money kartınıza yüklenir.' };
-    case 'yuzde': return { b: `%${p}`, alt: 'İNDİRİM', etiket: `%${p}`, cip: 'Kasada',
+    case 'yuzde': return { b: `%${p}`, alt: 'İNDİRİM', etiket: `%${p} İNDİRİM`, cip: 'Kasada',
       ac: [`%${p} indirim. Listedeki ürünlerde indirim kasada uygulanır.`, `%${p} indirim. Tüm çeşitlerde geçerlidir.`],
       en: `${p}% off`, ek: 'İndirim kasada uygulanır.' };
-    case 'money': return { b: `%${p}`, alt: 'MONEY İADE', etiket: `%${p} MONEY`, cip: "Money'e özel", money: true,
-      ac: [`%${p} Money iade. Alışveriş tutarının %${p}'i Money kartınıza yüklenir.`, `%${p} Money iade. Money kartınızı kasada okutmayı unutmayın.`],
+    case 'money': return { b: `%${p}`, alt: 'MONEY İADE', etiket: `%${p} MONEY İADE`, hucre: [`%${p}`, 'MONEY İADE'], cip: "Money'e özel", money: true,
+      ac: [`%${p} Money iade. Ödediğiniz tutarın %${p} kadarı Money kartınıza yüklenir.`, `%${p} Money iade. Money kartınızı kasada okutmayı unutmayın.`],
       en: `${p}% back as Money`, ek: 'Money tutarı kartınıza yüklenir.' };
-    case 'ikinci': return { b: `%${p}`, alt: '2. ÜRÜNDE', etiket: `2.YE %${p}`, cip: 'Aynı üründen',
+    case 'ikinci': return { b: `%${p}`, alt: '2. ÜRÜNDE', etiket: `2. ÜRÜNDE %${p}`, cip: 'Aynı üründen',
       ac: [`2. üründe %${p} indirim. Aynı üründen 2 adet alın, ikincisi %${p} indirimli.`, `2. üründe %${p} indirim. İndirim düşük fiyatlı ürüne uygulanır.`],
       en: `${p}% off the 2nd item`, ek: 'İndirim ikinci ürüne uygulanır.' };
     default: return { b: buyuk(a.buyuk || 'KAMPANYA'), alt: buyuk(a.altYazi || ''), etiket: buyuk(a.etiket || a.buyuk || ''), cip: '', ac: [a.aciklama || '', ''], en: '', ek: '' };
@@ -83,7 +93,12 @@ export function yasalMetin(a) {
   if (b && s && b !== s) { const x = gun(b), y = gun(s); z = x.getMonth() === y.getMonth() ? ` ${iki(x.getDate())}-${iki(y.getDate())} ${AY[y.getMonth()]} tarihleri arasında` : ` ${iki(x.getDate())} ${AY[x.getMonth()]} - ${iki(y.getDate())} ${AY[y.getMonth()]} tarihleri arasında`; }
   else if (b || s) { const t = gun(b || s); z = ` ${iki(t.getDate())} ${AY[t.getMonth()]} tarih${b && s ? 'inde' : b ? 'inden itibaren' : 'ine kadar'}`; }
   const money = ic.money || a.money ? ' Money kart ile' : '';
-  return `Kampanya${z} Macrocenter mağazalarında${money}, listede yer alan ürünlerde geçerlidir. ${ic.ek ? ic.ek + ' ' : ''}Stoklarla sınırlıdır. Görseller temsilidir.`;
+  return `Kampanya${z} ${a.marka === 'macroonline' ? "Macro Online'da" : 'Macrocenter mağazalarında'}${money}, listede yer alan ürünlerde geçerlidir. ${ic.ek ? ic.ek + ' ' : ''}${(a.kosullar || []).map(k => k.replace(/\.?\s*$/, '. ')).join('')}Stoklarla sınırlıdır. Görseller temsilidir.`;
+}
+/** Kırmızı/sarı çipler: seçilmemişse kampanya türünden gelir; Money anahtarı kendi çipini ekler */
+export function ciplerOku(a) {
+  const ic = icerik(a), l = Array.isArray(a.cipler) ? a.cipler : a.cip !== undefined ? [a.cip] : ic.cipler || [ic.cip];
+  return [...new Set([...l, ...(a.money && !l.some(x => /money/i.test(x)) ? ["Money'e özel"] : [])].filter(x => x && x.trim()))];
 }
 /** Afişte kullanılacak son metinler (elle yazılan varsa o) */
 export function metinler(a) {
@@ -92,11 +107,11 @@ export function metinler(a) {
     b: oz ? ic.b : (a.buyuk || '').trim() ? buyuk(a.buyuk) : ic.b,
     alt: oz ? ic.alt : (a.altYazi || '').trim() ? buyuk(a.altYazi) : ic.alt,
     etiket: (a.etiket || '').trim() ? buyuk(a.etiket) : ic.etiket,
-    cip: a.cip === undefined ? ic.cip : a.cip,
+    cipler: [...(MARKA[a.marka] && !/^macro(center|online)$/.test(a.marka) ? [MARKA[a.marka]] : []), ...ciplerOku(a), ...(a.sezon ? [SEZON] : [])],
+    kose: (a.etiket || '').trim() ? [buyuk(a.etiket)] : ic.hucre || (ic.etiket ? [ic.etiket] : []),
     baslik: a.baslik || '',
     aciklama: (a.aciklama || '').trim() || ic.ac[Math.min(1, +a.acSecim || 0)] || '',
-    en: a.en === undefined ? ic.en : a.en,
-    serit: a.serit == null ? [...new Set(secili(a).map(u => markaBuyuk(u.marka)).filter(Boolean))].join(' · ') : a.serit,
+    en: a.ingilizce === false ? '' : (a.en || '').trim() || ic.en,
     tarih: ustTarih(a.bas, a.bit),
     yasal: yasalMetin(a),
   };
@@ -113,13 +128,6 @@ export function izgara(n) {
 }
 
 /* ---------- çizim yardımcıları ---------- */
-function aralikli(c, t, x, y, harf, hiza = 'left') {
-  let w = 0; for (const ch of t) w += c.measureText(ch).width + harf; w -= harf;
-  let cx = hiza === 'right' ? x - w : hiza === 'center' ? x - w / 2 : x;
-  for (const ch of t) { c.fillText(ch, cx, y); cx += c.measureText(ch).width + harf; }
-  return w;
-}
-const genislik = (c, t, harf) => { let w = 0; for (const ch of t) w += c.measureText(ch).width + harf; return w - harf; };
 function sar(c, t, maxW) {
   const out = [];
   for (const par of String(t).split('\n')) {
@@ -130,125 +138,218 @@ function sar(c, t, maxW) {
   return out;
 }
 function kisalt(c, t, maxW) { if (c.measureText(t).width <= maxW) return t; let s = t; while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s.trimEnd() + '…'; }
-function sigdir(c, t, maxW, maxPx, agirlik = 900, min = 10) {
-  let px = maxPx; for (; px > min; px *= .96) { c.font = `${agirlik} ${px}px ${RC}`; if (c.measureText(t).width <= maxW) break; }
-  return px;
+/* ---------- tasarımlar ---------- */
+export const VTASARIM = {
+  duzen: { ad: 'Siyah bant', alt: 'Teklif solda, kırmızı çipler ve başlık sağda' },
+  satir: { ad: 'Tek satır', alt: 'Beyaz zemin, teklif boydan boya' },
+  sari: { ad: 'Sarı', alt: 'Siyah bant, reyon etiketi sarısı çip ve köşeler' },
+};
+export const tasarim = a => (VTASARIM[a.tasarim] ? a.tasarim : 'duzen');
+/** Köşe etiketi kapatılabilir; "Tek satır"da baştan kapalıdır */
+export const koseVar = a => (a.kose === undefined ? tasarim(a) !== 'satir' : !!a.kose);
+export const VBOYUT = { A3: [297, 420], A4: [210, 297], A5: [148, 210], A6: [105, 148] };
+const SARI = '#FFD60A', YESIL = '#1F5B3F';
+const NOKTALI = /[ÖÜİĞ]/;
+
+/** Yazı katmanı: normalde tuvale yazar; PowerPoint için yazıları listeye alır (düzenlenebilir kalsın diye) */
+function yazici(c, kayit) {
+  const olc = (t, harf = 0) => { let w = 0; if (!harf) return c.measureText(t).width; for (const ch of t) w += c.measureText(ch).width + harf; return w - harf; };
+  return {
+    olc,
+    yaz(t, x, y, { harf = 0, hiza = 'left' } = {}) {
+      t = String(t); const w = olc(t, harf), sol = hiza === 'right' ? x - w : hiza === 'center' ? x - w / 2 : x;
+      if (kayit) { if (t.trim()) kayit.push({ t, font: c.font, renk: c.fillStyle, sol, y, w, harf, hiza, m: [1, 0, 0, 1, 0, 0] }); return w; }
+      if (!harf) c.fillText(t, sol, y); else { let cx = sol; for (const ch of t) { c.fillText(ch, cx, y); cx += c.measureText(ch).width + harf; } }
+      return w;
+    },
+  };
+}
+/** Teklifin parçaları: "3 AL" + "2 ÖDE" → sayı ve kelime ayrı; ötekiler satır satır */
+function parcalar(a, M) {
+  const s = [M.b, M.alt].map(t => t.trim()).filter(Boolean);
+  if (a.kTur === 'ikinci' && !(a.buyuk || '').trim() && !(a.altYazi || '').trim()) s.reverse();
+  const cift = s.length === 2 && s.every(t => /^\d+ \S+$/.test(t));
+  return { cift, s: cift ? s.map(t => t.split(' ')) : s };
+}
+const KAP = .711;                       // büyük harf yüksekliği / punto
+const F = px => `900 ${px}px ${RC}`;
+/** İki satırlı blok: çiftlerde satırlar aynı punto, ötekilerde satırlar aynı genişlik */
+function blokOlc(c, p, w, mak) {
+  c.font = F(100); const g = t => c.measureText(t).width / 100;
+  if (p.cift) {
+    const k0 = Math.max(...p.s.map(x => g(x[0]))), k1 = Math.max(...p.s.map(x => g(x[1])));
+    const px = Math.min(w / (k0 + .17 + k1), mak);
+    return { w: px * (k0 + .17 + k1), h: px * (KAP * 2 + .3), satir: p.s.map((x, i) => ({ px, y: px * (KAP + i * (KAP + .3)), par: [[x[0], 0], [x[1], px * (k0 + .17)]] })) };
+  }
+  const satir = []; let y = 0;
+  p.s.forEach((t, i) => { const px = Math.min(w / g(t), mak); if (i) y += px * (NOKTALI.test(t) || /[ŞÇ]/.test(p.s[i - 1]) ? .3 : .18); y += px * KAP; satir.push({ px, y, par: [[t, 0]] }); });
+  return { w: Math.max(0, ...satir.map(s => c.measureText(s.par[0][0]).width / 100 * s.px)), h: y, satir };
+}
+/** Tek satır: bütün parçalar aynı punto */
+function satirOlc(c, p, w, mak) {
+  c.font = F(100); const g = t => c.measureText(t).width / 100, par = []; let x = 0;
+  p.s.forEach((s, i) => { if (i) x += .3; (p.cift ? s : [s]).forEach((t, j) => { if (j) x += .17; par.push([t, x]); x += g(t); }); });
+  const px = Math.min(w / (x || 1), mak);
+  return { w: px * x, h: px * KAP, satir: [{ px, y: px * KAP, par: par.map(([t, q]) => [t, q * px]) }] };
+}
+/** Çipler: sığmayan alt satıra geçer */
+function cipOlc(c, Y, L, w, mm) {
+  let k = 1, sat;
+  for (let d = 0; d < 6; d++, k *= .9) {
+    const px = 3.5 * mm * k; c.font = `700 ${px}px ${HN}`; sat = [[]]; let x = 0;
+    for (const t of L) { const b = buyuk(t), cw = Y.olc(b, .3 * mm * k) + 6 * mm * k; if (x && x + cw > w) { sat.push([]); x = 0; } sat.at(-1).push({ t: b, x, w: cw, sezon: t === SEZON }); x += cw + 2 * mm * k; }
+    if (sat.length <= 2 && sat.flat().every(q => q.w <= w)) break;
+  }
+  if (!L.length) return { h: 0, w: 0, sat: [], k };
+  const h = 7.4 * mm * k, ara = 2 * mm * k;
+  return { h: sat.length * h + (sat.length - 1) * ara, w: Math.max(...sat.map(s => s.at(-1).x + s.at(-1).w)), sat, k, ch: h, ara };
+}
+export const SEZON = 'Yeni yıl';
+function cipCiz(c, Y, K, x, y, mm, sari) {
+  K.sat.forEach((s, i) => s.forEach(q => {
+    const yy = y + i * (K.ch + K.ara);
+    c.fillStyle = q.sezon ? YESIL : sari ? SARI : KIRMIZI; c.fillRect(x + q.x, yy, q.w, K.ch);
+    c.font = `700 ${3.5 * mm * K.k}px ${HN}`; c.fillStyle = sari && !q.sezon ? SIYAH : '#fff';
+    Y.yaz(q.t, x + q.x + 3 * mm * K.k, yy + K.ch * .67, { harf: .3 * mm * K.k });
+  }));
+}
+/** Başlık: verilen genişliğe en çok `mak` satır */
+function baslikOlc(c, t, w, px, mak) {
+  if (!t.trim()) return { px, s: [], h: 0 };
+  let s; for (let d = 0; d < 45; d++, px *= .96) { c.font = F(px); s = sar(c, buyuk(t), w); if (s.length <= mak && s.every(q => c.measureText(q).width <= w)) break; }
+  return { px, s, h: (s.length - 1) * px * 1.1 + px * .8 };
+}
+/** Açıklama: ilk cümle kalın */
+function aciklamaCiz(c, Y, t, sat, x, y, px, koyu, acik) {
+  const n = t.search(/\D\. /) + 1; let kalan = n > 0 ? n + 1 : /\.$/.test(t) ? t.length : 0;
+  for (const s of sat) {
+    y += px * 1.4; let cx = x; const k = s.slice(0, Math.max(0, kalan)), r = s.slice(k.length).trim();
+    if (k) { c.font = `700 ${px}px ${HN}`; c.fillStyle = koyu; Y.yaz(k, cx, y - px * .3); cx += c.measureText(k + ' ').width; }
+    if (r) { c.font = `400 ${px}px ${HN}`; c.fillStyle = acik; Y.yaz(r, cx, y - px * .3); }
+    kalan -= s.length + 1;
+  }
+}
+async function logoCiz(c, a, x, y, h, beyaz) {
+  const im = await resim(a.marka === 'macroonline' ? new URL('../img/macroonline_siyah.png', import.meta.url).href : beyaz ? LOGO : LOGO_SIYAH);
+  if (!im) return;
+  const w = h * im.width / im.height;
+  if (a.marka !== 'macroonline' || !beyaz) { c.drawImage(im, x, y, w, h); return; }
+  const t = document.createElement('canvas'); t.width = Math.ceil(w); t.height = Math.ceil(h); const k = t.getContext('2d');
+  k.drawImage(im, 0, 0, w, h); k.globalCompositeOperation = 'source-in'; k.fillStyle = '#fff'; k.fillRect(0, 0, t.width, t.height); c.drawImage(t, x, y);
+}
+/** Köşe etiketi: tek hücre ya da Money kampanyalarında iki hücre (%25 | MONEY İADE) */
+function koseOlc(c, H, px, enCok) {
+  let g; for (let d = 0; d < 40; d++, px *= .95) { c.font = F(px); g = H.map((t, i) => { c.font = F(i ? px * .8 : px); return c.measureText(t).width + px * (i ? .75 : .9); }); if (g.reduce((x, y) => x + y, 0) <= enCok) break; }
+  return { px, g, w: g.reduce((x, y) => x + y, 0), h: px * 1.55 };
+}
+function koseCiz(c, Y, H, K, sag, y, sari) {
+  let x = sag - K.w;
+  H.forEach((t, i) => {
+    const px = i ? K.px * .8 : K.px;
+    c.fillStyle = i ? (sari ? SIYAH : KIRMIZI) : sari ? SARI : SIYAH; c.fillRect(x, y, K.g[i] + (i < H.length - 1 ? .5 : 0), K.h);
+    c.font = F(px); c.fillStyle = sari && !i ? SIYAH : '#fff'; Y.yaz(t, x + K.g[i] / 2, y + K.h / 2 + px * KAP / 2, { hiza: 'center' });
+    x += K.g[i];
+  });
 }
 
-/** Ana çizim. Tuval A4 (200 dpi × ölçek). */
-export async function cizVitrin(a, canvas, olcek = 1) {
+/** Ana çizim (200 dpi × ölçek; a.boyut A3–A6). kayit verilirse yazılar çizilmez, listeye yazılır (PPT). */
+export async function cizVitrin(a, canvas, olcek = 1, kayit = null) {
   await fontYukle();
-  const W = Math.round(1654 * olcek), H = Math.round(2339 * olcek), mm = W / 210;
-  canvas.width = W; canvas.height = H;
-  const c = canvas.getContext('2d'), M = metinler(a);
+  const [mmW, mmH] = VBOYUT[a.boyut] || VBOYUT.A4;
+  const W = Math.round(mmW / 25.4 * 200 * olcek), H = Math.round(W * 297 / 210), mm = W / 210;
+  // önce görünmeyen tuvale çizilir: üst üste gelen çizimler birbirine karışmasın
+  const tv = document.createElement('canvas'); tv.width = W; tv.height = H;
+  const c = tv.getContext('2d'), Y = yazici(c, kayit), M = metinler(a), T = tasarim(a), sari = T === 'sari', X0 = 12 * mm, X1 = W - 12 * mm, G = X1 - X0;
   c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
-  const X0 = 12 * mm, X1 = W - 12 * mm;
-
-  // --- sol blok ölçüsü (büyük yazı + alt yazı)
-  const bigPx = sigdir(c, M.b, 82 * mm, 45 * mm), bigW = (c.font = `900 ${bigPx}px ${RC}`, c.measureText(M.b).width);
-  const altPx = M.alt ? sigdir(c, M.alt, Math.max(bigW, 50 * mm), 14 * mm) : 0, altW = M.alt ? (c.font = `900 ${altPx}px ${RC}`, c.measureText(M.alt).width) : 0;
-  const solW = Math.min(82 * mm, Math.max(bigW, altW)), solH = bigPx * .74 + (M.alt ? 4 * mm + altPx * .74 : 0);
-  // --- sağ blok
-  const sx = X0 + solW + 9 * mm, sW = X1 - sx;
-  const cipH = M.cip ? 6.8 * mm : 0;
-  let bPx = 16.2 * mm, bSat = [];
-  for (; bPx > 7 * mm; bPx *= .95) { c.font = `900 ${bPx}px ${RC}`; bSat = sar(c, buyuk(M.baslik), sW); if (bSat.length <= 3 && bSat.every(s => c.measureText(s).width <= sW)) break; }
-  if (!M.baslik.trim()) bSat = [];
-  const acPx = 4.4 * mm; c.font = `400 ${acPx}px ${HN}`; const acSat = M.aciklama ? sar(c, M.aciklama, sW).slice(0, 4) : [];
-  const sagH = (cipH ? cipH + 5 * mm : 0) + (bSat.length ? bSat.length * bPx * .92 + 3 * mm : 0) + acSat.length * acPx * 1.35 + (M.en ? 3 * mm + 3.6 * mm : 0);
-  const heroY = 30.2 * mm, heroH = Math.max(solH, sagH), bandH = heroY + heroH + 9 * mm;
-
-  // --- siyah bant
-  c.fillStyle = SIYAH; c.fillRect(0, 0, W, bandH);
-  const logo = await resim(LOGO);
-  if (logo) { const lh = 7.2 * mm; c.drawImage(logo, X0, 11 * mm, lh * logo.width / logo.height, lh); }
-  if (M.tarih) { c.fillStyle = '#fff'; c.font = `700 ${4.6 * mm}px ${RC}`; aralikli(c, M.tarih, X1, 11 * mm + 6.2 * mm, 1.45 * mm, 'right'); }
-  c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(X0, 23.2 * mm, X1 - X0, .3 * mm);
-  // sol
-  let y = heroY + (heroH - solH) / 2 + bigPx * .74;
-  c.fillStyle = '#fff'; c.font = `900 ${bigPx}px ${RC}`; c.fillText(M.b, X0, y);
-  if (M.alt) { c.font = `900 ${altPx}px ${RC}`; c.fillText(M.alt, X0, y + 4 * mm + altPx * .74); }
-  // sağ
-  y = heroY + (heroH - sagH) / 2;
-  if (cipH) {
-    c.font = `700 ${3.2 * mm}px ${HN}`; const t = buyuk(M.cip), tw = genislik(c, t, .7 * mm);
-    c.fillStyle = KIRMIZI; c.fillRect(sx, y, tw + 6.8 * mm, cipH); c.fillStyle = '#fff'; aralikli(c, t, sx + 3.4 * mm, y + cipH * .68, .7 * mm);
-    y += cipH + 5 * mm;
+  const P = parcalar(a, M);
+  let ustSon;
+  const enSat = M.en ? 5.6 * mm : 0;
+  if (T !== 'satir') {
+    const L = blokOlc(c, P, 76 * mm, 46 * mm / KAP), sx = X0 + Math.max(L.w, 40 * mm) + 11 * mm, sw = X1 - sx;
+    const K = cipOlc(c, Y, M.cipler, sw, mm), B = baslikOlc(c, M.baslik, sw, 15 * mm, 3), ap = 4.1 * mm;
+    c.font = `400 ${ap}px ${HN}`; const as = M.aciklama ? sar(c, M.aciklama, sw).slice(0, 4) : [];
+    const sagH = K.h + (K.h && B.h ? 5 * mm : 0) + B.h + (as.length ? 3.5 * mm + as.length * ap * 1.4 : 0) + enSat;
+    const y0 = 33.5 * mm, h = Math.max(L.h, sagH);
+    ustSon = y0 + h + 11 * mm;
+    c.fillStyle = SIYAH; c.fillRect(0, 0, W, ustSon);
+    await logoCiz(c, a, X0, 11 * mm, 7 * mm, true);
+    c.fillStyle = '#fff'; c.font = `700 ${5.6 * mm}px ${RC}`; if (M.tarih) Y.yaz(M.tarih, X1, 16.5 * mm, { harf: .35 * mm, hiza: 'right' });
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(X0, 23.5 * mm, G, .3 * mm);
+    c.fillStyle = '#fff'; for (const s of L.satir) { c.font = F(s.px); for (const [t, x] of s.par) Y.yaz(t, X0 + x, y0 + (h - L.h) / 2 + s.y); }
+    let y = y0 + (h - sagH) / 2;
+    if (K.h) { cipCiz(c, Y, K, sx, y, mm, sari); y += K.h + (B.h ? 5 * mm : 0); }
+    c.fillStyle = '#fff'; c.font = F(B.px); B.s.forEach((s, i) => Y.yaz(s, sx, y + B.px * .76 + i * B.px * 1.1)); y += B.h;
+    if (as.length) { y += 3.5 * mm; aciklamaCiz(c, Y, M.aciklama, as, sx, y, ap, '#fff', '#D9D9DC'); y += as.length * ap * 1.4; }
+    if (M.en) { c.font = `400 ${3.4 * mm}px ${HN}`; c.fillStyle = '#9A9AA0'; Y.yaz(M.en, sx, y + 4.6 * mm); }
+  } else {
+    await logoCiz(c, a, X0, 11 * mm, 7 * mm, false);
+    c.fillStyle = SIYAH; c.font = `700 ${5.6 * mm}px ${RC}`; if (M.tarih) Y.yaz(M.tarih, X1, 16.5 * mm, { harf: .35 * mm, hiza: 'right' });
+    c.fillRect(X0, 23 * mm, G, 1.2 * mm);
+    const L = satirOlc(c, P, G, 36 * mm / KAP); let y = 37 * mm;
+    for (const s of L.satir) { c.font = F(s.px); for (const [t, x] of s.par) Y.yaz(t, X0 + x, y + s.y); }
+    y += L.h + 8.5 * mm;
+    const sw = 90 * mm, sx = X1 - sw, K = cipOlc(c, Y, M.cipler, sw, mm), B = baslikOlc(c, M.baslik, G - sw - 7 * mm, 9.6 * mm, 3), ap = 3.7 * mm;
+    c.font = `400 ${ap}px ${HN}`; const as = M.aciklama ? sar(c, M.aciklama, sw).slice(0, 4) : [];
+    c.fillStyle = SIYAH; c.font = F(B.px); B.s.forEach((s, i) => Y.yaz(s, X0, y + B.px * .76 + i * B.px * 1.1));
+    let sy = y; if (K.h) { cipCiz(c, Y, K, sx, sy, mm, false); sy += K.h + 2.5 * mm; }
+    aciklamaCiz(c, Y, M.aciklama, as, sx, sy, ap, SIYAH, SIYAH); sy += as.length * ap * 1.4;
+    if (M.en) { c.font = `400 ${3.2 * mm}px ${HN}`; c.fillStyle = GRI; Y.yaz(M.en, sx, sy + 4.2 * mm); sy += enSat; }
+    ustSon = Math.max(y + B.h, sy) + 7 * mm;
+    c.fillStyle = SIYAH; c.fillRect(X0, ustSon, G, .3 * mm);
   }
-  c.fillStyle = '#fff'; c.font = `900 ${bPx}px ${RC}`;
-  for (const s of bSat) { y += bPx * .92; c.fillText(s, sx, y - bPx * .12); }
-  if (bSat.length) y += 3 * mm;
-  // açıklama: ilk cümle kalın beyaz, gerisi açık gri
-  const nokta = M.aciklama.indexOf('. '), kalin = nokta > 0 ? M.aciklama.slice(0, nokta + 1) : '';
-  let kalan = kalin.length;
-  for (const s of acSat) {
-    y += acPx * 1.35; let x = sx;
-    if (kalan > 0) { const k = s.slice(0, kalan); c.font = `700 ${acPx}px ${HN}`; c.fillStyle = '#fff'; c.fillText(k, x, y - acPx * .3); x += c.measureText(k + ' ').width; const r = s.slice(kalan).trim(); kalan -= s.length + 1; c.font = `400 ${acPx}px ${HN}`; c.fillStyle = '#D9D9DC'; if (r) c.fillText(r, x, y - acPx * .3); }
-    else { c.font = `400 ${acPx}px ${HN}`; c.fillStyle = '#D9D9DC'; c.fillText(s, x, y - acPx * .3); }
+  // --- isteğe bağlı şerit (elle yazılınca)
+  if ((a.serit || '').trim()) {
+    const h = 10 * mm; if (T !== 'satir') { c.fillStyle = ZEMIN; c.fillRect(0, ustSon, W, h); }
+    c.font = `700 ${3.1 * mm}px ${HN}`; c.fillStyle = SIYAH; Y.yaz(kisalt(c, buyuk(a.serit), G * .8), T === 'satir' ? X0 : W / 2, ustSon + h * .62, { harf: .5 * mm, hiza: T === 'satir' ? 'left' : 'center' });
+    ustSon += h; if (T === 'satir') { c.fillStyle = CIZGI; c.fillRect(X0, ustSon, G, .3 * mm); }
   }
-  if (M.en) { y += 3 * mm + 3.6 * mm; c.font = `400 ${3.6 * mm}px ${HN}`; c.fillStyle = '#9A9AA0'; c.fillText(M.en, sx, y - 1 * mm); }
 
-  // --- şerit
-  const sY = bandH, sH = 12 * mm;
-  c.fillStyle = ZEMIN; c.fillRect(0, sY, W, sH);
-  c.font = `600 ${3 * mm}px ${HN}`; c.fillStyle = GRI; aralikli(c, 'KAMPANYALI ÜRÜNLER', X0, sY + sH * .62, .6 * mm);
-  if (M.serit) { c.font = `700 ${3 * mm}px ${HN}`; c.fillStyle = SIYAH; aralikli(c, kisalt(c, buyuk(M.serit), X1 - X0 - 70 * mm), X1, sY + sH * .62, .6 * mm, 'right'); }
+  // --- alt bilgi
+  const qr = a.qrGoster ? 19 * mm : 0, yPx = 2.55 * mm;
+  c.font = `400 ${yPx}px ${HN}`; const ySat = sar(c, M.yasal, G - 64 * mm - (qr ? qr + 4 * mm : 0)).slice(0, 7);
+  const fH = Math.max(ySat.length * yPx * 1.42, qr, 4 * mm), fUst = H - 9 * mm - fH - 3.5 * mm, fAlt = H - 9 * mm;
+  c.fillStyle = SIYAH; c.fillRect(X0, fUst, G, .3 * mm);
+  c.font = `400 ${yPx}px ${HN}`; c.fillStyle = GRI; ySat.forEach((s, i) => Y.yaz(s, X0, fAlt - (ySat.length - 1 - i) * yPx * 1.42 - yPx * .3));
+  const iSag = qr ? X1 - qr - 4 * mm : X1;
+  { const h = .75 * mm, t = ['KAMPANYA', '▲', 'MACROCENTER'], y = fAlt - yPx * .3; let x = iSag; c.font = F(3.5 * mm);
+    c.fillStyle = SIYAH; x -= Y.yaz(t[2], x, y, { harf: h, hiza: 'right' }) + 2 * mm;
+    c.fillStyle = sari ? SIYAH : KIRMIZI; c.beginPath(); c.moveTo(x - 1.7 * mm, y - 2.7 * mm); c.lineTo(x, y); c.lineTo(x - 3.4 * mm, y); c.closePath(); c.fill(); x -= 5.4 * mm;
+    c.fillStyle = SIYAH; Y.yaz(t[0], x, y, { harf: h, hiza: 'right' }); }
+  if (qr) {
+    qrCiz(c, qrAdres(a), X1 - qr, fAlt - qr, qr);
+    if (!(a.qrLink || '').trim()) { c.font = `600 ${2.6 * mm}px ${HN}`; c.fillStyle = GRI; Y.yaz('Online sipariş için okutun', iSag, fAlt - 6 * mm, { hiza: 'right' }); }
+  }
 
-  // --- alt bilgi (önce ölç, ızgara arada kalan alana)
-  const yPx = 2.7 * mm; c.font = `400 ${yPx}px ${HN}`; const ySat = sar(c, M.yasal, X1 - X0 - 62 * mm).slice(0, 4);
-  const fH = ySat.length * yPx * 1.45, fUst = H - 9 * mm - fH - 4 * mm;
-  c.fillStyle = SIYAH; c.fillRect(X0, fUst, X1 - X0, .3 * mm);
-  c.fillStyle = GRI; ySat.forEach((s, i) => c.fillText(s, X0, fUst + 4 * mm + (i + .8) * yPx * 1.45));
-  c.font = `900 ${3.5 * mm}px ${RC}`; c.fillStyle = SIYAH;
-  const sagT = 'MACROCENTER', sagW = genislik(c, sagT, .84 * mm), ucW = genislik(c, ' ▲ ', .84 * mm);
-  const by = fUst + 4 * mm + fH - yPx * .4;
-  aralikli(c, sagT, X1, by, .84 * mm, 'right');
-  c.fillStyle = KIRMIZI; aralikli(c, ' ▲ ', X1 - sagW, by, .84 * mm, 'right'); c.fillStyle = SIYAH;
-  aralikli(c, 'KAMPANYA', X1 - sagW - ucW, by, .84 * mm, 'right');
-
-  // --- ürün ızgarası
-  const U = secili(a), n = U.length;
-  const gY0 = sY + sH + 5 * mm, gY1 = fUst - 5 * mm, gap = 4 * mm;
-  if (!n) { c.fillStyle = '#B6B7BB'; c.font = `500 ${5 * mm}px ${HN}`; c.textAlign = 'center'; c.fillText('Ürün eklenmedi', W / 2, (gY0 + gY1) / 2); c.textAlign = 'left'; return { W, H, mmW: 210, mmH: 297 }; }
-  const [kol, sat] = izgara(n);
-  const cw = (X1 - X0 - gap * (kol - 1)) / kol;
-  let ch = (gY1 - gY0 - gap * (sat - 1)) / sat;
-  ch = Math.min(ch, cw * 1.45);
-  const blokH = ch * sat + gap * (sat - 1), oy = gY0 + (gY1 - gY0 - blokH) / 2;
-  const f = Math.max(.85, Math.min(1.9, cw / (44 * mm)));
-  const etiket = M.etiket;
-  const f0 = f, pA = 3.5 * mm * Math.min(f0, 1.4), aPx0 = 3.45 * mm * f0;
-  c.font = `600 ${aPx0}px ${HN}`;
-  const adTum = U.map(u => sar(c, u.ad || '', cw - 2 * pA)), adSat = adTum.map(x => x.slice(0, 2));
-  const ikiSatir = adSat.some(x => x.length > 1);
-  for (let i = 0; i < n; i++) {
-    const u = U[i], cx = X0 + (i % kol) * (cw + gap), cy = oy + Math.floor(i / kol) * (ch + gap);
-    // son satır eksikse ortala
-    const sondaki = n - Math.floor(i / kol) * kol, satirda = Math.min(kol, sondaki);
-    const kx = satirda < kol ? cx + (kol - satirda) * (cw + gap) / 2 : cx;
-    c.strokeStyle = CIZGI; c.lineWidth = .3 * mm; c.strokeRect(kx + .15 * mm, cy + .15 * mm, cw - .3 * mm, ch - .3 * mm);
-    const p = 3.5 * mm * Math.min(f, 1.4), mPx = 2.55 * mm * f, aPx = 3.45 * mm * f, gPx = 3.15 * mm * f;
-    const adN = ikiSatir ? 2 : 1;
-    const metinH = mPx * 1.5 + aPx * 1.3 * adN + gPx * 1.35 + p * .4;
-    // görsel
-    const im = await resim(u.g);
-    if (im) {
-      const bx = kx + p, bw = cw - 2 * p, byy = cy + p * .8, bh = ch - metinH - p * 1.2;
-      const s = Math.min(bw / im.width, bh / im.height), iw = im.width * s, ih = im.height * s;
-      c.save(); c.globalCompositeOperation = 'multiply'; c.drawImage(im, bx + (bw - iw) / 2, byy + (bh - ih) / 2, iw, ih); c.restore();
-    }
-    // yazılar
-    const sat = adSat[i], son = adTum[i].length > 2;
-    let ty = cy + ch - p - (u.gr ? gPx * 1.35 : 0) - aPx * 1.3 * sat.length - mPx * .5;
-    c.fillStyle = GRI; c.font = `600 ${mPx}px ${HN}`; aralikli(c, kisalt(c, markaBuyuk(u.marka), cw - 2 * p), kx + p, ty, mPx * .2);
-    c.fillStyle = SIYAH; c.font = `600 ${aPx}px ${HN}`;
-    sat.forEach((x, j) => { ty += aPx * 1.3; c.fillText(j === sat.length - 1 && son ? kisalt(c, x + ' …', cw - 2 * p) : x, kx + p, ty); });
-    if (u.gr) { ty += gPx * 1.35; c.fillStyle = GRI; c.font = `400 ${gPx}px ${HN}`; c.fillText(u.gr, kx + p, ty); }
-    // köşe etiketi
-    if (etiket) {
-      const ePx = 4.6 * mm * Math.min(f, 1.5); c.font = `900 ${ePx}px ${RC}`; const ew = c.measureText(etiket).width + ePx * .9, eh = ePx * 1.35;
-      c.fillStyle = SIYAH; c.fillRect(kx + cw - ew, cy, ew, eh); c.fillStyle = '#fff'; c.fillText(etiket, kx + cw - ew + ePx * .45, cy + eh * .76);
+  // --- ürünler
+  const U = secili(a), n = U.length, hucreli = T === 'satir';
+  const gY0 = ustSon + (hucreli ? .3 * mm : 7 * mm), gY1 = fUst - (hucreli ? 4 : 6) * mm;
+  if (!n) { c.fillStyle = '#B6B7BB'; c.font = `500 ${5 * mm}px ${HN}`; Y.yaz('Ürün eklenmedi', W / 2, (gY0 + gY1) / 2, { hiza: 'center' }); }
+  else {
+    const [kol, sat] = izgara(n), gap = hucreli ? 0 : 4 * mm, cw = (G - gap * (kol - 1)) / kol;
+    let ch = (gY1 - gY0 - gap * (sat - 1)) / sat; if (!hucreli) ch = Math.min(ch, cw * (n <= 3 ? 2 : 1.45));
+    const oy = hucreli ? gY0 : gY0 + (gY1 - gY0 - ch * sat - gap * (sat - 1)) / 2;
+    // yazı boyu karta göre; kart kısaysa görsele yer kalsın diye küçülür
+    const f = Math.max(.8, Math.min(1.9, cw / (43.5 * mm), ch / (44 * mm))), p = 3 * mm * Math.min(f, 1.4);
+    const mPx = 2.35 * mm * f, aPx = 3.35 * mm * f, gPx = 2.9 * mm * f;
+    c.font = `700 ${aPx}px ${HN}`; const ad = U.map(u => sar(c, u.ad || '', cw - 2 * p)), iki = Math.max(...ad.map(x => Math.min(2, x.length))), gr = U.some(u => u.gr);
+    const metinH = mPx * 1.5 + aPx * 1.22 * iki + (gr ? gPx * 1.35 : 0);
+    const kose = koseVar(a) && M.kose.length ? koseOlc(c, M.kose, 4.1 * mm * Math.min(f, 1.5), cw * .94) : null;
+    for (let i = 0; i < n; i++) {
+      const u = U[i], s = Math.floor(i / kol), k = i % kol, satirda = Math.min(kol, n - s * kol);
+      const x = X0 + k * (cw + gap) + (satirda < kol && !hucreli ? (kol - satirda) * (cw + gap) / 2 : 0), y = oy + s * (ch + gap);
+      if (hucreli) {
+        c.fillStyle = CIZGI; if (k < kol - 1 && k < satirda - 1) c.fillRect(x + cw - .15 * mm, y, .3 * mm, ch); if (s < sat - 1) c.fillRect(x, y + ch - .15 * mm, cw, .3 * mm);
+      } else { c.strokeStyle = CIZGI; c.lineWidth = .3 * mm; c.strokeRect(x + .15 * mm, y + .15 * mm, cw - .3 * mm, ch - .3 * mm); }
+      const tx = hucreli && k === 0 ? x : x + p, tw = x + cw - p - tx, metinY = y + ch - p * .9 - metinH;
+      const im = await resim(u.g), gUst = y + (kose ? kose.h + 1.6 * mm : p * 1.2), gh = metinY - 2 * mm - gUst;
+      if (im && gh > 0) { const o = Math.min(tw / im.width, gh / im.height), iw = im.width * o, ih = im.height * o; c.save(); c.globalCompositeOperation = 'multiply'; c.drawImage(im, tx + (tw - iw) / 2, gUst + (gh - ih) / 2, iw, ih); c.restore(); }
+      let ty = metinY + mPx; c.fillStyle = GRI; c.font = `600 ${mPx}px ${HN}`; Y.yaz(kisalt(c, markaBuyuk(u.marka), tw * .86), tx, ty, { harf: mPx * .15 });
+      ty += mPx * .5; c.fillStyle = SIYAH; c.font = `700 ${aPx}px ${HN}`;
+      ad[i].slice(0, 2).forEach((t, j) => { ty += aPx * 1.22; Y.yaz(j === 1 && ad[i].length > 2 ? kisalt(c, t + ' …', tw) : t, tx, ty - aPx * .22); });
+      if (u.gr) { ty += gPx * 1.35; c.fillStyle = GRI; c.font = `400 ${gPx}px ${HN}`; Y.yaz(u.gr, tx, ty - gPx * .25); }
+      if (kose) koseCiz(c, Y, M.kose, kose, x + cw, y, sari);
     }
   }
-  return { W, H, mmW: 210, mmH: 297 };
+  canvas.width = W; canvas.height = H; canvas.getContext('2d').drawImage(tv, 0, 0);
+  return { W, H, mmW, mmH };
 }

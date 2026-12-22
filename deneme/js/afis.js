@@ -23,7 +23,7 @@ const POSET_ADRES = { 'bornova macrocenter': 'Evka 3 Mah., 113 Sk., No: 56/A, Bo
 const POSET_VARS_ = () => { const m = db().sablon?.magaza || 'Bornova Macrocenter'; return { ...POSET_VARS(m, POSET_ADRES[m.toLocaleLowerCase('tr-TR')] || ''), posetKonsept: POSET_KONSEPT[db().ayar?.sonPosetKonsept] ? db().ayar.sonPosetKonsept : 'duvar' }; };
 const QR_VARS = () => ({ urun: 'Tıkla Gel Al', urunAlt: "Macro Online'dan sipariş verin, mağazadan teslim alın.", magaza: db().sablon?.magaza || 'Bornova Macrocenter', qrLink: '', enOzel: '' });
 // Hazır etiketler (afişte üstte çip olarak görünür; birden fazlası seçilebilir)
-const HAZIR_ETIKET = {
+export const HAZIR_ETIKET = {
   'Kampanya': ['Yeni', 'Haftanın fırsatı', 'Sınırlı sayıda', "Sadece Macrocenter'da", "Sadece Macro Online'da", 'Çok satan', 'Fiyatı düştü'],
   'Ürün': ['Yerli üretim', 'İthal', 'Organik', 'Glutensiz', 'Vegan', 'Katkısız', 'El yapımı', 'Butik üretim', 'Yöresel lezzet', 'Ödüllü', 'Şefin önerisi'],
   'Tazelik & sezon': ['Taze', 'Günlük taze', 'Fırından taze', 'Mevsiminde', 'Yeni sezon', 'Yılbaşına özel', 'Hediyelik'],
@@ -384,7 +384,7 @@ function etiketKonseptHtml(a) {
 }
 const alanH = (a, ad, et, ph = '', tip = '', sinif = '') => `<label class="alan ${sinif}" data-alan="${ad}"><span>${et}</span><input name="${ad}" value="${esc(tip === 'sayi' ? girdi(a[ad]) : a[ad] ?? '')}" placeholder="${esc(ph)}" ${tip === 'sayi' ? 'inputmode="decimal"' : ''} ${tip === 'tarih' ? 'type="date"' : ''} autocomplete="off"></label>`;
 const secH = (a, ad, et, s, sinif = '') => `<label class="alan ${sinif}"><span>${et}</span><select name="${ad}">${Object.entries(s).map(([k, v]) => `<option value="${k}" ${k === a[ad] ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
-const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>${et}${alt ? `<small>${alt}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
+export const anahtarH = (ad, et, acik, alt = '') => `<label class="anahtar tam"><span>${et}${alt ? `<small>${alt}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
 
 /** Konsept şeridi: her konseptin canlı küçük önizlemesi + adı */
 function konseptHtml(a) {

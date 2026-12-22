@@ -1196,6 +1196,13 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .vt-ithal.evet{background:var(--siyah);color:#fff;border-color:var(--siyah)}
 .vt-ok{display:flex;flex-direction:column;gap:2px}
 .vt-ok button{height:24px;font-size:11px;color:var(--gri)}
+.vt-ustcubuk{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.vt-ustcubuk button{height:36px;padding:0 12px;border:1px solid var(--siyah);font-size:13px;font-weight:700}
+.vt-ustcubuk span{flex:1;text-align:center;font-size:12.5px;color:var(--gri)}
+.konsept-serit.vt-tasarim{margin:12px 0 0;padding:4px 0 6px;justify-content:center}
+.vt-secenek{display:grid;gap:8px}
+.vt-kucuk{flex:none;width:44px;height:62px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.14);margin:8px 6px 8px 2px}
+.vt-kucuk canvas{display:block;width:100%;height:100%}
 .vt-uyari{border-left:3px solid #B5121B;background:var(--zemin);padding:10px 12px;margin-top:12px;font-size:13.5px;line-height:1.5}
 .vt-yerimi{margin-top:16px;background:var(--zemin);padding:12px 14px}
 .vt-yerimi summary{font-size:13px;cursor:pointer}
@@ -1210,6 +1217,6 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
   .vt-duzen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;align-items:start}
   .vt-sol{position:sticky;top:calc(var(--ust) + 14px)}
   .vt-sol .vt-onizleme{display:flex;justify-content:center}
-  .vt-sol canvas{width:auto;max-width:100%;max-height:calc(100vh - var(--ust) - var(--alt) - 130px)}
+  .vt-sol .vt-onizleme canvas{width:auto;max-width:100%;max-height:max(300px,calc(100vh - var(--ust) - var(--alt) - 262px))}
   .vt-sag > .bolum:first-child{margin-top:0}
 }
