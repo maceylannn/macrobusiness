@@ -3,6 +3,7 @@ import { db, kaydet } from './store.js';
 import { $, $$, esc, id, sayi, girdi, bugun, tarihYazi, altSayfa, altKapat, bildir, IKON, onay } from './util.js';
 import { kestirmeCalistir } from './kestirme.js';
 import { karneAc } from './karne.js';
+import { ciroBaslikta } from './rapor.js';
 import { ciroYetkisi } from './yetki.js';
 import { metindenKampanya, TARA_IKON } from './kampanya_metin.js';
 import { listeMetni } from './ayikla.js';
@@ -50,12 +51,13 @@ export function kampanyaDuzenle(c, bitince) {
     baslik: yeni ? 'Yeni Kampanya' : 'Kampanya',
     govde: `<form id="kf" autocomplete="off">
       ${!yeni && ciroYetkisi() ? `<button type="button" class="btn ${kampanyaDurum(c) === 'bitti' ? '' : 'ikincil'} blok karne-btn" id="kf-karne">${IKON.grafik || IKON.pdf} Kampanya karnesi${kampanyaDurum(c) === 'bitti' ? '' : ' · şimdiye kadar'}</button>` : ''}
-      <label class="alan"><span>Kampanya adı (mesajda "… Ciro" olarak yazılır)</span><input name="ad" value="${esc(c.ad)}" placeholder="ör. Caffarel Çikolata %20" required></label>
+      <label class="alan"><span>Kampanya adı</span><input name="ad" value="${esc(c.ad)}" placeholder="ör. Caffarel Çikolata %20" required></label>
       <div class="izgara" style="margin-top:10px">
         <label class="alan"><span>Başlangıç</span><input type="date" name="bas" value="${c.bas || ''}"></label>
         <label class="alan"><span>Bitiş</span><input type="date" name="bit" value="${c.bit || ''}"></label>
       </div>
       <div class="bolum"><div class="bolum-baslik"><h2>Ciro mesajı</h2><span class="etiket">balıktan sonra</span></div>
+        ${anahtar('ciroBaslik', 'Ciroyu başlıkta yaz', ciroBaslikta(c), 'Aynı ciro iki kez yazılmaz: kapalıysa ciro satış satırında kalır')}
         ${anahtar('etki', 'Ciroya etki %', c.etki !== false, 'Kampanya cirosu ÷ net ciro')}
       </div>
       <div class="bolum"><div class="bolum-baslik"><h2>Takip edilen ürünler</h2><span class="etiket">satış · ciro · stok</span></div>
@@ -65,7 +67,7 @@ export function kampanyaDuzenle(c, bitince) {
           <label class="alan"><span>Birim</span>${sec('birim', c.birim || 'AD', [['AD', 'Adet (AD)'], ['KG', 'Kilogram (KG)']])}</label>
           <label class="anahtar" style="border:0;padding:0 4px"><span>Stok</span><input type="checkbox" name="stokTakip" ${c.stokTakip ? 'checked' : ''}></label>
         </div>
-        <p class="ipucu" id="kf-tek-ipucu">Ürün eklemezseniz kampanya tek satır olarak yazılır: <i>Satış: 6 AD | Ciro: 640₺ | Stok: 9 AD</i>. Ürün eklerseniz her ürün ayrı satır olur, kampanya cirosu toplanır.</p>
+        <p class="ipucu" id="kf-tek-ipucu">Ürün eklemezseniz kampanya tek satır olarak yazılır: <i>Satış: 6 AD | Stok: 9 AD</i>. Ürün eklerseniz her ürün ayrı satır olur, kampanya cirosu toplanır.</p>
       </div>
       <div class="bolum"><div class="bolum-baslik"><h2>Sepet hesabı</h2><span class="etiket">isteğe bağlı</span></div>
         <label class="alan"><span>Mesajda göster</span>${sec('metrik', c.metrik, [['yok', 'Gösterme'], ['ortalama', 'Sepet başına ürün (adet)'], ['oran', 'Adet / müşteri oranı (%)'], ['ikisi', 'İkisi de']])}</label>
@@ -103,12 +105,14 @@ export function kampanyaDuzenle(c, bitince) {
       <button type="button" class="ikon-btn" data-usil="${i}">${IKON.sil}</button></div>`).join('');
     const tek = !c.urunler.length;
     $('#kf-tek').style.display = tek ? '' : 'none';
+    f.ciroBaslik.checked = ciroBaslikta(c);   // elle seçilmediyse ürün sayısına göre
   };
   urunCiz();
   $('#kf-urunler').addEventListener('input', e => { const t = e.target, i = t.dataset.u; if (i === undefined) return; c.urunler[i][t.dataset.a] = t.type === 'checkbox' ? t.checked : t.value; });
   $('#kf-urunler').addEventListener('change', e => { const t = e.target, i = t.dataset.u; if (i !== undefined) c.urunler[i][t.dataset.a] = t.type === 'checkbox' ? t.checked : t.value; });
   $('#kf-urunler').addEventListener('click', e => { const b = e.target.closest('[data-usil]'); if (b) { c.urunler.splice(+b.dataset.usil, 1); urunCiz(); } });
   $('#kf-urun-ekle').onclick = () => { c.urunler.push({ id: id(), ad: '', birim: 'AD', stok: true }); urunCiz(); $(`[data-u="${c.urunler.length - 1}"][data-a="ad"]`).focus(); };
+  f.ciroBaslik.onchange = () => { c.ciroBaslik = f.ciroBaslik.checked; };
   f.metrik.onchange = () => { $('#metrik-ayar').style.display = f.metrik.value === 'yok' ? 'none' : ''; };
   const oku = () => ({
     ...c, ad: f.ad.value.trim(), bas: f.bas.value, bit: f.bit.value, etki: f.etki.checked, metrik: f.metrik.value,

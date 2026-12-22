@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önce ağ, olmazsa önbellek (güncellemeler hemen gelsin)
-const ONBELLEK = 'macrobusiness-deneme-v41';
+const ONBELLEK = 'macrobusiness-deneme-v42';
 const DOSYALAR = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/store.js', 'js/rapor.js', 'js/ciro.js', 'js/kampanya.js', 'js/hatirlat.js',
   'js/notlar.js', 'js/afis.js', 'js/ayarlar.js', 'js/kestirme.js', 'js/afis_ciz.js', 'js/poset_ciz.js', 'js/rehber.js', 'js/skt.js', 'js/skt_oku.js', 'js/skt_depo.js', 'js/skt_ciz.js', 'js/vitrin.js', 'js/vitrin_ciz.js', 'js/mc_cek.js', 'fonts/rc-700.woff2', 'fonts/rc-900.woff2', 'fonts/rc-700-ext.woff2', 'fonts/rc-900-ext.woff2', 'js/pdf.js', 'js/foto.js', 'js/pptx.js', 'js/grafik.js', 'js/qr.js', 'js/karne.js', 'js/dikte.js', 'js/yetki.js', 'js/ayikla.js', 'js/kampanya_metin.js', 'js/musteri.js', 'js/belge.js', 'js/tutanak.js', 'js/butce.js', 'js/ana.js', 'js/damla.js', 'js/logo.js', 'js/cam.js', 'js/arac.js', 'js/kilavuz.js', 'js/kullanicilar.js', 'lib/pptxgen.bundle.js',

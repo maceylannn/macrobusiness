@@ -48,9 +48,12 @@ export function sepetHesap(rapor, sablon) {
   return n(rapor.musteri) > 0 ? n(rapor.net) / n(rapor.musteri) : 0;
 }
 
-export function urunSatiri(u, g) {
+/** Kampanya cirosu başlıkta mı yazılsın? Elle seçilmediyse: tek ürün varsa ciro ürün satırındadır, başlığa yazılmaz */
+export const ciroBaslikta = c => c.ciroBaslik ?? (c.urunler?.length !== 1);
+
+export function urunSatiri(u, g, ciro = true) {
   const b = u.birim || 'AD';
-  const p = [`Satış: ${miktar(n(g?.satis))} ${b}`, `Ciro: ${para(n(g?.ciro))}`];
+  const p = [`Satış: ${miktar(n(g?.satis))} ${b}`]; if (ciro) p.push(`Ciro: ${para(n(g?.ciro))}`);
   if (u.stok) p.push(`Stok: ${miktar(n(g?.stok))} ${b}`);
   return p.join('  |  ');
 }
@@ -78,18 +81,20 @@ export function mesajUret(rapor, sablon, kampanyalar) {
     if (!c) return '';
     const h = kampanyaHesap(c, g, r);
     const urunler = kampanyaUrunleri(c);
-    const sat = [`${k(c.ad + ' Ciro:')} ${para(h.ciro)}`];
-    if (!urunler) sat.push(urunSatiri({ birim: c.birim || 'AD', stok: c.stokTakip }, g));
-    if (c.etki !== false && h.etki !== null) sat.push(`${k('Ciroya Etki %:')} ≈%${yuzde(h.etki)}`);
+    // Başlık kalın; boş satır; ayrıntılar satır satır italik. Aynı ciro iki kez yazılmaz: başlıktaysa tek satırda yoktur
+    const bas = ciroBaslikta(c), tek = !urunler || urunler.length === 1;
+    const sat = [];
+    if (!urunler) sat.push(i(urunSatiri({ birim: c.birim || 'AD', stok: c.stokTakip }, g, !bas)));
+    if (c.etki !== false && h.etki !== null) sat.push(i(`Ciroya Etki %: ≈%${yuzde(h.etki)}`));
     if (c.metrik && c.metrik !== 'yok' && h.adet !== null) {
-      if (c.adetKaynak === 'fiyat') sat.push(`${k('Satış:')} ${miktar(Math.round(h.adet * 100) / 100)} Adet`);
+      if (c.adetKaynak === 'fiyat') sat.push(i(`Satış: ${miktar(Math.round(h.adet * 100) / 100)} Adet`));
       if (h.sepetBasina !== null && (c.metrik === 'ortalama' || c.metrik === 'ikisi'))
-        sat.push(`${k('Sepet Başına Ürün:')} ${miktar(Math.round(h.sepetBasina * 1000) / 1000)} Adet`);
+        sat.push(i(`Sepet Başına Ürün: ${miktar(Math.round(h.sepetBasina * 1000) / 1000)} Adet`));
       if (h.oran !== null && (c.metrik === 'oran' || c.metrik === 'ikisi'))
-        sat.push(`${k('Adet / Müşteri Oranı:')} ≈%${yuzde(h.oran)}`);
+        sat.push(i(`Adet / Müşteri Oranı: ≈%${yuzde(h.oran)}`));
     }
-    let t = sat.join('\n');
-    if (urunler) t += '\n\n' + urunler.map(u => ` ${k(u.ad)}\n${urunSatiri(u, g.urun?.[u.id])}`).join('\n\n');
+    let t = (bas ? `${k(c.ad + ' Ciro:')} ${para(h.ciro)}` : k(c.ad)) + (sat.length ? '\n\n' + sat.join('\n') : '');
+    if (urunler) t += '\n\n' + urunler.map(u => ` ${k(u.ad)}\n${urunSatiri(u, g.urun?.[u.id], !(bas && tek))}`).join('\n\n');
     if (c.not && c.notGoster) t += '\n' + i(c.not);
     return t;
   }).filter(Boolean).join('\n\n');

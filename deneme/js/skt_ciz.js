@@ -29,7 +29,7 @@ export async function sktPdf(bolumler, adet, fotoAl, ilerle = () => {}) {
       const gunler = (r.hepsi?.length ? r.hepsi : [r.skt]).filter(Boolean), g = gunler.map(t => +t.slice(8)).filter(Boolean), tar = r.skt ? `${g.length ? g.join(', ') + ' ' : ''}${buyuk(AYLAR[+r.skt.slice(5, 7) - 1])}` : 'SKT ____________';
       c.fillStyle = '#0F0F0F'; c.font = `700 ${4 * mm * k}px ${F}`; c.fillText(kisa(c, tar, fw), tx, ty + 4.3 * mm * k);
       c.fillStyle = '#505050'; c.font = `400 ${2.1 * mm * k}px ${F}`;
-      const not = [r.skt && !g.length ? 'gün yazılmamış' : '', r.kaynak === 'mesaj' ? 'yandaki mesajdan, tarihi kontrol edin' : '', (r.metin || '').replace(/\s+/g, ' ').trim(), `${r.kim}, ${new Date(r.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ');
+      const not = [!r.skt && r.ipucu ? `${r.ipucu.split('-').reverse().join('.')} olabilir, bakın` : '', r.skt && !g.length ? 'gün yazılmamış' : '', r.kaynak === 'mesaj' ? 'yandaki mesajdan, tarihi kontrol edin' : '', (r.metin || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').replace(/\s+/g, ' ').trim(), `${r.kim}, ${new Date(r.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}`].filter(Boolean).join(' · ');
       c.fillText(kisa(c, not, fw), tx, ty + 7.2 * mm * k);
       let qx = tx; c.font = `500 ${2.3 * mm * k}px ${F}`; c.fillStyle = '#0F0F0F'; c.strokeStyle = '#0F0F0F'; c.lineWidth = 2;
       for (const e of ['Etiket', 'Toplandı']) { const q = 2.7 * mm * k; c.strokeRect(qx, ty + 8.6 * mm * k, q, q); c.fillText(e, qx + q + .8 * mm, ty + 10.8 * mm * k); qx += q + .8 * mm + c.measureText(e).width + 2.4 * mm * k; }

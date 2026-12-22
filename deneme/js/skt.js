@@ -4,7 +4,7 @@ import { dosyalariAc, sohbetMetni, mesajlar, eslestir, tarihBul, olcu, AYLAR } f
 import * as D from './skt_depo.js';
 import { sktPdf, DUZEN } from './skt_ciz.js';
 
-const GUN = 864e5, YOK = 'yok';
+const YOK = 'yok';
 const buyuk = s => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
 export const ayYazi = a => { const [y, m] = a.split('-'); return `${buyuk(AYLAR[m - 1])} ${y}`; };
 export const sktYazi = t => { const [y, m, g] = t.split('-'); return g ? `${+g} ${buyuk(AYLAR[m - 1])} ${y}` : `${buyuk(AYLAR[m - 1])} ${y} · gün yok`; };
@@ -58,7 +58,7 @@ async function ikizBul(l, al, adim) {
     if (en) {
       const [B, K] = r.olcu[0] > en.k.olcu[0] ? [r, en.k] : [en.k, r];
       if (!B.skt.length && K.skt.length) { B.skt = K.skt; B.kaynak = K.kaynak; B.metin = K.metin; } else if (!B.metin) B.metin = K.metin;
-      B.ipucu ||= K.ipucu; K.ikiz = B;
+      B.ipucu ||= K.ipucu; K.ikiz = B; (B.kucuk ||= []).push(K.dosya, ...(K.kucuk || []));
     }
     once.push(r); kisi.set(r.kim, once);
     for (const k of iz.keys()) if (k.kim === r.kim && !once.includes(k)) iz.delete(k);
@@ -71,9 +71,10 @@ export async function aktar(files, geri = 4, ilerle = () => {}) {
   if (metin === null) throw new Error('Dosyanın içinde sohbet metni yok. WhatsApp › grup bilgisi › Sohbeti dışa aktar ile alınan zip dosyasını seçin.');
   const ms = mesajlar(metin, new Set(l.keys())); if (!ms.length) throw new Error('Mesajlar okunamadı. Dosyanın WhatsApp dışa aktarımı olduğundan emin olun.');
   const { kayit, say } = eslestir(ms, [...l.keys()]);
+  if (!kayit.length && say.eksik) throw new Error(`Sohbet fotoğrafsız aktarılmış (${say.eksik} fotoğraf eksik). Dışa aktarırken "Medyayı ekle" seçin.`);
   if (!kayit.length) throw new Error(`Dosyada fotoğraf bulunamadı (${ms.length} mesaj okundu). Dışa aktarırken "Medyayı ekle" seçilmeli; Mac dosyayı klasöre açtıysa klasördeki her şeyi seçin.`);
-  const S = { mesaj: say.mesaj, foto: say.foto, video: say.video, yeni: 0, tarihsiz: 0, sahipsiz: say.sahipsiz || 0, ikiz: 0, vardi: 0, eski: 0, dosyaYok: 0, acilmadi: 0, aylar: {} };
   const simdi = Date.now(), altSinir = ayEkle(buAy(), -1), tsSinir = geri ? +new Date(new Date().getFullYear(), new Date().getMonth() - geri, new Date().getDate()) : 0;
+  const S = { mesaj: say.mesaj, foto: say.foto, video: say.video, videolar: say.videolar.filter(v => v.ts >= tsSinir).slice(-8), eksik: say.eksik, yeni: 0, tarihsiz: 0, sahipsiz: say.sahipsiz || 0, ikiz: 0, vardi: 0, eski: 0, dosyaYok: 0, acilmadi: 0, aylar: {} };
   const mevcut = new Map((await D.kayitlar()).map(k => [k.id, k])), fotoTarih = new Map();
   mevcut.forEach(k => (fotoTarih.get(k.foto) || fotoTarih.set(k.foto, []).get(k.foto)).push(k));
   await ikizBul(kayit.filter(r => l.has(r.dosya) && (r.ts >= tsSinir || r.skt.some(t => t.slice(0, 7) >= altSinir))).sort((a, b) => a.ts - b.ts), r => l.get(r.dosya).al(), (i, n) => ilerle(i, n, 'Kopyalar ayıklanıyor'));
@@ -81,13 +82,17 @@ export async function aktar(files, geri = 4, ilerle = () => {}) {
   const isle = kayit.filter(r => { if (r.ikiz) { S.ikiz++; return false; } const uygun = r.skt.length ? r.skt.some(t => t.slice(0, 7) >= altSinir) : r.ts >= tsSinir; if (!uygun) S.eski++; return uygun; });
   const aktarimId = 'a' + simdi;
   let i = 0;
-  for (const r of isle) {
+  try { for (const r of isle) {
     ilerle(++i, isle.length);
     const d = l.get(r.dosya); if (!d) { S.dosyaYok++; continue; }
     let buf, h; try { buf = await d.al(); h = await ozet(buf); } catch { S.acilmadi++; continue; }
     // Aynı fotoğrafta aynı aya ait birden çok gün tek kayıttır (ilk gün esas, hepsi yazılır)
     const gruplar = new Map(); r.skt.filter(t => t.slice(0, 7) >= altSinir).forEach(t => (gruplar.get(t.slice(0, 7)) || gruplar.set(t.slice(0, 7), []).get(t.slice(0, 7))).push(t));
     const hedef = gruplar.size ? [...gruplar.values()] : [[]], once = fotoTarih.get(h) || [], yeni = [], sil = [];
+    // Bu mesajın fotoğrafına elle tarih yazılmış ya da silinmişse sohbetteki yazı onu geri getirmez
+    if (once.some(k => k.ts === r.ts && (k.elle || k.silindi))) { S.vardi++; continue; }
+    // Geçen aktarımda yalnız küçük kopyası varmış: ikinci kez eklenmez
+    if (!once.length && r.kucuk) { let var_ = false; for (const f of r.kucuk) { const e = l.get(f); if (e && fotoTarih.has(await ozet(await e.al()))) { var_ = true; break; } } if (var_) { S.vardi++; continue; } }
     for (const g of hedef) {
       const id = h + '|' + (g[0] || '');
       if (mevcut.has(id) || (!g.length && once.length)) { S.vardi++; continue; }
@@ -102,8 +107,7 @@ export async function aktar(files, geri = 4, ilerle = () => {}) {
     await D.yaz(yeni, f); if (sil.length) await D.kayitSil(sil);
     for (const k of yeni) { mevcut.set(k.id, k); if (k.skt) { S.yeni++; S.aylar[ayi(k)] = (S.aylar[ayi(k)] || 0) + 1; } else S.tarihsiz++; }
     fotoTarih.set(h, [...once.filter(k => !sil.includes(k.id)), ...yeni]);
-  }
-  await D.aktarimYaz({ id: aktarimId, ts: simdi, ...S });
+  } } finally { if (S.yeni || S.tarihsiz || i === isle.length) await D.aktarimYaz({ id: aktarimId, ts: simdi, ...S }).catch(() => {}); }
   navigator.storage?.persist?.().catch(() => {});
   return S;
 }
@@ -117,15 +121,34 @@ function sonucYazi(S) {
     S.sahipsiz ? `<li>Mesajı bulunamayan fotoğraf, tarihsizlere eklendi<span>${S.sahipsiz}</span></li>` : '',
     S.vardi ? `<li>Daha önce alınmış<span>${S.vardi}</span></li>` : '',
     S.eski ? `<li>Eski ya da tarihi geçmiş, alınmadı<span>${S.eski}</span></li>` : '',
+    S.eksik ? `<li class="risk">WhatsApp'ın dosyaya koymadığı fotoğraf<span>${S.eksik}</span></li>` : '',
     S.dosyaYok ? `<li class="risk">Fotoğraf dosyada yok<span>${S.dosyaYok}</span></li>` : '',
     S.acilmadi ? `<li class="risk">Açılamayan fotoğraf<span>${S.acilmadi}</span></li>` : '',
     S.video ? `<li class="risk">Video, alınmadı; elle bakın<span>${S.video}</span></li>` : '',
   ].join('');
-  return `<ul class="sk-sonuc">${satir}</ul><p class="ipucu">Sohbette ${S.mesaj} mesaj, ${S.foto} fotoğraf okundu.</p>`;
+  const vid = S.videolar?.length ? `<p class="ipucu">Videolar: ${S.videolar.map(v => esc(`${v.kim}, ${new Date(v.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}${v.metin ? ` (${v.metin})` : ''}`)).join(' · ')}</p>` : '';
+  return `<ul class="sk-sonuc">${satir}</ul>${vid}<p class="ipucu">Sohbette ${S.mesaj} mesaj, ${S.foto} fotoğraf okundu.</p>`;
 }
 
+function topla(A, B) {
+  if (!A) return B;
+  for (const k of Object.keys(B)) if (typeof B[k] === 'number') A[k] += B[k];
+  for (const a in B.aylar) A.aylar[a] = (A.aylar[a] || 0) + B.aylar[a];
+  A.videolar = [...A.videolar, ...B.videolar]; return A;
+}
+/** Sürüklenen klasörün içindekiler de alınır */
+async function birakilan(dt) {
+  const gir = [...dt.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean), l = [];
+  if (!gir.length) return [...dt.files];
+  const gez = async e => {
+    if (e.isFile) return l.push(await new Promise((ok, r) => e.file(ok, r)));
+    const o = e.createReader(); for (;;) { const p = await new Promise((ok, r) => o.readEntries(ok, r)); if (!p.length) break; for (const x of p) await gez(x); }
+  };
+  for (const e of gir) await gez(e);
+  return l;
+}
 function aktarEkrani(g, files) {
-  if (mesgul) return;
+  if (mesgul) return bildir('Önceki aktarma sürüyor');
   const s = altSayfa({ baslik: 'Sohbeti aktar', govde: `
     <p class="sk-yol">WhatsApp'ta grubu açın › üstteki <b>grup adı</b> › <b>Sohbeti dışa aktar</b> › <b>Medyayı ekle</b>. Çıkan zip dosyasını burada seçin.</p>
     <label class="btn blok sk-sec">Dosya seç<input type="file" id="sk-dosya" multiple hidden></label>
@@ -134,13 +157,20 @@ function aktarEkrani(g, files) {
     <p class="ipucu">Mac zip'i kendiliğinden açtıysa klasördeki dosyaların hepsini seçin. Fotoğraflar internete yüklenmez, yalnız bu cihazda durur.</p>` });
   const basla = async fl => {
     if (!fl.length || mesgul) return; mesgul = true;
-    const d = $('#sk-durum', s), geri = +$('#sk-geri', s).value; $('.sk-sec', s).hidden = true;
+    // Ekran kapatılıp başka sayfa açılsa da aktarma sürer: öğeler baştan tutulur
+    const d = $('#sk-durum', s), sec = $('.sk-sec', s), geri = +$('#sk-geri', s).value; sec.hidden = true;
+    let kilit = null; try { kilit = await navigator.wakeLock?.request('screen'); } catch {}
     d.innerHTML = '<div class="sk-ilerle"><i></i></div><p class="ipucu" id="sk-yuzde">Dosya açılıyor…</p>';
     try {
-      const S = await aktar(fl, geri, (i, n, is = 'Fotoğraflar alınıyor') => { const y = $('#sk-yuzde', s); if (y) { y.textContent = `${is}: ${i} / ${n}. Bu ekranı kapatmayın.`; $('.sk-ilerle i', s).style.width = i / n * 100 + '%'; } });
-      d.innerHTML = sonucYazi(S) + '<button class="btn blok" id="sk-bitti">Tamam</button>'; $('#sk-bitti', s).onclick = altKapat;
-    } catch (e) { d.innerHTML = `<p class="sk-hata">${esc(e.name === 'QuotaExceededError' ? 'Cihazda yer kalmadı. Eski ayları silip yeniden deneyin; alınanlar duruyor.' : e.message || 'Dosya okunamadı')}</p>`; $('.sk-sec', s).hidden = false; }
-    mesgul = false; if (g.isConnected && $('.sk-kok', g)) goster(g);
+      const y = $('#sk-yuzde', d), c = $('.sk-ilerle i', d), adim = (i, n, is = 'Fotoğraflar alınıyor') => { y.textContent = `${is}: ${i} / ${n}. Bitene kadar uygulamadan çıkmayın.`; c.style.width = i / n * 100 + '%'; };
+      // Her zip ayrı sohbettir (dosya adları çakışır)
+      const zip = fl.filter(f => /\.zip$/i.test(f.name)), parti = zip.length ? zip.map(z => [z]) : [fl]; let S = null;
+      for (const p of parti) S = topla(S, await aktar(p, geri, adim));
+      d.innerHTML = sonucYazi(S) + '<button class="btn blok" id="sk-bitti">Tamam</button>'; $('#sk-bitti', d).onclick = altKapat;
+      if (!d.isConnected || !s.classList.contains('acik')) bildir(`Aktarma bitti: ${S.yeni + S.tarihsiz} yeni fotoğraf`);
+    } catch (e) { d.innerHTML = `<p class="sk-hata">${esc(e.name === 'QuotaExceededError' ? 'Cihazda yer kalmadı. Eski ayları silip yeniden deneyin; alınanlar duruyor.' : e.message || 'Dosya okunamadı')}</p>`; sec.hidden = false; $('#sk-dosya', sec).value = ''; if (!d.isConnected || !s.classList.contains('acik')) bildir('Aktarma yarım kaldı, yeniden deneyin'); }
+    finally { mesgul = false; kilit?.release?.().catch(() => {}); }
+    if (g.isConnected && $('.sk-kok', g)) goster(g);
   };
   $('#sk-dosya', s).onchange = e => basla([...e.target.files]);
   if (files) basla(files);
@@ -151,14 +181,16 @@ export async function goster(g, param) {
   if (param !== undefined) acikAy = param?.ay || null;
   // Veri gelene kadar başka sekmeye geçildiyse o ekranın üstüne yazılmaz
   if (!$('.sk-kok', g)) g.innerHTML = '<div class="sk-kok"></div>';
-  const iz = $('.sk-kok', g), l = await canli(); if (!iz.isConnected) return;
-  if (g.dataset.skt !== '1') { g.dataset.skt = '1'; g.addEventListener('dragover', e => { if ($('.sk-kok', g)) e.preventDefault(); }); g.addEventListener('drop', e => { if (!$('.sk-kok', g)) return; e.preventDefault(); aktarEkrani(g, [...e.dataTransfer.files]); }); }
+  const iz = $('.sk-kok', g), l = await canli().catch(() => null); if (!iz.isConnected) return;
+  if (!l) { iz.innerHTML = '<div class="bos"><b>Kayıtlar açılamadı</b>Özel (gizli) sekmede çalışmaz. Uygulamayı normal sekmede açın ya da kapatıp yeniden deneyin.</div>'; return; }
+  if (g.dataset.skt !== '1') { g.dataset.skt = '1'; g.addEventListener('dragover', e => { if ($('.sk-kok', g)) e.preventDefault(); }); g.addEventListener('drop', e => { if (!$('.sk-kok', g)) return; e.preventDefault(); birakilan(e.dataTransfer).then(f => aktarEkrani(g, f)).catch(() => bildir('Dosya okunamadı')); }); }
   temizle();
   if (acikAy && l.some(k => ayi(k) === acikAy)) return ayEkraniCiz(g, l, iz);
   acikAy = null;
   const ak = (await D.aktarimlar()).sort((a, b) => b.ts - a.ts), son = sonGelen(ak), aylar = [...new Set(l.filter(k => k.skt).map(ayi))].sort(), gelecek = ayEkle(buAy(), 1), yok = l.filter(k => !k.skt); if (!iz.isConnected) return;
+  const durumu = a => a === YOK || !acikSay(a) ? '' : a < buAy() ? '<span class="sk-gecti">Süresi geçti</span> · ' : a === buAy() ? 'Bu ay · ' : '';
   const n = a => l.filter(k => ayi(k) === a), acikSay = a => n(a).filter(k => !k.kontrol).length;
-  const sat = a => { const x = n(a), y = x.filter(k => k.aktarim === son).length, k = acikSay(a); return `<button class="kart" data-ay="${a}"><div class="govde"><div class="bas">${a === YOK ? 'Tarihi yazılmamış' : ayYazi(a)}</div><div class="alt">${[k ? `${k} kontrol bekliyor` : 'Kontrol edildi', y && ak.length > 1 ? `${y} yeni` : ''].filter(Boolean).join(' · ')}</div></div><b class="sk-n">${x.length}</b>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`; };
+  const sat = a => { const x = n(a), y = x.filter(k => k.aktarim === son).length, k = acikSay(a); return `<button class="kart" data-ay="${a}"><div class="govde"><div class="bas">${a === YOK ? 'Tarihi yazılmamış' : ayYazi(a)}</div><div class="alt">${durumu(a)}${[k ? `${k} kontrol bekliyor` : 'Kontrol edildi', y && ak.length > 1 ? `${y} yeni` : ''].filter(Boolean).join(' · ')}</div></div><b class="sk-n">${x.length}</b>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`; };
   g.innerHTML = `<div class="sk-kok">
     <div class="sayfa-baslik"><div><div class="etiket">Son kullanma tarihi</div><h1>SKT takibi</h1></div></div>
     ${aylar.includes(gelecek) && acikSay(gelecek) ? `<button class="sk-one" data-ay="${gelecek}"><span>Gelecek ay</span><b>${ayYazi(gelecek)}</b><em>${acikSay(gelecek)} ürün kontrol edilecek</em></button>` : ''}
@@ -174,7 +206,7 @@ export async function goster(g, param) {
 
 function takvim() {
   const d = new Date(), b = new Date(d.getFullYear(), d.getMonth() + 1, 1), t = tarihStr(b).replace(/-/g, '');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MacroBusiness//SKT//TR', 'BEGIN:VEVENT', `UID:skt-${t}@macrobusiness`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${t}T090000`, `DTEND:${t}T091500`, 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1', 'SUMMARY:SKT listesi: gelecek ayın ürünleri', 'DESCRIPTION:SKT grubunun sohbetini medyasıyla dışa aktarın\\, MacroBusiness › SKT takibi ile PDF alın.', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:SKT listesi', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MacroBusiness//SKT//TR', 'BEGIN:VEVENT', 'UID:skt-aylik@macrobusiness', `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${t}T090000`, `DTEND:${t}T091500`, 'RRULE:FREQ=MONTHLY;BYMONTHDAY=1', 'SUMMARY:SKT listesi: gelecek ayın ürünleri', 'DESCRIPTION:SKT grubunun sohbetini medyasıyla dışa aktarın\\, MacroBusiness › SKT takibi ile PDF alın.', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:SKT listesi', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   dosyaPaylas(new Blob([ics], { type: 'text/calendar' }), 'skt-hatirlatma.ics', 'SKT hatırlatması', true);
 }
 
@@ -192,13 +224,14 @@ async function ayEkraniCiz(g, l, iz) {
       ${!yok && tarihsiz.length ? `<label class="sk-satir"><span>Tarihsizleri sona ekle (${tarihsiz.length})</span><input type="checkbox" id="sk-ek" checked></label>` : ''}
       <button class="btn ${yok ? 'ikincil' : ''} blok" id="sk-pdf">PDF al <span id="sk-sayfa"></span></button>
       <button class="btn hafif blok" id="sk-kontrol">${bek.length ? 'Hepsi kontrol edildi' : 'Kontrol işaretini kaldır'}</button>
+      ${!yok && a <= buAy() && !bek.length ? '<button class="btn tehlike blok" id="sk-aysil">Bu ayı sil</button>' : ''}
     </div>
     <div class="sk-izgara">${x.map(k => `<button class="sk-foto ${k.kontrol ? 'tamam' : ''}" data-k="${esc(k.id)}"><img data-f="${k.foto}" alt="" loading="lazy"><b>${k.skt ? (k.hepsi?.length > 1 ? k.hepsi.map(t => +t.slice(8) || '').filter(Boolean).join(', ') + ' ' + buyuk(AYLAR[+k.skt.slice(5, 7) - 1]) : sktYazi(k.skt).replace(/ \d{4}/, '')) : k.ipucu ? sktYazi(k.ipucu).replace(/ \d{4}/, '') + '?' : 'Tarih yok'}</b><small>${esc(k.metin || k.kim)}</small></button>`).join('')}</div></div>`;
   $('#sk-don', g).onclick = () => { acikAy = null; goster(g); scrollTo(0, 0); };
   const secim = () => { const h = $('#sk-hangi', g).value; return { ana: x.filter(k => h === 'hepsi' || (h === 'yeni' ? k.aktarim === son : !k.kontrol)), ek: $('#sk-ek', g)?.checked ? tarihsiz : [] }; };
   const sayfa = () => { const { ana, ek } = secim(), n = ayar.duzen; $('#sk-sayfa', g).textContent = `· ${Math.ceil(ana.length / n) + Math.ceil(ek.length / n)} sayfa`; };
   $('#sk-duzen', g).onchange = e => { ayar.duzen = e.target.value; sayfa(); }; $('#sk-hangi', g).onchange = sayfa; $('#sk-ek', g)?.addEventListener('change', sayfa); sayfa();
-  $('#sk-hizli', g)?.addEventListener('click', () => hizli(g, x));
+  $('#sk-hizli', g)?.addEventListener('click', () => hizli(g, bek.length ? bek : x));
   $('#sk-pdf', g).onclick = async e => {
     const b = e.currentTarget, { ana, ek } = secim(); if (!ana.length && !ek.length) return bildir('Basılacak ürün yok');
     b.disabled = true; const m = b.innerHTML;
@@ -210,6 +243,7 @@ async function ayEkraniCiz(g, l, iz) {
     b.disabled = false; b.innerHTML = m; if (b.isConnected) sayfa();
   };
   $('#sk-kontrol', g).onclick = async () => { const z = bek.length ? Date.now() : 0; if (z && !onay(`${bek.length} fotoğraf kontrol edildi sayılsın mı? Sonraki PDF'te basılmazlar.`)) return; await D.yaz(x.map(k => ({ ...k, kontrol: z ? k.kontrol || z : 0 }))); goster(g); };
+  $('#sk-aysil', g)?.addEventListener('click', async () => { if (!onay(`${ayYazi(a)} listesindeki ${x.length} fotoğraf silinsin mi? Yeniden aktarınca geri gelmezler.`)) return; await kayitlariSil(x); acikAy = null; goster(g); });
   $$('[data-k]', g).forEach(b => b.onclick = () => detay(g, x.find(k => k.id === b.dataset.k)));
   const gz = new IntersectionObserver(es => es.forEach(async e => { if (!e.isIntersecting) return; gz.unobserve(e.target); e.target.src = await resimUrl(e.target.dataset.f); }), { rootMargin: '400px' });
   $$('[data-f]', g).forEach(i => gz.observe(i));
@@ -219,6 +253,12 @@ async function ayEkraniCiz(g, l, iz) {
 const elleTarih = (y, k) => tarihBul(y, k.ts);
 async function tarihVer(k, t) { await D.yaz([{ ...k, skt: t[0], hepsi: t.filter(z => z.slice(0, 7) === t[0].slice(0, 7)), kaynak: 'elle', elle: 1, kontrol: 0 }]); }
 
+// Silinen, sohbet yeniden aktarılınca geri gelmesin diye işaretli kalır; fotoğrafı yer kaplamaz
+async function kayitlariSil(l) {
+  await D.yaz(l.map(k => ({ ...k, silindi: Date.now() })));
+  const kalan = new Set((await canli()).map(k => k.foto)); await D.fotoSil([...new Set(l.map(k => k.foto))].filter(f => !kalan.has(f)));
+}
+
 async function detay(g, k) {
   const s = altSayfa({ baslik: k.skt ? sktYazi(k.skt) : 'Tarihi yazılmamış', govde: `<img class="sk-buyuk" src="${await resimUrl(k.foto)}" alt="">
     <p class="sk-bilgi">${k.metin ? `“${esc(k.metin)}”<br>` : ''}<small>${esc(k.kim)} · ${new Date(k.ts).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${k.kaynak === 'mesaj' ? ' · tarih fotoğrafın yanındaki mesajdan' : k.elle ? ' · tarih elle yazıldı' : ''}</small></p>
@@ -226,13 +266,12 @@ async function detay(g, k) {
     alt: `<button class="btn tehlike" id="sk-sil">Sil</button><button class="btn" id="sk-tek">${k.kontrol ? 'Kontrolü geri al' : 'Kontrol edildi'}</button>` });
   $('.sk-form', s).onsubmit = async e => { e.preventDefault(); const t = elleTarih($('#sk-t', s).value, k); if (!t.length) return bildir('Tarih anlaşılmadı: 0212 gibi yazın'); await tarihVer(k, t); altKapat(); bildir(sktYazi(t[0])); goster(g); };
   $('#sk-tek', s).onclick = async () => { await D.yaz([{ ...k, kontrol: k.kontrol ? 0 : Date.now() }]); altKapat(); goster(g); };
-  // Silinen, sohbet yeniden aktarılınca geri gelmesin diye işaretli kalır
-  $('#sk-sil', s).onclick = async () => { if (!onay('Bu fotoğraf listeden silinsin mi?')) return; await D.yaz([{ ...k, silindi: Date.now() }]); altKapat(); goster(g); };
+  $('#sk-sil', s).onclick = async () => { if (!onay('Bu fotoğraf listeden silinsin mi?')) return; await kayitlariSil([k]); altKapat(); goster(g); };
 }
 
 /** Tarihsizleri hızlı yazma: foto büyük, 0212 + Enter → sıradaki */
 async function hizli(g, l) {
-  let i = 0;
+  let i = 0, bekle = false;
   const s = altSayfa({ baslik: 'Tarihleri yaz', govde: '<div id="sk-h"></div>', kapaninca: () => { if ($('.sk-kok', g)) goster(g); } });
   const ciz = async () => {
     const h = $('#sk-h', s), k = l[i];
@@ -240,7 +279,8 @@ async function hizli(g, l) {
     h.innerHTML = `<img class="sk-buyuk" src="${await resimUrl(k.foto)}" alt=""><p class="sk-bilgi"><small>${i + 1} / ${l.length} · ${esc(k.kim)}${k.metin ? ' · ' + esc(k.metin) : ''}</small></p>
       <form class="sk-form"><input id="sk-t" placeholder="0212 ya da 2 aralık" value="${k.ipucu ? k.ipucu.split('-').reverse().join('.') : ''}" autocomplete="off" enterkeyhint="next"><button class="btn">Sıradaki</button></form><p class="ipucu">Okunmuyorsa boş bırakıp geçin.</p>`;
     $('#sk-t', h).focus();
-    $('.sk-form', h).onsubmit = async e => { e.preventDefault(); const v = $('#sk-t', h).value.trim(); if (v) { const t = elleTarih(v, k); if (!t.length) return bildir('Tarih anlaşılmadı: 0212 gibi yazın'); await tarihVer(k, t); } i++; ciz(); };
+    $('.sk-form', h).onsubmit = async e => { e.preventDefault(); if (bekle) return; const v = $('#sk-t', h).value.trim(), t = v ? elleTarih(v, k) : []; if (v && !t.length) return bildir('Tarih anlaşılmadı: 0212 gibi yazın');
+      bekle = true; try { if (v) await tarihVer(k, t); i++; await ciz(); } finally { bekle = false; } };
   };
   ciz();
 }

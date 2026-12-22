@@ -4,6 +4,18 @@ const GUN = 864e5, p2 = n => String(n).padStart(2, '0');
 const sade = s => s.toLocaleLowerCase('tr-TR').normalize('NFC').replace(/i̇/g, 'i').replace(/[ıİ]/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
 const AD = AYLAR.map(sade), KISA = ['oca', 'sub', 'mar', 'nis', 'may', 'haz', 'tem', 'agu', 'eyl', 'eki', 'kas', 'ara'];
 const ayNo = s => { const i = AD.indexOf(s); return i >= 0 ? i + 1 : KISA.indexOf(s) + 1; };
+const EKLER = "(?:'?(?:tan|ten|ta|te|da|de|a|e|i|u|in|un|ayi|ayinda|sonu|lar|ler))?";
+// Ay adına bir harf uzaklıktaki gerçek sözcükler
+const YANLIS_DEGIL = new Set(['kasik', 'kasin', 'kasap', 'market', 'marka', 'ekip', 'ocagi', 'nisa', 'mayi', 'sart', 'kart', 'tart', 'ekin', 'acik', 'ocakbasi']);
+/** Tek harf eksik, fazla, yanlış ya da iki harf yer değiştirmiş mi */
+function yakin(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  let j = 0; while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
+  if (x.length === 2 && y.length === 2) return x[0] === y[1] && x[1] === y[0];
+  return b.length > 4 && x.length <= 1 && y.length <= 1;
+}
 const gunSay = (y, a) => new Date(y, a, 0).getDate();
 
 /** Yazıdaki son kullanma tarihleri: ['2026-12-02'] ya da gün yoksa ['2026-12']. ts = mesajın atıldığı an (yıl yazmıyorsa ona göre bulunur) */
@@ -14,8 +26,11 @@ export function tarihBul(yazi, ts) {
   s = s.replace(/(?<![a-z])(?:uretim|imalat|urt|u\.?r?\.?t\.?)(?: tarihi)?\s*[:.]?\s*\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?/g, ' ');
   // Telefon ve barkod
   s = s.replace(/\+?\d[\d ]{10,}\d/g, m => m.replace(/\D/g, '').length >= 11 ? ' ' : m).replace(/\d{9,}/g, ' ');
-  // Miktar ve fiyat: 1,5 lt · 500 gr · 3 adet · 12.90 tl · %20
-  s = s.replace(/%\s*\d+/g, ' ').replace(/\d+(?:[.,]\d+)?\s*(?:kg|gr?|gram|lt|litre|l|ml|cl|adet|ad|tane|koli|kutu|paket|pk|li|lu|tl|₺|kasa|sise|x)(?![a-z])/g, ' ');
+  // Miktar ve fiyat: 1,5 lt · 500 gr · 3 adet · 12.90 tl · %20 · 1-2 gün. Tarihin parçası olan sayıya dokunulmaz ("02.12.26 adet 3")
+  s = s.replace(/%\s*\d+/g, ' ').replace(/(?<![\d.,/-])\d+(?:[.,]\d+)?\s*(?:kg|gr?|gram|lt|litre|l|ml|cl|tl|₺)(?![a-z])/g, ' ')
+    .replace(/(?<![\d./]|\b0\d )(?:\d{1,2}\s*-\s*)?(?!0\d)\d{1,3}\s*(?:'?l[iu]|adet|ad|tane|koli|kutu|paket|pk|kasa|sise|x|gun|hafta|ay)(?![a-z])/g, ' ').replace(/(^|\s)x\s?\d+/g, ' ');
+  // Ay adındaki yazım hataları, yalnız sayının yanında: "2 aralk", "5 ocka"
+  s = s.replace(/aralig/g, 'aralik').replace(/(\d[\s./-]*)([a-z]{4,8})(?![a-z])/g, (m, o, k) => { if (YANLIS_DEGIL.has(k) || ayNo(k)) return m; const a = AD.find(x => (x.length > 4 || k.length === 4) && yakin(k, x)); return a ? o + a : m; });
   const yil = (y, a, g) => {
     if (y != null) return y < 100 ? 2000 + y : y;
     // Yıl yok: mesaj tarihinden en çok 60 gün geride kalabilir, yoksa gelecek yıldır
@@ -33,28 +48,29 @@ export function tarihBul(yazi, ts) {
     if (!l.includes(t)) l.push(t);
     return true;
   };
-  const ayRe = `(${AD.join('|')}|${KISA.join('|')})`;
-  // "5-10 aralık", "2 aralık 2026", "2aralık", "2 ara"
-  s = s.replace(new RegExp(`((?:\\d{1,2}\\s*(?:[-–,&/+]|ve|ile)\\s*)*\\d{1,2})[\\s.,/-]*${ayRe}(?![a-z]*[a-z]{4})[a-z']*(?:[\\s.,/-]*(20\\d\\d|\\d\\d(?=\\s|$)))?`, 'g'), (m, g, a, y) => {
+  // "5-10 aralık", "2 aralık 2026", "2aralık", "2 ara". Kısaltmanın arkasından harf gelemez ("3 market" mart değildir)
+  s = s.replace(new RegExp(`((?:\\d{1,2}[ ]*(?:[-–,&/+]|ve|ile)[ ]*)*\\d{1,2})[ .,/-]*(?:(${AD.join('|')})${EKLER}|(${KISA.join('|')}))(?![a-z])(?:[ .,/-]*(20\\d\\d|\\d\\d(?=\\s|$)))?`, 'g'), (m, g, a, k, y) => {
     let Y = y == null ? null : +y;
     if (Y != null && Y < 100 && (Y < yy % 100 || Y > yy % 100 + 6)) Y = null;
-    const ok = (g.match(/\d+/g) || []).map(x => ekle(+x, ayNo(a), Y)).some(Boolean);
+    const ok = (g.match(/\d+/g) || []).map(x => ekle(+x, ayNo(a || k), Y)).some(Boolean);
     return ok ? ' ; ' : m;
   });
   // "aralık", "aralık 2026", "aralık 2": kısaltma burada sayılmaz ("ara beni")
-  s = s.replace(new RegExp(`(^|[^a-z])(${AD.join('|')})(?:'?(?:ta|te|da|de|a|e|in|un|ayi|ayinda|sonu))?(?![a-z])(?:[\\s.,/-]*(20\\d\\d|\\d{1,2}(?!\\d)))?`, 'g'), (m, o, a, n) => {
+  s = s.replace(new RegExp(`(^|[^a-z])(${AD.join('|')})${EKLER}(?![a-z])(?:(?: ayi[a-z]*)?[ .,/-]*(20\\d\\d|\\d{1,2}(?!\\d)))?`, 'g'), (m, o, a, n) => {
     const N = n == null ? null : +n, yilMi = N != null && (N > 31 || (N >= yy % 100 && N <= yy % 100 + 1 && n.length === 2));
     if (N == null || yilMi) ekle(null, ayNo(a), N); else ekle(N, ayNo(a), null);
     return o + ' ; ';
   });
-  // 02.12.2026 · 02/12/26 · 2-12
-  s = s.replace(/(^|[^\d.,/-])(\d{1,2})\s?[./,-]\s?(\d{1,2})(?:\s?[./,-]\s?(20\d\d|\d{2}))?(?!\d|[.,/-]\d)/g, (m, o, g, a, y) => {
-    if (y == null && +a > 12 && a.length === 2 && +a >= yy % 100 && +a <= yy % 100 + 6 && +g <= 12) return ekle(null, +g, +a) ? o + ' ; ' : m;   // 12/26 → Aralık 2026
-    return ekle(+g, +a, y == null ? null : +y) ? o + ' ; ' : m;
+  const kisaYil = y => (+y < 100 ? 2000 + +y : +y);
+  s = s.replace(/(^|\D)(20\d\d)[./-](\d{1,2})[./-](\d{1,2})(?!\d)/g, (m, o, y, a, g) => ekle(+g, +a, +y) ? o + ' ; ' : m);          // 2026-12-02
+  s = s.replace(/(^|[^\d.,/])(\d{1,2})[ ]?[./,-][ ]?(\d{1,2})[ ]?[./,-][ ]?(20\d\d|\d{2})(?!\d)/g, (m, o, g, a, y) => ekle(+g, +a, +y) ? o + ' ; ' : m); // 02.12.2026 · 02/12/26
+  s = s.replace(/(^|[^\d.,/-])(\d{1,2})(?:[ ]?[./-][ ]?|,)(\d{1,2})(?!\d|[.,/-]\d)/g, (m, o, g, a) => {
+    if (+a > 12 && a.length === 2 && +a >= yy % 100 && +a <= yy % 100 + 6 && +g <= 12) return ekle(null, +g, +a) ? o + ' ; ' : m;   // 12/26 → Aralık 2026
+    return ekle(+g, +a, null) ? o + ' ; ' : m;                                                                                      // 02.12 · 2-12
   });
-  s = s.replace(/(^|\D)(\d{1,2})\s?[./-]\s?(20\d\d)(?!\d)/g, (m, o, a, y) => ekle(null, +a, +y) ? o + ' ; ' : m);          // 12.2026
-  s = s.replace(/(^|\D)(\d\d)(\d\d)(20\d\d|\d\d)(?!\d)/g, (m, o, g, a, y) => { const Y = +y < 100 ? 2000 + +y : +y; return Y >= yy - 1 && Y <= yy + 6 && ekle(+g, +a, Y) ? o + ' ; ' : m; }); // 021226
-  s = s.replace(/(^|[^\d])(\d\d)\s?(\d\d)(?![\d])/g, (m, o, g, a) => ekle(+g, +a, null) ? o + ' ; ' : m);                   // 0212 · 02 12
+  s = s.replace(/(^|\D)(\d{1,2})[ ]?[./-][ ]?(20\d\d)(?!\d)/g, (m, o, a, y) => ekle(null, +a, +y) ? o + ' ; ' : m);                  // 12.2026
+  s = s.replace(/(^|\D)(\d\d)[ ]?(\d\d)[ ]?(20\d\d|\d\d)(?!\d)/g, (m, o, g, a, y) => { const Y = kisaYil(y); return Y >= yy - 1 && Y <= yy + 6 && ekle(+g, +a, Y) ? o + ' ; ' : m; }); // 021226 · 02 12 26
+  s = s.replace(/(^|\D)(\d\d)[ ]?(\d\d)(?!\d)/g, (m, o, g, a) => ekle(+g, +a, null) ? o + ' ; ' : m);                                // 0212 · 02 12
   return l.sort();
 }
 
@@ -84,18 +100,21 @@ export function mesajlar(metin, adlar = null) {
     t = t.replace(new RegExp(`<(?:[^<>:\\n]{1,30}:\\s*)?([^<>:\\n]+?\\.(?:${EK}))(?:\\s[^<>\\n]{1,30})?>`, 'gi'), (m, f) => { dosya.push(f.trim()); return ''; });
     t = t.replace(/^([^\n()]+\.\w{2,5}) \([^()\n]+\)[ ]*$/m, (m, f) => { dosya.push(f.trim()); return ''; });
     if (adlar && !dosya.length) t = t.replace(new RegExp(`[<(\\[]?([\\w-]+\\.(?:${EK}))[>)\\]]?`, 'gi'), (m, f) => { if (!adlar.has(f)) return m; dosya.push(f); return ''; });
+    // Fotoğrafı dosyaya konmamış mesaj (medyasız aktarım ya da telefona hiç inmemiş)
+    const eksik = !dosya.length && /^<?\s*(?:görüntü|resim|fotoğraf|görsel|medya|image|photo|media)\s+(?:dahil edilmedi|eklenmedi|atlandı|omitted)/im.test(t);
     t = t.replace(/<[^<>\n]*(?:düzenlendi|edited)[^<>\n]*>/gi, '').trim();
-    return { ts, kim: k[1].trim(), metin: t, dosya: dosya.map(x => x.normalize('NFC')) };
+    return { ts, kim: k[1].trim(), metin: t, dosya: dosya.map(x => x.normalize('NFC')), eksik };
   });
 }
 
 const ARA = 10 * 60e3;   // foto ile yazısı arasında en çok 10 dakika
 /** Mesajlar → [{dosya, ts, kim, metin, skt:[...], kaynak:'yazi'|'mesaj'|'yok', ipucu}] + sayılar */
 export function eslestir(ms, adlar = []) {
-  const kayit = [], say = { mesaj: ms.length, foto: 0, video: 0 }, akis = new Map();
+  const kayit = [], say = { mesaj: ms.length, foto: 0, video: 0, eksik: 0, videolar: [] }, akis = new Map();
   for (const m of ms) {
     if (!m.kim) continue;
-    if (m.dosya.some(f => VIDEO.test(f))) say.video++;
+    if (m.eksik) { say.eksik++; continue; }
+    if (m.dosya.some(f => VIDEO.test(f))) { say.video++; say.videolar.push({ ts: m.ts, kim: m.kim, metin: m.metin.slice(0, 80) }); }
     const fotolar = m.dosya.filter(f => RESIM.test(f) && !/sticker|^stk-/i.test(f));
     const skt = tarihBul(m.metin, m.ts), l = akis.get(m.kim) || akis.set(m.kim, []).get(m.kim);
     const rs = fotolar.map(dosya => { const r = { dosya, ts: m.ts, kim: m.kim, metin: m.metin, skt, kaynak: skt.length ? 'yazi' : 'yok', ipucu: null }; kayit.push(r); say.foto++; return r; });
@@ -116,6 +135,13 @@ export function eslestir(ms, adlar = []) {
     };
     for (const x of l) { if (grup.length && x.ts - grup[grup.length - 1].ts > ARA) bitir(); grup.push(x); }
     bitir();
+  }
+  // "SKT kaç?" → başkası "0212" yazmış: ondan önceki son tarihsiz fotoğrafa ipucu olur
+  let sonFoto = null; const by = new Map(kayit.map(r => [r.dosya, r]));
+  for (const m of ms) {
+    const r = m.dosya.map(f => by.get(f)).filter(Boolean); if (r.length) { sonFoto = r[r.length - 1]; continue; }
+    if (!sonFoto || sonFoto.kaynak !== 'yok' || sonFoto.ipucu || m.kim === sonFoto.kim || m.ts - sonFoto.ts > 6 * ARA) continue;
+    const t = tarihBul(m.metin, m.ts); if (t.length === 1) sonFoto.ipucu = t[0];
   }
   // Sohbet metninde adı geçmeyen fotoğraf sessizce atılmaz: zamanı dosya adından, tarihi yok
   const gecen = new Set(kayit.map(r => r.dosya));

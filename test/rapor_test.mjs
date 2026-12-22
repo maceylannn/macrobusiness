@@ -35,16 +35,18 @@ const beklenen = `*Hedef Ciro:* 200.000₺
 Satış: 1,5 KG  |  Ciro: 1.500₺  |  Stok: 8,625 KG
 
 *Çikolata Ciro:* 4.000₺
-Satış: 38 AD  |  Ciro: 4.000₺  |  Stok: 9 AD
-*Ciroya Etki %:* ≈%2.11
-*Satış:* 40 Adet
-*Sepet Başına Ürün:* 0,1 Adet
-*Adet / Müşteri Oranı:* ≈%10.00
+
+_Satış: 38 AD  |  Stok: 9 AD_
+_Ciroya Etki %: ≈%2.11_
+_Satış: 40 Adet_
+_Sepet Başına Ürün: 0,1 Adet_
+_Adet / Müşteri Oranı: ≈%10.00_
 _2. ürün %50_
 
 *Peynir Ciro:* 1.540₺
-*Ciroya Etki %:* ≈%0.81
-*Sepet Başına Ürün:* 0,015 Adet
+
+_Ciroya Etki %: ≈%0.81_
+_Sepet Başına Ürün: 0,015 Adet_
 
  *Brie 200 g*
 Satış: 6 AD  |  Ciro: 640₺  |  Stok: 9 AD
@@ -71,4 +73,12 @@ Satış: 0,63 KG  |  Ciro: 554₺
 
 Elinize sağlık, iyi akşamlar.`;
 assert.equal(m, beklenen);
+// Aynı ciro iki kez yazılmaz
+const tk = (ek, u = 1) => mesajUret({ net: 1000, musteri: 10, kamp: [{ id: 'k', ciro: 50, satis: 2, urun: { a: { satis: 2, ciro: 50 }, b: { satis: 1, ciro: 30 } } }] }, { bolumler: ['kampanyalar'], urunGruplari: [], ekCiro: [] }, [{ id: 'k', ad: 'Kampanya', etki: false, urunler: [{ id: 'a', ad: 'A' }, { id: 'b', ad: 'B' }].slice(0, u), ...ek }]);
+assert.equal(tk({}), '*Kampanya*\n\n *A*\nSatış: 2 AD  |  Ciro: 50₺');
+assert.equal(tk({ ciroBaslik: true }), '*Kampanya Ciro:* 50₺\n\n *A*\nSatış: 2 AD');
+assert.equal(tk({}, 0), '*Kampanya Ciro:* 50₺\n\n_Satış: 2 AD_');
+assert.equal(tk({ ciroBaslik: false }, 0), '*Kampanya*\n\n_Satış: 2 AD  |  Ciro: 50₺_');
+assert.equal(tk({}, 2), '*Kampanya Ciro:* 80₺\n\n *A*\nSatış: 2 AD  |  Ciro: 50₺\n\n *B*\nSatış: 1 AD  |  Ciro: 30₺');
+assert.ok(!tk({ ciroBaslik: false }, 2).includes('80₺'));
 console.log('✓ Ciro mesajı biçimi doğru');

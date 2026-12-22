@@ -1249,3 +1249,4 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .sk-sonuc .risk,.sk-hata{color:var(--kirmizi)}
 .sk-gecmis{margin-top:20px;font-size:14px;color:var(--gri)}.sk-gecmis summary{padding:10px 0;cursor:pointer}
 #sk-pdf,#sk-aktar{white-space:nowrap;letter-spacing:1px}
+.sk-gecti{color:var(--kirmizi);font-weight:600}
