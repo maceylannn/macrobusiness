@@ -64,11 +64,27 @@ export function adAyir(tam, marka) {
 }
 
 /* ---------- ekran ---------- */
+const masaustu = () => matchMedia('(pointer:fine)').matches;
+const TUS = /Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
+/** Bilgisayarda sayfanın herhangi bir yerine yapıştırmak yeter (pano izni gerekmez) */
+let yapistirKap = null;
+function yapistirBagla(g) {
+  if (!yapistirKap) document.addEventListener('paste', async e => {
+    const t = (e.clipboardData?.getData('text') || '').trim();
+    if (!t.startsWith('MBV1') || !yapistirKap?.isConnected || !$('#vt-yeni, #vt-tuval', yapistirKap)) return;
+    e.preventDefault();
+    if (!acik) acik = yeniAfis();
+    await iceAl(t); goster(yapistirKap);
+  });
+  yapistirKap = g;
+}
 let acik = null;     // düzenlenen afiş
-let zamanlayici = 0;
+let zamanlayici = 0, surukle = -1;
 
 export function goster(g, param = {}) {
   if (param.yeni) { acik = yeniAfis(); }
+  yapistirBagla(g);
+  g.classList.toggle('vt-genis', !!acik);
   if (acik) return editor(g);
   const l = oku().sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
   g.innerHTML = `
@@ -92,17 +108,29 @@ function yeniAfis() {
 }
 
 function yerImiKutu() {
-  return `<details class="vt-yerimi"><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
-    <ol>
-      <li><b>Bilgisayarda:</b> aşağıdaki siyah düğmeyi yer imleri çubuğuna sürükleyin. <a class="vt-yerimi-btn" href="${esc(YER_IMI)}" onclick="event.preventDefault()">MB Ürün Al</a></li>
-      <li><b>iPhone'da:</b> Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
-      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun. Görseller hazırlanınca <b>Kopyala</b>'ya basın.</li>
-      <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
+  const pc = masaustu();
+  const kur = `<ol>
+      <li>Yer imleri çubuğunu açın: Chrome ve Edge'de <b>Ctrl+Shift+B</b> (Mac'te <b>⌘⇧B</b>), Safari'de <b>⌘⇧B</b>.</li>
+      <li>Şu siyah düğmeyi fareyle tutup çubuğa <b>sürükleyin</b>: <a class="vt-yerimi-btn" href="${esc(YER_IMI)}">MB Ürün Al</a></li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açıp çubuktaki <b>MB Ürün Al</b>'a tıklayın, sonra <b>Kopyala</b>'ya basın.</li>
+      <li>Bu sayfaya dönüp <b>${TUS}</b> yapın. Ürünler kendiliğinden gelir.</li>
     </ol>
+    <p class="ipucu">Sürüklenmiyorsa: <b>Kodu kopyala</b>'ya basın, yeni bir yer imi oluşturup adres kısmına yapıştırın.</p>`;
+  const tel = `<ol>
+      <li>Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
+      <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
+    </ol>`;
+  return `<details class="vt-yerimi" ${pc && !acik ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
+    ${pc ? kur : tel}
     <button class="btn hafif blok" id="vt-kod">Kodu kopyala</button>
-    <p class="ipucu">Araç yalnızca sitenin açık ürün bilgisini okur; giriş, şifre ya da sepet kullanmaz. Uygulama siteye doğrudan bağlanamıyor (site izin vermiyor), bu yüzden araç gerekiyor.</p></details>`;
+    <details class="vt-diger"><summary>${pc ? "iPhone'da kurulum" : 'Bilgisayarda kurulum'}</summary>${pc ? tel : kur}</details>
+    <p class="ipucu">Araç yalnızca sitenin açık ürün bilgisini okur; giriş, şifre ya da sepet kullanmaz.</p></details>`;
 }
-function yerImiBagla(g) { const b = $('#vt-kod', g); if (b) b.onclick = () => kopyala(YER_IMI); }
+function yerImiBagla(g) {
+  const b = $('#vt-kod', g); if (b) b.onclick = () => kopyala(YER_IMI);
+  $$('.vt-yerimi-btn', g).forEach(x => x.onclick = e => { e.preventDefault(); bildir('Tıklamayın, yer imleri çubuğuna sürükleyin'); });
+}
 
 function editor(g) {
   const a = acik, M = metinler(a), ac = aciklamaHazir(a), U = a.urunler;
@@ -111,14 +139,16 @@ function editor(g) {
   const ithalSay = U.filter(u => u.ithal).length;
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Ürünlü afiş · deneme</div><h1>${esc(a.ad || 'Yeni afiş')}</h1></div></div>
+    <div class="vt-duzen"><div class="vt-sol">
     <div class="vt-onizleme"><canvas id="vt-tuval"></canvas></div>
     <div class="vt-cikti"><button class="btn" id="vt-pdf">A4 PDF</button><button class="btn ikincil" id="vt-jpg">JPG</button><button class="btn hafif" id="vt-kaydet">Kaydet</button></div>
+    </div><div class="vt-sag">
 
     <div class="bolum"><div class="bolum-baslik"><h2>Ürünleri al</h2><span class="etiket">macrocenter.com.tr</span></div>
       <label class="alan"><span>Kampanya bağlantısı</span><input id="vt-link" type="url" inputmode="url" placeholder="https://www.macrocenter.com.tr/…" value="${esc(a.link)}"></label>
       <div class="vt-satir2"><button class="btn ikincil" id="vt-siteac">Siteyi aç</button><button class="btn" id="vt-pano">Panodan al</button></div>
       <details class="vt-yapistir"><summary>Pano okunmazsa: buraya yapıştırın</summary><textarea id="vt-yap" placeholder="MBV1… ile başlayan metin"></textarea><button class="btn hafif blok" id="vt-yap-al">Al</button></details>
-      <p class="ipucu">Siteyi açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b> deyip buraya dönün. Kurulum en altta.</p>
+      <p class="ipucu">${masaustu() ? `Sitede <b>MB Ürün Al</b>'a tıklayın, <b>Kopyala</b> deyin, burada <b>${TUS}</b> yapın.` : `Siteyi açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b> deyip buraya dönün.`} Kurulum en altta.</p>
     </div>
 
     <div class="bolum"><div class="bolum-baslik"><h2>Kampanya</h2></div>
@@ -150,12 +180,12 @@ function editor(g) {
       <span class="etiket vt-et">Afişte kaç ürün</span>
       <div class="cip-serit" id="vt-sayi">${SAYILAR.map(n => `<button data-n="${n}" class="${+a.sayi === n ? 'secili' : ''}">${n}</button>`).join('')}</div>
       <div class="vt-satir2" style="margin-top:10px"><button class="btn hafif" id="vt-ithal">İthaller önce</button><button class="btn hafif" id="vt-ekle">+ Ürün ekle</button></div>
-      <p class="ipucu">İşaretli ürünler sırayla afişe girer; ilk ${+a.sayi} tanesi basılır. Ok tuşlarıyla sıralayın, İTHAL/YERLİ etiketine dokunup düzeltin.</p>
+      <p class="ipucu">İşaretli ürünler sırayla afişe girer; ilk ${+a.sayi} tanesi basılır. ${masaustu() ? 'Görselinden tutup sürükleyerek ya da oklarla' : 'Oklarla'} sıralayın, İTHAL/YERLİ etiketine dokunup düzeltin.</p>
       <div id="vt-urunler">${U.map((u, i) => urunSatir(u, i, a)).join('') || '<div class="bos"><b>Ürün yok</b>Panodan alın ya da elle ekleyin.</div>'}</div>
       <input type="file" accept="image/*" id="vt-foto" hidden>
     </div>
-    <div class="vt-alt"><button class="btn ikincil" id="vt-kapat">Kapat</button><button class="btn" id="vt-kaydet2">Kaydet</button></div>
-    ${yerImiKutu()}`;
+    <div class="vt-alt"><button class="btn ikincil" id="vt-kapat">Kapat</button><button class="btn" id="vt-kaydet2">Kaydet ve kapat</button></div>
+    ${yerImiKutu()}</div></div>`;
   yerImiBagla(g);
   const tuval = $('#vt-tuval', g);
   const yenile = (hemen) => { clearTimeout(zamanlayici); zamanlayici = setTimeout(() => cizVitrin(acik, tuval, .5).catch(e => console.error(e)), hemen ? 0 : 220); };
@@ -185,10 +215,10 @@ function editor(g) {
   $('#vt-kapat', g).onclick = () => { acik = null; goster(g); };
   const kaydet = () => { a.guncel = Date.now(); if (!a.ad) a.ad = [a.baslik, M.b].filter(Boolean).join(' ') || 'Ürünlü afiş'; const l = oku().filter(x => x.id !== a.id); l.push(structuredClone(a)); yaz(l); bildir('Kaydedildi'); };
   $('#vt-kaydet', g).onclick = kaydet; $('#vt-kaydet2', g).onclick = () => { kaydet(); acik = null; goster(g); };
-  const dosyaAd = uz => `${([a.baslik, M.b].filter(Boolean).join(' ') || 'Urunlu afis').replace(/[^\wçğıöşüÇĞİÖŞÜ+% -]/g, '').trim().replace(/\s+/g, '_')}_A4.${uz}`;
+  const dosyaAd = uz => `${([a.baslik, M.b].filter(Boolean).join(' ') || 'Urunlu afis').replace(/[çğıöşüÇĞİÖŞÜ]/g, h => 'cgiosuCGIOSU'['çğıöşüÇĞİÖŞÜ'.indexOf(h)]).replace(/%/g, 'yuzde ').replace(/[^\w+ -]/g, '').trim().replace(/\s+/g, '_')}_A4.${uz}`;
   const buyukCiz = async () => { const c = document.createElement('canvas'); await cizVitrin(a, c, 1); return c; };
-  $('#vt-pdf', g).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const c = await buyukCiz(); await dosyaPaylas(await canvasPdf(c, 595.28, 841.89), dosyaAd('pdf')); } finally { b.disabled = false; } };
-  $('#vt-jpg', g).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const c = await buyukCiz(); await dosyaPaylas(await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), dosyaAd('jpg')); } finally { b.disabled = false; } };
+  $('#vt-pdf', g).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const c = await buyukCiz(); await dosyaPaylas(await canvasPdf(c, 595.28, 841.89), dosyaAd('pdf'), undefined, masaustu()); } finally { b.disabled = false; } };
+  $('#vt-jpg', g).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const c = await buyukCiz(); await dosyaPaylas(await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), dosyaAd('jpg'), undefined, masaustu()); } finally { b.disabled = false; } };
 }
 
 function urunSatir(u, i, a) {
@@ -196,7 +226,7 @@ function urunSatir(u, i, a) {
   const basilir = u.sec !== false && sira < +a.sayi;
   return `<div class="vt-urun ${u.sec === false ? 'kapali' : ''} ${basilir ? 'basilir' : ''}" data-i="${i}">
     <label class="vt-sec"><input type="checkbox" data-sec ${u.sec !== false ? 'checked' : ''}><i>${basilir ? sira + 1 : ''}</i></label>
-    <button class="vt-gorsel" data-foto aria-label="Görsel">${u.g ? `<img data-g="${esc(u.g)}" alt="">` : '<span>+ foto</span>'}</button>
+    <button class="vt-gorsel" draggable="true" title="Tıkla: görsel değiştir · Sürükle: sırala" data-foto aria-label="Görsel">${u.g ? `<img data-g="${esc(u.g)}" alt="" draggable="false">` : '<span>+ foto</span>'}</button>
     <div class="vt-bilgi">
       <input data-u="marka" value="${esc(u.marka)}" placeholder="Marka">
       <input data-u="ad" value="${esc(u.ad)}" placeholder="Ürün adı">
@@ -215,6 +245,11 @@ function urunBagla(g, a, ciz, yenile) {
     $('[data-ith]', s).onclick = () => { u.ithal = !u.ithal; ciz(); };
     $('[data-yuk]', s).onclick = () => { if (i > 0) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; ciz(); } };
     $('[data-asg]', s).onclick = () => { if (i < L.length - 1) { [L[i + 1], L[i]] = [L[i], L[i + 1]]; ciz(); } };
+    const tut = $('[data-foto]', s);
+    tut.ondragstart = e => { surukle = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', u.ad || ''); e.dataTransfer.setDragImage(s, 40, 40); };
+    tut.ondragend = () => { surukle = -1; $$('.vt-urun.hedef', g).forEach(x => x.classList.remove('hedef')); };
+    s.ondragover = e => { if (surukle < 0) return; e.preventDefault(); $$('.vt-urun.hedef', g).forEach(x => x !== s && x.classList.remove('hedef')); s.classList.add('hedef'); };
+    s.ondrop = e => { if (surukle < 0) return; e.preventDefault(); const [t] = L.splice(surukle, 1); L.splice(i, 0, t); surukle = -1; ciz(); };
     $('[data-usil]', s).onclick = () => { L.splice(i, 1); ciz(); };
     $('[data-foto]', s).onclick = () => { const f = $('#vt-foto', g); f.onchange = async () => { const d = f.files[0]; f.value = ''; if (!d) return; u.g = await fotoKaydet(d, 'vt'); ciz(); }; f.click(); };
   });

@@ -111,9 +111,9 @@ export function sayiBicimle(e) {
 export function onay(mesaj) { return window.confirm(mesaj); }
 
 /* ---------- Dosya paylaş / indir ---------- */
-export async function dosyaPaylas(blob, ad, baslik = ad) {
+export async function dosyaPaylas(blob, ad, baslik = ad, dogrudan = false) {
   const dosya = new File([blob], ad, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [dosya] })) {
+  if (!dogrudan && navigator.canShare && navigator.canShare({ files: [dosya] })) {
     try { await navigator.share({ files: [dosya], title: baslik }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }

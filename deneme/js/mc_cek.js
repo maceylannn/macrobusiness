@@ -57,7 +57,7 @@ function arac() {
       try { await navigator.clipboard.writeText(metin); ok = true; } catch (e) {
         const t = D.createElement('textarea'); t.value = metin; t.style.cssText = 'position:fixed;opacity:0'; D.body.append(t); t.select(); try { ok = D.execCommand('copy'); } catch (e2) {} t.remove();
       }
-      btn.textContent = ok ? 'Kopyalandı ✓  MacroBusiness › Ürünlü afiş › Panodan al' : 'Kopyalanamadı, tekrar deneyin';
+      btn.textContent = ok ? 'Kopyalandı ✓  Afiş sayfasına dönüp yapıştırın (⌘V / Ctrl+V)' : 'Kopyalanamadı, tekrar deneyin';
     };
     const kutu = D.createElement('div'); kutu.append(btn, kapat);
     yaz(`<b>${liste.length} ürün hazır.</b><br><span style="color:#BDBEC2">${(kamp.ad || '').replace(/</g, '&lt;')}</span>`, kutu);
