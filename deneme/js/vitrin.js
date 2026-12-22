@@ -39,14 +39,25 @@ export function kampanyaCoz(ad, bitMs) {
   if (bitMs) { const d = new Date(bitMs - 1); r.bit = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   // başlık: tarih ve kampanya kısmı atılır ("Listede Yer Alan Peynirlerde")
   let b = String(ad).replace(/^[\d\s.\-–]*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)?[\s\-–\d]*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s*/i, '')
-    .replace(/(aynı üründe(n)?\s*)?(\d+\s*alana\s*\d+\s*hediye|\d\s*\+\s*\d\s*hediye|\d+\s*al\s*\d+\s*(öde|money\s*iade|iade)|%\s?\d+\s*(money\s*iade|indirim)|2\.?\s*üründe\s*%\s?\d+(\s*indirim)?)[!.\s]*$/i, '')
+    .replace(/(aynı üründe(n)?\s*)?(\d+\s*alana\s*\d+\s*hediye|\d\s*\+\s*\d\s*hediye|\d+\s*al\s*\d+\s*(öde|money\s*[iİ]ade|[iİ]ade)|2\.?\s*üründe\s*%\s?\d+(\s*[iİ]ndirim)?|%\s?\d+\s*(money\s*[iİ]ade|[iİ]ndirim))[!.\s]*/i, ' ').replace(/\s{2,}/g, ' ').trim()
     .replace(/^(aynı üründe\s*)/i, '').trim();
   r.baslikOneri = b;
   return r;
 }
 
+/** Kampanya bağlantısı → okunur kampanya adı. Adreste Türkçe harf ve % olmadığı için sık geçen sözcükler geri çevrilir. */
+const SOZ = { subat: 'şubat', mayis: 'mayıs', agustos: 'ağustos', eylul: 'eylül', kasim: 'kasım', aralik: 'aralık', ode: 'öde', secili: 'seçili', sarkuteri: 'şarküteri', cay: 'çay', cikolata: 'çikolata', cikolatalarda: 'çikolatalarda', yilbasi: 'yılbaşı', sut: 'süt', yogurt: 'yoğurt', balik: 'balık', dondurulmus: 'dondurulmuş', kisisel: 'kişisel', bakim: 'bakım', kuruyemis: 'kuruyemiş', ayni: 'aynı', tum: 'tüm', ozel: 'özel', icecek: 'içecek', sarap: 'şarap', zeytinyagi: 'zeytinyağı', kahvalti: 'kahvaltı', atistirmalik: 'atıştırmalık', kagit: 'kağıt', pisirme: 'pişirme' };
+export const mcBaglanti = t => (String(t || '').trim().match(/^(?:https?:\/\/)?(?:www\.)?macrocenter\.com\.tr\/\S*$/i) ? String(t).trim().replace(/^(?!https?:)/i, 'https://') : '');
+export function baglantiAdi(link) {
+  const m = link.match(/\.com\.tr\/([a-z0-9-]+?)-l-[0-9a-f]+\/?(?:[?#].*)?$/i); if (!m) return '';
+  return m[1].toLowerCase().split('-').map(k => SOZ[k] || k.replace(/^cesit/, 'çeşit').replace(/^urun/, 'ürün').replace(/^icecek/, 'içecek').replace(/^peynircesit/, 'peynir çeşit')).join(' ')
+    .replace(/^(\d{1,2}) (\d{1,2}) (ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)/, '$1-$2 $3')
+    .replace(/(\d+) (indirim)/, '%$1 $2').replace(/(2 üründe) (\d+)(?! *%)/, '$1 %$2').replace(/(?<!al )\b(\d+) (money iade)/, '%$1 $2')
+    .replace(/(^|\s)([a-zçğıöşü])/g, (_, b, h) => b + h.toLocaleUpperCase('tr-TR'));
+}
+
 /* ---------- ithal / yerli ---------- */
-const YERLI_MARKA = ['gündoğdu', 'casari', 'trakya çiftliği', 'pınar', 'sütaş', 'tahsildaroğlu', 'torku', 'eker', 'ekici', 'muratbey', 'kaanlar', 'teksüt', 'bahçıvan', 'içim', 'tikveşli', 'mis', 'yörsan', 'sek', 'dost', 'altınkılıç', 'tat', 'tamek', 'tukaş', 'koska', 'doğadan', 'banvit', 'namet', 'polonez', 'apikoğlu', 'ülker', 'eti', 'torku', 'kaşkaval', 'macrocenter', 'macro', 'gazi', 'sırma', 'erikli', 'uludağ', 'beypazarı', 'çaykur', 'filiz', 'pastavilla', 'tariş', 'komili', 'yudum', 'kristal', 'bizim', 'fiskobirlik', 'peyman', 'tadım', 'kent', 'şölen', 'nestle türkiye'];
+const YERLI_MARKA = ['mayi', 'gündoğdu', 'casari', 'trakya çiftliği', 'pınar', 'sütaş', 'tahsildaroğlu', 'torku', 'eker', 'ekici', 'muratbey', 'kaanlar', 'teksüt', 'bahçıvan', 'içim', 'tikveşli', 'mis', 'yörsan', 'sek', 'dost', 'altınkılıç', 'tat', 'tamek', 'tukaş', 'koska', 'doğadan', 'banvit', 'namet', 'polonez', 'apikoğlu', 'ülker', 'eti', 'torku', 'kaşkaval', 'macrocenter', 'macro', 'gazi', 'sırma', 'erikli', 'uludağ', 'beypazarı', 'çaykur', 'filiz', 'pastavilla', 'tariş', 'komili', 'yudum', 'kristal', 'bizim', 'fiskobirlik', 'peyman', 'tadım', 'kent', 'şölen', 'nestle türkiye'];
 export function ithalMi(u) {
   const m = kucuk(u.marka), kat = kucuk(u.kat);
   if (YERLI_MARKA.some(y => m === y || m.startsWith(y + ' '))) return false;
@@ -71,13 +82,16 @@ let yapistirKap = null;
 function yapistirBagla(g) {
   if (!yapistirKap) document.addEventListener('paste', async e => {
     const t = (e.clipboardData?.getData('text') || '').trim();
-    if (!t.startsWith('MBV1') || !yapistirKap?.isConnected || !$('#vt-yeni, #vt-tuval', yapistirKap)) return;
+    if (!yapistirKap?.isConnected || !$('#vt-yeni, #vt-tuval', yapistirKap)) return;
+    const yazilan = /^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && e.target.id !== 'vt-yap' && e.target.id !== 'vt-link';
+    if (!t.startsWith('MBV1') && (yazilan || !mcBaglanti(t))) return;
     e.preventDefault();
     if (!acik) acik = yeniAfis();
-    await iceAl(t); goster(yapistirKap);
+    await metinAl(t); goster(yapistirKap);
   });
   yapistirKap = g;
 }
+let uyari = '';      // "Ürünleri al" kutusunda kalıcı bilgi
 let acik = null;     // düzenlenen afiş
 let zamanlayici = 0, surukle = -1;
 
@@ -96,7 +110,7 @@ export function goster(g, param = {}) {
         : '<div class="bos"><b>Henüz afiş yok</b>Yeni afiş açın, ürünleri macrocenter.com.tr\'den yer imi aracıyla alın.</div>'}
     </div>
     ${yerImiKutu()}`;
-  $('#vt-yeni', g).onclick = () => { acik = yeniAfis(); goster(g); };
+  $('#vt-yeni', g).onclick = () => { uyari = ''; acik = yeniAfis(); goster(g); };
   $$('[data-ac]', g).forEach(b => b.onclick = () => { acik = structuredClone(oku().find(a => a.id === b.dataset.ac)); goster(g); });
   $$('[data-kopya]', g).forEach(b => b.onclick = () => { const l2 = oku(), a = structuredClone(l2.find(x => x.id === b.dataset.kopya)); a.id = id(); a.ad = (a.ad || '') + ' (kopya)'; a.guncel = Date.now(); l2.push(a); yaz(l2); goster(g); });
   $$('[data-sil]', g).forEach(b => b.onclick = () => { if (!onay('Afiş silinsin mi?')) return; yaz(oku().filter(x => x.id !== b.dataset.sil)); goster(g); });
@@ -121,7 +135,7 @@ function yerImiKutu() {
       <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
       <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
     </ol>`;
-  return `<details class="vt-yerimi" ${pc && !acik ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
+  return `<details class="vt-yerimi" ${pc && !acik?.urunler.length ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
     ${pc ? kur : tel}
     <button class="btn hafif blok" id="vt-kod">Kodu kopyala</button>
     <details class="vt-diger"><summary>${pc ? "iPhone'da kurulum" : 'Bilgisayarda kurulum'}</summary>${pc ? tel : kur}</details>
@@ -147,8 +161,10 @@ function editor(g) {
     <div class="bolum"><div class="bolum-baslik"><h2>Ürünleri al</h2><span class="etiket">macrocenter.com.tr</span></div>
       <label class="alan"><span>Kampanya bağlantısı</span><input id="vt-link" type="url" inputmode="url" placeholder="https://www.macrocenter.com.tr/…" value="${esc(a.link)}"></label>
       <div class="vt-satir2"><button class="btn ikincil" id="vt-siteac">Siteyi aç</button><button class="btn" id="vt-pano">Panodan al</button></div>
-      <details class="vt-yapistir"><summary>Pano okunmazsa: buraya yapıştırın</summary><textarea id="vt-yap" placeholder="MBV1… ile başlayan metin"></textarea><button class="btn hafif blok" id="vt-yap-al">Al</button></details>
-      <p class="ipucu">${masaustu() ? `Sitede <b>MB Ürün Al</b>'a tıklayın, <b>Kopyala</b> deyin, burada <b>${TUS}</b> yapın.` : `Siteyi açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b> deyip buraya dönün.`} Kurulum en altta.</p>
+      <details class="vt-yapistir"><summary>Pano okunmazsa: buraya yapıştırın</summary><textarea id="vt-yap" placeholder="MB Ürün Al'ın kopyaladığı metin ya da kampanya bağlantısı"></textarea><button class="btn hafif blok" id="vt-yap-al">Al</button></details>
+      <p class="ipucu">${masaustu() ? `Sitede <b>MB Ürün Al</b>'a tıklayın, <b>Kopyala</b> deyin, burada <b>${TUS}</b> yapın.` : `Siteyi açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b> deyip buraya dönün.`} </p>
+      ${uyari ? `<div class="vt-uyari" role="status">${uyari}</div>` : ''}
+      ${yerImiKutu()}
     </div>
 
     <div class="bolum"><div class="bolum-baslik"><h2>Kampanya</h2></div>
@@ -184,8 +200,7 @@ function editor(g) {
       <div id="vt-urunler">${U.map((u, i) => urunSatir(u, i, a)).join('') || '<div class="bos"><b>Ürün yok</b>Panodan alın ya da elle ekleyin.</div>'}</div>
       <input type="file" accept="image/*" id="vt-foto" hidden>
     </div>
-    <div class="vt-alt"><button class="btn ikincil" id="vt-kapat">Kapat</button><button class="btn" id="vt-kaydet2">Kaydet ve kapat</button></div>
-    ${yerImiKutu()}</div></div>`;
+    <div class="vt-alt"><button class="btn ikincil" id="vt-kapat">Kapat</button><button class="btn" id="vt-kaydet2">Kaydet ve kapat</button></div></div></div>`;
   yerImiBagla(g);
   const tuval = $('#vt-tuval', g);
   const yenile = (hemen) => { clearTimeout(zamanlayici); zamanlayici = setTimeout(() => cizVitrin(acik, tuval, .5).catch(e => console.error(e)), hemen ? 0 : 220); };
@@ -201,20 +216,21 @@ function editor(g) {
   $$('[data-cip]', g).forEach(b => b.onclick = () => { a.cip = b.dataset.cip; ciz(); });
   $$('[data-n]', g).forEach(b => b.onclick = () => { a.sayi = +b.dataset.n; ciz(); });
   $('#vt-link', g).oninput = e => { a.link = e.target.value.trim(); };
+  $('#vt-link', g).onchange = async e => { if (mcBaglanti(e.target.value) && !a.urunler.length) { await metinAl(e.target.value); ciz(); } };
   $('#vt-siteac', g).onclick = () => { const u = /^https?:\/\/(www\.)?macrocenter\.com\.tr\//.test(a.link) ? a.link : 'https://www.macrocenter.com.tr/kampanyalar'; window.open(u, '_blank', 'noopener'); };
   $('#vt-pano', g).onclick = async () => {
     let t = '';
     try { t = await navigator.clipboard.readText(); } catch { }
-    if (!t.startsWith('MBV1')) { const d = $('.vt-yapistir', g); d.open = true; $('#vt-yap', g).focus(); bildir(t ? 'Panodaki metin araçtan değil' : 'Pano okunamadı: aşağıya yapıştırın'); return; }
-    await iceAl(t); ciz();
+    if (!t.trim()) { const d = $('.vt-yapistir', g); d.open = true; $('#vt-yap', g).focus(); bildir('Pano okunamadı: aşağıya yapıştırın'); return; }
+    await metinAl(t); ciz();
   };
-  $('#vt-yap-al', g).onclick = async () => { const t = $('#vt-yap', g).value.trim(); if (!t.startsWith('MBV1')) return bildir('Metin MBV1 ile başlamalı'); await iceAl(t); ciz(); };
+  $('#vt-yap-al', g).onclick = async () => { await metinAl($('#vt-yap', g).value); ciz(); };
   $('#vt-ithal', g).onclick = () => { a.urunler.sort((x, y) => (y.ithal - x.ithal)); ciz(); };
   $('#vt-ekle', g).onclick = () => { a.urunler.push({ id: id(), ad: '', marka: '', gr: '', g: '', sec: true, ithal: true }); ciz(); };
   urunBagla(g, a, ciz, yenile);
-  $('#vt-kapat', g).onclick = () => { acik = null; goster(g); };
+  $('#vt-kapat', g).onclick = () => { acik = null; uyari = ''; goster(g); };
   const kaydet = () => { a.guncel = Date.now(); if (!a.ad) a.ad = [a.baslik, M.b].filter(Boolean).join(' ') || 'Ürünlü afiş'; const l = oku().filter(x => x.id !== a.id); l.push(structuredClone(a)); yaz(l); bildir('Kaydedildi'); };
-  $('#vt-kaydet', g).onclick = kaydet; $('#vt-kaydet2', g).onclick = () => { kaydet(); acik = null; goster(g); };
+  $('#vt-kaydet', g).onclick = kaydet; $('#vt-kaydet2', g).onclick = () => { kaydet(); acik = null; uyari = ''; goster(g); };
   const dosyaAd = uz => `${([a.baslik, M.b].filter(Boolean).join(' ') || 'Urunlu afis').replace(/[çğıöşüÇĞİÖŞÜ]/g, h => 'cgiosuCGIOSU'['çğıöşüÇĞİÖŞÜ'.indexOf(h)]).replace(/%/g, 'yuzde ').replace(/[^\w+ -]/g, '').trim().replace(/\s+/g, '_')}_A4.${uz}`;
   const buyukCiz = async () => { const c = document.createElement('canvas'); await cizVitrin(a, c, 1); return c; };
   $('#vt-pdf', g).onclick = async e => { const b = e.currentTarget; b.disabled = true; try { const c = await buyukCiz(); await dosyaPaylas(await canvasPdf(c, 595.28, 841.89), dosyaAd('pdf'), undefined, masaustu()); } finally { b.disabled = false; } };
@@ -257,17 +273,33 @@ function urunBagla(g, a, ciz, yenile) {
   $$('img[data-g]', g).forEach(async im => { const r = await resim(im.dataset.g); if (!r) return; const c = document.createElement('canvas'); const o = 120 / Math.max(r.width, r.height); c.width = r.width * o; c.height = r.height * o; c.getContext('2d').drawImage(r, 0, 0, c.width, c.height); im.src = c.toDataURL('image/jpeg', .8); });
 }
 
+/** Yapıştırılan her şey buradan geçer: araç metni, kampanya bağlantısı ya da yanlışlıkla aracın kodu */
+async function metinAl(ham) {
+  const t = String(ham || '').trim(), link = mcBaglanti(t);
+  if (t.startsWith('MBV1')) { uyari = ''; return iceAl(t); }
+  if (link) {
+    acik.link = link; const ad = baglantiAdi(link);
+    if (ad) kampanyaYaz(ad, 0);
+    uyari = `<b>${ad ? 'Kampanya bilgisi bağlantıdan alındı, ürünler henüz alınmadı.' : 'Bağlantı kaydedildi, ürünler henüz alınmadı.'}</b> Site ürünleri yalnızca kendi sayfasında veriyor: <b>Siteyi aç</b>'a basın, açılan sayfada yer imlerinden <b>MB Ürün Al</b>'a, sonra <b>Kopyala</b>'ya basıp buraya yapıştırın. Araç kurulu değilse kurulumu hemen aşağıda.`;
+    return;
+  }
+  uyari = /^javascript:/i.test(t) ? '<b>Bu, aracın kodu.</b> Buraya değil, yeni bir yer iminin adres kısmına yapıştırılır. Kurulum hemen aşağıda.'
+    : "<b>Bu metin MB Ürün Al'dan gelmiyor.</b> Kampanya sayfasında aracı çalıştırıp <b>Kopyala</b>'ya basın, sonra buraya yapıştırın.";
+}
+function kampanyaYaz(ad, bit) {
+  const a = acik, c = kampanyaCoz(ad, bit);
+  Object.assign(a, { kTur: c.kTur, ...(c.x ? { x: c.x, y: c.y } : {}), ...(c.p ? { p: c.p } : {}), ...(c.bas ? { bas: c.bas } : {}), ...(c.bit ? { bit: c.bit } : {}) });
+  if (!a.ad || a.ad === a.linkAd) a.ad = ad;
+  if (!a.baslik || a.baslik === a.baslikOneri) a.baslik = c.baslikOneri;
+  a.baslikOneri = c.baslikOneri; a.linkAd = ad;
+  delete a.cip;
+}
+
 /** Yer imi aracından gelen metin → afiş (kampanya bilgisi + ürünler; görseller IndexedDB'ye) */
 async function iceAl(t) {
   let v; try { v = JSON.parse(t.slice(4)); } catch { return bildir('Metin okunamadı'); }
   const a = acik, k = v.k || {}, eski = new Set(a.urunler.map(u => u.sku).filter(Boolean));
-  if (k.ad) {
-    const c = kampanyaCoz(k.ad, k.bit);
-    Object.assign(a, { kTur: c.kTur, ...(c.x ? { x: c.x, y: c.y } : {}), ...(c.p ? { p: c.p } : {}), ...(c.bas ? { bas: c.bas } : {}), ...(c.bit ? { bit: c.bit } : {}), baslikOneri: c.baslikOneri });
-    if (!a.ad) a.ad = k.ad;
-    if (!a.baslik) a.baslik = c.baslikOneri;
-    delete a.cip;
-  }
+  if (k.ad) kampanyaYaz(k.ad, k.bit);
   if (k.link) a.link = k.link;
   let n = 0;
   for (const p of v.u || []) {
@@ -282,7 +314,8 @@ async function iceAl(t) {
   // "İthal" başlığı: ürünlerin çoğu ithalse ve başlıkta yoksa öner
   if (a.urunler.length && a.urunler.filter(u => u.ithal).length / a.urunler.length >= .6 && a.baslikOneri && !/ithal/i.test(a.baslikOneri)) {
     const son = a.baslikOneri.split(' ').pop(); a.baslikOneri2 = 'İthal ' + kucuk(son);
-    if (a.baslik === a.baslikOneri) a.baslik = a.baslikOneri2;
+    // tahminle "İthal" yazılmaz: yalnızca site kategorisi ithal diyorsa kendiliğinden uygulanır, yoksa öneri listesinde durur
+    if (a.baslik === a.baslikOneri && a.urunler.filter(u => u.ithal).every(u => /dünya|ithal|import/.test(kucuk(u.kat)))) a.baslik = a.baslikOneri2;
   }
   bildir(`${n} ürün alındı`);
 }

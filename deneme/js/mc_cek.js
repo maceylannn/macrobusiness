@@ -31,7 +31,7 @@ function arac() {
     const gorsel = async p => {
       const u = p.images?.[0]?.urls; const src = u && (u.PRODUCT_DETAIL || u.PRODUCT_HD || u.PRODUCT_LIST); if (!src) return '';
       try {
-        const b = await (await fetch(src, { mode: 'cors' })).blob(), im = await createImageBitmap(b);
+        const b = await (await fetch(src, { mode: 'cors', cache: 'no-store' })).blob(), im = await createImageBitmap(b);
         const o = Math.min(1, 640 / Math.max(im.width, im.height)), w = Math.round(im.width * o), h = Math.round(im.height * o);
         cv.width = w; cv.height = h; c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(im, 0, 0, w, h);
         const v = c.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -60,7 +60,8 @@ function arac() {
       btn.textContent = ok ? 'Kopyalandı ✓  Afiş sayfasına dönüp yapıştırın (⌘V / Ctrl+V)' : 'Kopyalanamadı, tekrar deneyin';
     };
     const kutu = D.createElement('div'); kutu.append(btn, kapat);
-    yaz(`<b>${liste.length} ürün hazır.</b><br><span style="color:#BDBEC2">${(kamp.ad || '').replace(/</g, '&lt;')}</span>`, kutu);
+    const eksik = liste.filter(x => !x.g).length;
+    yaz(`<b>${liste.length} ürün hazır.</b>${eksik ? ` ${eksik} ürünün görseli alınamadı.` : ''}<br><span style="color:#BDBEC2">${(kamp.ad || '').replace(/</g, '&lt;')}</span>`, kutu);
   })().catch(e => { yaz('Okunamadı: ' + (e && e.message || e)); setTimeout(() => k.remove(), 7000); });
 }
 

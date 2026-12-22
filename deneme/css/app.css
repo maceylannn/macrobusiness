@@ -1196,7 +1196,8 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .vt-ithal.evet{background:var(--siyah);color:#fff;border-color:var(--siyah)}
 .vt-ok{display:flex;flex-direction:column;gap:2px}
 .vt-ok button{height:24px;font-size:11px;color:var(--gri)}
-.vt-yerimi{margin-top:28px;background:var(--zemin);padding:12px 14px}
+.vt-uyari{border-left:3px solid #B5121B;background:var(--zemin);padding:10px 12px;margin-top:12px;font-size:13.5px;line-height:1.5}
+.vt-yerimi{margin-top:16px;background:var(--zemin);padding:12px 14px}
 .vt-yerimi summary{font-size:13px;cursor:pointer}
 .vt-yerimi ol{padding-left:18px;font-size:13.5px;line-height:1.5}
 .vt-yerimi li{margin:6px 0}
