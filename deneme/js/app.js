@@ -8,6 +8,7 @@ import * as notlar from './notlar.js';
 import * as afis from './afis.js';
 import * as ana from './ana.js';
 import * as rehber from './rehber.js';
+import * as vitrin from './vitrin.js';
 import { aracKutusu } from './arac.js';
 import { bilgiDugmesi } from './kilavuz.js';
 import { baglantiCoz } from './kullanicilar.js';
@@ -17,7 +18,7 @@ import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from 
 
 yukle();
 
-const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber };
+const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber, vitrin };
 const SIRA = ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis']; // alt sekmeler (ana sayfa logodan açılır)
 let aktif = null;
 
@@ -53,7 +54,7 @@ export function git(yol, param, koken, { anlik = false } = {}) {
     g.innerHTML = '';
     $$('body > .eylem-bar').forEach(e => e.remove());
     if (!rol()) { if (!$('#giris-ekran')) girisEkrani(); } // girişsiz açılmaz (bir kez giriş yeterli)
-    else if (yol !== 'ana' && yol !== 'rehber' && !yetkili(yol)) kilitEkrani(g, yol); // kişi bazlı yetki (admin panelinden)
+    else if (yol !== 'ana' && yol !== 'rehber' && !yetkili(yol === 'vitrin' ? 'afis' : yol)) kilitEkrani(g, yol === 'vitrin' ? 'afis' : yol); // kişi bazlı yetki (admin panelinden)
     else { GORUNUMLER[yol].goster(g, param); bilgiDugmesi(g, yol); }
     oturumDugmesi();
     eylemTasi(g);

@@ -139,3 +139,10 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Arama (`ara`): her kelime kişinin kendi kelimelerinde ya da (üst yönetim dışı) üstlerinin birim/bölge/etiketinde geçmeli; kelime eklendikçe daralır. To = eşleşen alt ağaçların tepesi (üst yönetimse bir alta iner), CC = To'nun zinciri grup müdürüne kadar, üst yönetim ayrı kutuda. Konu etiketi `[Pazarlama · Sebze · Kuzey]` kopyalanır.
 - Veri YALNIZCA cihazda (`macrobusiness.rehber`), yedeğe girmez. İçe alma: satır başına `Ad | Unvan | Birim | Bölge | Yöneticisi | e-posta | ek kelimeler` (sekme de olur). Depoya gerçek kişi/kurum bilgisi YAZILMAZ; örnek veri uydurmadır ("Örnek" adlı).
 - Mail gönderme yok; uygulama yalnız kopyalar.
+
+## v31 (yalnız deneme): Ürünlü afiş (`deneme/js/vitrin.js`, `vitrin_ciz.js`, `mc_cek.js`, yol `vitrin`)
+- Afiş ekranındaki "Ürünlü afiş" kutusundan açılır (yetki: afiş). Üstte siyah kampanya bandı (logo, tarih, büyük kampanya yazısı, kırmızı çip, başlık, açıklama, İngilizce satır), gri şerit (markalar otomatik), ürün kartları, yasal metin. Yazı tipi Roboto Condensed (`deneme/fonts`, OFL).
+- Türler `VTUR`: 1+1 hediye, X al Y öde, X al Y iade, %X indirim, %X Money iade, 2. üründe %X, serbest. Büyük yazı, kart etiketi, çip, açıklama ve yasal metin türden gelir (`icerik`); hepsi elle değiştirilebilir. Açıklama ve başlıkta hazır metin açılır kutusu + elle yazma.
+- Ürün sayısı 1, 2, 3, 6, 9, 12, 15 (`izgara`); eksik son satır ortalanır. Ürünler sıralanır, seçilir, İTHAL/YERLİ işaretlenir (`ithalMi`: kategori + yerli marka listesi), "İthaller önce".
+- Site uygulamaya doğrudan veri vermiyor (CORS). Ürünler yer imi aracıyla gelir (`mc_cek.js` › `YER_IMI`): macrocenter.com.tr kampanya (`-l-<hex>` = shoppinglist-id), kategori (`-c-<hex>`) ya da arama sayfasında çalışır, görselleri küçültüp kırpar, `MBV1{…}` metnini panoya kopyalar; uygulamada "Panodan al". Kampanya adından tür, sayılar, tarih ve başlık önerisi (`kampanyaCoz`).
+- Kayıtlar cihazda (`macrobusiness.vitrin`), görseller IndexedDB (`vt-<sku>`). Depoya ürün verisi konmaz.
