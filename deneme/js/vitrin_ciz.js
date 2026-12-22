@@ -48,6 +48,13 @@ export const VTUR = {
 };
 /** Türden gelen hazır içerik: büyük yazı, alt yazı, kart etiketi, çip, açıklama (2 seçenek), İngilizce, yasal ek */
 export function icerik(a) {
+  const ic = icerikKosul(a);
+  // afişte yazandan fazlası dahilse "listedeki" denmez
+  return dahaVar(a) ? { ...ic, ac: ic.ac.map(t => t.replace(/Listedeki ürün/g, 'Kampanyalı ürün')) } : ic;
+}
+/** Marka satırı afişte olandan fazlasının dahil olduğunu söylüyor mu? */
+export const dahaVar = a => { const m = markaSatiri(a); return !!m && (m.devam || a.markaKapsam === 'tum'); };
+function icerikKosul(a) {
   const ic = icerikHam(a); if (!a.karisik) return ic;
   // kampanya koşulu "farklı ürünler birlikte alınabilir" diyorsa "aynı üründen" yazılmaz
   const x = Math.max(1, +a.x || 1), y = Math.max(1, +a.y || 1), p = +a.p || 0, dusuk = 'İndirim düşük fiyatlı üründe uygulanır.';
@@ -93,7 +100,7 @@ export function yasalMetin(a) {
   if (b && s && b !== s) { const x = gun(b), y = gun(s); z = x.getMonth() === y.getMonth() ? ` ${iki(x.getDate())}-${iki(y.getDate())} ${AY[y.getMonth()]} tarihleri arasında` : ` ${iki(x.getDate())} ${AY[x.getMonth()]} - ${iki(y.getDate())} ${AY[y.getMonth()]} tarihleri arasında`; }
   else if (b || s) { const t = gun(b || s); z = ` ${iki(t.getDate())} ${AY[t.getMonth()]} tarih${b && s ? 'inde' : b ? 'inden itibaren' : 'ine kadar'}`; }
   const money = ic.money || a.money ? ' Money kart ile' : '';
-  return `Kampanya${z} ${a.marka === 'macroonline' ? "Macro Online'da" : 'Macrocenter mağazalarında'}${money}, listede yer alan ürünlerde geçerlidir. ${ic.ek ? ic.ek + ' ' : ''}${(a.kosullar || []).map(k => k.replace(/\.?\s*$/, '. ')).join('')}Stoklarla sınırlıdır. Görseller temsilidir.`;
+  return `Kampanya${z} ${a.marka === 'macroonline' ? "Macro Online'da" : 'Macrocenter mağazalarında'}${money}, ${dahaVar(a) ? 'kampanyaya dahil ürünlerde geçerlidir; afişte bir bölümü yer alır' : 'listede yer alan ürünlerde geçerlidir'}. ${ic.ek ? ic.ek + ' ' : ''}${(a.kosullar || []).map(k => k.replace(/\.?\s*$/, '. ')).join('')}Stoklarla sınırlıdır. Görseller temsilidir.`;
 }
 /** Kırmızı/sarı çipler: seçilmemişse kampanya türünden gelir; Money anahtarı kendi çipini ekler */
 export function ciplerOku(a) {
@@ -118,6 +125,37 @@ export function metinler(a) {
 }
 /** Afişe girecek ürünler: seçili olanlar, sırayla, en çok a.sayi kadar */
 export const secili = a => (a.urunler || []).filter(u => u.sec !== false).slice(0, +a.sayi || 12);
+const markaAyir = L => { const m = new Map(); for (const x of L) { const b = markaBuyuk(String(x || '').trim()); if (b && !m.has(b)) m.set(b, b); } return [...m.values()]; };
+/** Afişteki ürünlerin markaları; elle yazılırsa (virgül ya da · ile) o liste */
+export const markalar = a => markaAyir((a.serit || '').trim() ? a.serit.split(/[,·\n]/) : secili(a).map(u => u.marka));
+/** "ve daha fazlası": seçilmemişse, alınan ürünlerde afişte yazmayan marka varsa açıktır */
+export function markaDevam(a) {
+  if (a.markaKapsam === 'sadece') return false;
+  if (a.markaDevam !== undefined) return !!a.markaDevam;
+  const l = markalar(a); return markaAyir((a.urunler || []).map(u => u.marka)).some(m => !l.includes(m));
+}
+/** Marka satırının içeriği; kapalıysa ya da marka yoksa null */
+export function markaSatiri(a) {
+  const l = a.markaSerit === false ? [] : markalar(a); if (!l.length) return null;
+  const etiket = a.markaKapsam === 'sadece' ? (l.length > 1 ? 'Sadece bu markalarda' : 'Sadece bu markada') : a.markaKapsam === 'tum' ? 'Farklı markalar da dahil' : 'Kampanyaya dahil';
+  return { l, etiket, devam: markaDevam(a) };
+}
+/** Marka adları bölünmeden satırlara dizilir; önce küçülür, 3 satıra da sığmazsa kalanı "+N marka" olur */
+function markaOlc(c, Y, MS, w, mm) {
+  const ay = ' · '; let r;
+  for (const k of [1, .9, .8, .72]) {
+    const px = 3.7 * mm * k, harf = .4 * mm * k, bos = 1.6 * mm * k;
+    const dene = (l, son) => {
+      c.font = `600 ${px}px ${HN}`; const sw = son ? Y.olc(son) + bos : 0; c.font = `700 ${px}px ${HN}`;
+      const sat = ['']; l.forEach((t, i) => { const d = sat.at(-1) ? sat.at(-1) + ay + t : t; if (sat.at(-1) && Y.olc(d, harf) + (i === l.length - 1 ? sw : 0) > w) sat.push(t); else sat[sat.length - 1] = d; });
+      return { px, harf, bos, ara: px * 1.55, son, sat };
+    };
+    r = dene(MS.l, MS.devam ? 've daha fazlası' : '');
+    if (r.sat.length === 1 || (k === .72 && r.sat.length <= 3)) return r;
+    if (k === .72) for (let n = MS.l.length - 1; n > 0; n--) { r = dene(MS.l.slice(0, n), MS.devam ? 've daha fazlası' : `+${MS.l.length - n} marka`); if (r.sat.length <= 3) return r; }
+  }
+  return r;
+}
 /** Ürün sayısına göre sütun × satır */
 export function izgara(n) {
   if (n <= 3) return [Math.max(1, n), 1];
@@ -297,10 +335,19 @@ export async function cizVitrin(a, canvas, olcek = 1, kayit = null) {
     ustSon = Math.max(y + B.h, sy) + 7 * mm;
     c.fillStyle = SIYAH; c.fillRect(X0, ustSon, G, .3 * mm);
   }
-  // --- isteğe bağlı şerit (elle yazılınca)
-  if ((a.serit || '').trim()) {
-    const h = 10 * mm; if (T !== 'satir') { c.fillStyle = ZEMIN; c.fillRect(0, ustSon, W, h); }
-    c.font = `700 ${3.1 * mm}px ${HN}`; c.fillStyle = SIYAH; Y.yaz(kisalt(c, buyuk(a.serit), G * .8), T === 'satir' ? X0 : W / 2, ustSon + h * .62, { harf: .5 * mm, hiza: T === 'satir' ? 'left' : 'center' });
+  // --- marka satırı: solda geçerlilik, sağda markalar (ve daha fazlası)
+  const MS = markaSatiri(a);
+  if (MS) {
+    const eP = 2.7 * mm, eH = .35 * mm; c.font = `600 ${eP}px ${HN}`;
+    const S = markaOlc(c, Y, MS, G - Y.olc(buyuk(MS.etiket), eH) - 9 * mm, mm), h = 11 * mm + (S.sat.length - 1) * S.ara;
+    if (T !== 'satir') { c.fillStyle = ZEMIN; c.fillRect(0, ustSon, W, h); }
+    const y0 = ustSon + 6.8 * mm;
+    c.font = `600 ${eP}px ${HN}`; c.fillStyle = GRI; Y.yaz(buyuk(MS.etiket), X0, y0, { harf: eH });
+    S.sat.forEach((t, k) => {
+      const y = y0 + k * S.ara; let x = X1;
+      if (k === S.sat.length - 1 && S.son) { c.font = `600 ${S.px}px ${HN}`; c.fillStyle = GRI; x -= Y.yaz(S.son, x, y, { hiza: 'right' }) + S.bos; }
+      c.font = `700 ${S.px}px ${HN}`; c.fillStyle = SIYAH; Y.yaz(t, x, y, { harf: S.harf, hiza: 'right' });
+    });
     ustSon += h; if (T === 'satir') { c.fillStyle = CIZGI; c.fillRect(X0, ustSon, G, .3 * mm); }
   }
 

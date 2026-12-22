@@ -3,7 +3,7 @@
 import { $, $$, esc, id, bildir, dosyaPaylas, kopyala, onay, IKON } from './util.js';
 import { fotoKoy, fotoKaydet } from './foto.js';
 import { canvasPdf } from './pdf.js';
-import { cizVitrin, VTUR, VTASARIM, VBOYUT, SAYILAR, icerik, metinler, secili, ustTarih, resim, tasarim, koseVar, ciplerOku } from './vitrin_ciz.js';
+import { cizVitrin, VTUR, VTASARIM, VBOYUT, SAYILAR, icerik, metinler, secili, ustTarih, resim, tasarim, koseVar, ciplerOku, markalar, markaDevam, dahaVar } from './vitrin_ciz.js';
 import { HAZIR_ETIKET, anahtarH } from './afis.js';
 import { KOSUL_ONERI, MARKA, qrAdres } from './afis_ciz.js';
 import { afisPptx } from './pptx.js';
@@ -25,7 +25,7 @@ function aciklamaHazir(a) {
   const ek = { hediye: a.karisik ? [] : [`Aynı üründen ${x + y} adet alana ${y} tanesi hediye.`], al_ode: [`${x} al ${y} öde. Listedeki ürünlerde geçerlidir.`],
     al_iade: [`${x} al ${y} iade. İade tutarı Money kartınıza yüklenir.`], yuzde: [`%${p} indirim. Listedeki ürünlerde geçerlidir.`],
     money: [`%${p} Money iade. Listedeki ürünlerde geçerlidir.`], ikinci: [`2. üründe %${p} indirim. Listedeki ürünlerde geçerlidir.`] }[a.kTur] || [];
-  return [...new Set([...ic.ac, ...ek].filter(Boolean))];
+  return [...new Set([...ic.ac, ...ek].filter(Boolean).map(t => dahaVar(a) ? t.replace(/Listedeki ürün/g, 'Kampanyalı ürün') : t))];
 }
 /** Kampanya adından: tür, sayılar, tarih, başlık önerisi */
 export function kampanyaCoz(ad, bitMs) {
@@ -196,10 +196,18 @@ function editor(g) {
         ${a.kTur !== 'ozel' ? `<div class="vt-satir2"><label class="alan"><span>Büyük yazı</span><input data-m="buyuk" value="${esc(a.buyuk || '')}" placeholder="${esc(icerik(a).b)}"></label><label class="alan"><span>Alt yazı</span><input data-m="altYazi" value="${esc(a.altYazi || '')}" placeholder="${esc(icerik(a).alt)}"></label></div>` : ''}
         <label class="alan"><span>Ürün köşe etiketi (boşsa otomatik)</span><input data-m="etiket" value="${esc(a.etiket || '')}" placeholder="${esc(icerik(a).etiket)}"></label>
         <label class="alan"><span>İngilizce satır (boşsa otomatik)</span><input data-m="en" value="${esc(a.en || '')}" placeholder="${esc(icerik(a).en)}"></label>
-        <label class="alan"><span>Ara şerit (boşsa yok)</span><input data-m="serit" value="${esc(a.serit || '')}" placeholder="Gouda · Edam · Cheddar"></label>
         <label class="alan"><span>Yasal metin (boş = otomatik)</span><textarea data-m="yasal" placeholder="${esc(metinler({ ...a, yasal: '' }).yasal)}">${esc(a.yasal || '')}</textarea></label>
         <label class="alan"><span>Kayıt adı</span><input data-m="ad" value="${esc(a.ad)}" placeholder="İthal peynir 1+1"></label>
       </details>
+    </div>
+
+    <div class="bolum"><div class="bolum-baslik"><h2>Markalar</h2><span class="etiket">ürün üstü satır</span></div>
+      <div class="vt-secenek">
+      ${anahtarH('markaSerit', 'Markaları göster', a.markaSerit !== false, 'Kampanyaya dahil markalar ürünlerin üstünde yazar')}
+      ${a.markaSerit === false ? '' : `${anahtarH('markaDevam', '"ve daha fazlası" yaz', markaDevam(a), 'Yazanlarla sınırlı olmadığı anlaşılır')}
+      <label class="alan"><span>Geçerlilik</span><select data-s="markaKapsam">${secenek({ '': 'Kampanyaya dahil', sadece: markalar(a).length > 1 ? 'Sadece bu markalarda' : 'Sadece bu markada', tum: 'Farklı markalar da dahil' }, a.markaKapsam || '')}</select></label>
+      <label class="alan"><span>Markalar · elle</span><input data-m="serit" value="${esc(a.serit || '')}" placeholder="${esc(markalar({ ...a, serit: '' }).join(', ') || 'Koopman, Frocx')}"></label>`}
+      </div>
     </div>
 
     <div class="bolum"><div class="bolum-baslik"><h2>Seçenekler</h2></div>
@@ -259,7 +267,7 @@ function editor(g) {
   const kosulDegis = k => { const l = a.kosullar || []; if (!l.includes(k) && l.length >= 3) return bildir('En fazla 3 koşul eklenebilir'); a.kosullar = l.includes(k) ? l.filter(x => x !== k) : [...l, k]; ciz(); };
   $$('[data-kosul]', g).forEach(b => b.onclick = () => kosulDegis(b.dataset.kosul));
   ekleKutusu('#vt-kosul-yeni', '#vt-kosul-ekle', t => { if (!(a.kosullar || []).includes(t)) kosulDegis(t); });
-  $$('.vt-secenek input[type=checkbox]', g).forEach(e => e.onchange = () => { a[e.name] = e.checked; if (e.name === 'money' && !e.checked) a.cipler = ciplerOku({ ...a, money: false }).filter(x => !/money/i.test(x)); ciz(); });
+  $$('.vt-secenek input[type=checkbox]', g).forEach(e => e.onchange = () => { a[e.name] = e.checked; if (e.name === 'markaDevam' && e.checked && a.markaKapsam === 'sadece') a.markaKapsam = ''; if (e.name === 'money' && !e.checked) a.cipler = ciplerOku({ ...a, money: false }).filter(x => !/money/i.test(x)); ciz(); });
   $$('[data-s]', g).forEach(e => e.onchange = () => { a[e.dataset.s] = e.value; ciz(); });
   $$('[data-n]', g).forEach(b => b.onclick = () => { a.sayi = +b.dataset.n; ciz(); });
   // kampanya bağlantısı tamamlanınca (yapıştırma ya da yazma) tarih, tür ve başlık hemen dolar
