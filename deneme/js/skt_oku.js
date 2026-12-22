@@ -64,7 +64,9 @@ const BAS = [
   /^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([AaPpÖö][MmÖöSs]\.?)?\s+[-–]\s(.*)$/,
 ];
 const RESIM = /\.(jpe?g|png|heic|webp)$/i, VIDEO = /\.(mp4|mov|3gp|m4v)$/i;
-export function mesajlar(metin) {
+const EK = 'jpe?g|png|heic|webp|gif|mp4|mov|3gp|m4v|opus|m4a|mp3|pdf|vcf|docx?|xlsx?|pptx?';
+/** adlar: zip'teki dosya adları. Satır biçimi tanınmasa da adı geçen dosya bulunur */
+export function mesajlar(metin, adlar = null) {
   const ham = [];
   for (const satir of metin.replace(/^\uFEFF/, '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\u202f\u00a0]/g, ' ').split(/\r?\n/)) {
     const m = BAS[0].exec(satir) || BAS[1].exec(satir);
@@ -78,8 +80,10 @@ export function mesajlar(metin) {
     const k = /^([^:\n]{1,60}):\s?([\s\S]*)$/.exec(g);
     if (!k) return { ts, kim: null, metin: g, dosya: [] };
     let t = k[2]; const dosya = [];
-    t = t.replace(/<[^<>:\n]{1,30}:\s*([^<>\n]+\.\w{2,5})>/g, (m, f) => { dosya.push(f.trim()); return ''; });
+    // <eklenen: ….jpg> · <….jpg eklendi> · <attached: ….jpg>
+    t = t.replace(new RegExp(`<(?:[^<>:\\n]{1,30}:\\s*)?([^<>:\\n]+?\\.(?:${EK}))(?:\\s[^<>\\n]{1,30})?>`, 'gi'), (m, f) => { dosya.push(f.trim()); return ''; });
     t = t.replace(/^([^\n()]+\.\w{2,5}) \([^()\n]+\)[ ]*$/m, (m, f) => { dosya.push(f.trim()); return ''; });
+    if (adlar && !dosya.length) t = t.replace(new RegExp(`[<(\\[]?([\\w-]+\\.(?:${EK}))[>)\\]]?`, 'gi'), (m, f) => { if (!adlar.has(f)) return m; dosya.push(f); return ''; });
     t = t.replace(/<[^<>\n]*(?:düzenlendi|edited)[^<>\n]*>/gi, '').trim();
     return { ts, kim: k[1].trim(), metin: t, dosya: dosya.map(x => x.normalize('NFC')) };
   });
@@ -87,7 +91,7 @@ export function mesajlar(metin) {
 
 const ARA = 10 * 60e3;   // foto ile yazısı arasında en çok 10 dakika
 /** Mesajlar → [{dosya, ts, kim, metin, skt:[...], kaynak:'yazi'|'mesaj'|'yok', ipucu}] + sayılar */
-export function eslestir(ms) {
+export function eslestir(ms, adlar = []) {
   const kayit = [], say = { mesaj: ms.length, foto: 0, video: 0 }, akis = new Map();
   for (const m of ms) {
     if (!m.kim) continue;
@@ -108,12 +112,28 @@ export function eslestir(ms) {
       if (ilk.t === 'D') { let d = null; const m = new Map(); for (const x of g) { if (x.t === 'D') d = x; else if (x.t === 'C') d = null; else if (x.t === 'P' && d) (m.get(d) || m.set(d, []).get(d)).push(x); } m.forEach((ps, k) => ver(k, ps)); }
       else { let ps = []; for (const x of g) { if (x.t === 'P') ps.push(x); else if (x.t === 'C') ps = []; else if (x.t === 'D' && ps.length) { ver(x, ps); ps = []; } } }
       // Hâlâ tarihsizse yanındaki fotoğrafın tarihi yalnız ipucu olur, tarih sayılmaz
-      g.forEach((x, i) => { if (x.t !== 'P') return; x.rs.forEach(r => { if (r.kaynak !== 'yok') return; const y = [g[i - 1], g[i + 1]].find(k => k?.t === 'C' && Math.abs(k.ts - x.ts) <= 120e3); if (y) r.ipucu = y.skt[0]; }); });
+      g.forEach((x, i) => { if (x.t !== 'P') return; x.rs.forEach(r => { if (r.kaynak !== 'yok') return; const y = g.filter(k => k.t === 'C' && Math.abs(k.ts - x.ts) <= 120e3).sort((p, q) => Math.abs(p.ts - x.ts) - Math.abs(q.ts - x.ts))[0]; if (y) r.ipucu = y.skt[0]; }); });
     };
     for (const x of l) { if (grup.length && x.ts - grup[grup.length - 1].ts > ARA) bitir(); grup.push(x); }
     bitir();
   }
+  // Sohbet metninde adı geçmeyen fotoğraf sessizce atılmaz: zamanı dosya adından, tarihi yok
+  const gecen = new Set(kayit.map(r => r.dosya));
+  for (const ad of adlar) {
+    if (gecen.has(ad) || !RESIM.test(ad) || /sticker|^stk-/i.test(ad)) continue;
+    const z = /(20\d\d)-?(\d\d)-?(\d\d)(?:-(\d\d)-(\d\d)-(\d\d))?/.exec(ad), ts = z ? +new Date(+z[1], z[2] - 1, +z[3], +(z[4] || 12), +(z[5] || 0), +(z[6] || 0)) : Date.now();
+    kayit.push({ dosya: ad, ts, kim: 'Mesajı bulunamadı', metin: '', skt: [], kaynak: 'yok', ipucu: null }); say.foto++; say.sahipsiz = (say.sahipsiz || 0) + 1;
+  }
   return { kayit, say };
+}
+
+/** JPEG/PNG başlığından ölçü (görseli açmadan) */
+export function olcu(buf) {
+  const v = new DataView(buf), n = v.byteLength;
+  if (n > 24 && v.getUint32(0) === 0x89504e47) return [v.getUint32(16), v.getUint32(20)];
+  if (n < 4 || v.getUint16(0) !== 0xffd8) return null;
+  for (let i = 2; i + 9 < n;) { if (v.getUint8(i) !== 0xff) return null; const m = v.getUint8(i + 1); if (m === 0xff) { i++; continue; } if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [v.getUint16(i + 7), v.getUint16(i + 5)]; i += 2 + v.getUint16(i + 2); }
+  return null;
 }
 
 /* ---------- Zip (dosyanın tamamı belleğe alınmaz) ---------- */

@@ -35,4 +35,12 @@ const and = `20.11.2026 09:35 - Ayşe: IMG-20261120-WA0001.jpg (dosya ekli)
 20.11.2026 09:40 - Ayşe gruba katıldı`;
 const q = eslestir(mesajlar(and)).kayit;
 assert.deepEqual(q.map(k => k.skt.join() + ':' + k.kaynak), ['2026-12-02:yazi', '2026-12-02:mesaj', '2026-12-02:mesaj']); assert.equal(q[1].coklu, true); assert.equal(q[0].dosya, 'IMG-20261120-WA0001.jpg');
+// iPhone Türkçe (Aralık 2026): <….jpg eklendi>; tanınmayan biçimde dosya adından; metinde hiç geçmeyen foto kaybolmaz
+const tr = `\u200e[7.12.2026 18:04:48] Ayşe: 5 ocak \u200e<00000001-PHOTO-2026-12-07-18-04-48.jpg eklendi>
+\u200e[7.12.2026 18:05:48] Ali: \u200e<00000002-PHOTO-2026-12-07-18-05-48.jpg eklendi>
+[7.12.2026 18:06:00] Ali: @\u2068Veli\u2069 0601
+[7.12.2026 19:00:00] Ali: 9 ocak bilinmeyen biçim 00000003-PHOTO-2026-12-07-19-00-00.jpg !`;
+const adlar = ['00000001-PHOTO-2026-12-07-18-04-48.jpg', '00000002-PHOTO-2026-12-07-18-05-48.jpg', '00000003-PHOTO-2026-12-07-19-00-00.jpg', '00000004-PHOTO-2026-12-08-10-00-00.jpg', '_chat.txt'];
+const u = eslestir(mesajlar(tr, new Set(adlar)), adlar);
+assert.deepEqual(u.kayit.map(k => k.skt.join() + ':' + k.kaynak), ['2027-01-05:yazi', '2027-01-06:mesaj', '2027-01-09:yazi', ':yok']); assert.equal(u.say.sahipsiz, 1); assert.equal(new Date(u.kayit[3].ts).getDate(), 8);
 assert.equal(bozuk, 0); console.log(`✓ SKT okuma doğru (${T.length} yazım)`);

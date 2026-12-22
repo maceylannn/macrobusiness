@@ -1,6 +1,6 @@
 // SKT takibi: WhatsApp grubunun dışa aktarımı → fotoğraflar SKT ayına göre ayrılır → ay ay kontrol listesi (PDF)
 import { $, $$, esc, altSayfa, altKapat, bildir, onay, dosyaPaylas, tarihStr, IKON } from './util.js';
-import { dosyalariAc, sohbetMetni, mesajlar, eslestir, tarihBul, AYLAR } from './skt_oku.js';
+import { dosyalariAc, sohbetMetni, mesajlar, eslestir, tarihBul, olcu, AYLAR } from './skt_oku.js';
 import * as D from './skt_depo.js';
 import { sktPdf, DUZEN } from './skt_ciz.js';
 
@@ -31,20 +31,54 @@ async function kucult(buf, tur) {
   if (!j) throw new Error('Fotoğraf çevrilemedi');
   return j.arrayBuffer();
 }
+/** 16×16 gri iz: HD gönderilen fotoğrafın küçük kopyasını tanımak için */
+async function iz16(buf) {
+  const b = await createImageBitmap(new Blob([buf])), c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, 64, 64); b.close?.();
+  const d = x.getImageData(0, 0, 64, 64).data, o = new Float32Array(256);
+  for (let i = 0; i < 4096; i++) o[(i >> 8) * 16 + ((i & 63) >> 2)] += (d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11) / 16;
+  return o;
+}
+const izFark = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / 256;
+/** WhatsApp HD fotoğrafı iki kez koyar (önce küçük, birkaç saniye sonra büyük). Küçük olan `ikiz` olur, yazısı ve tarihi büyüğe geçer */
+async function ikizBul(l, al, adim) {
+  const kisi = new Map(), iz = new Map(); let n = 0;
+  const izi = async r => { if (!iz.has(r)) iz.set(r, await al(r).then(iz16).catch(() => null)); return iz.get(r); };
+  for (const r of l) {
+    adim(++n, l.length);
+    try { r.olcu = olcu(await al(r)); } catch { r.olcu = null; }
+    const once = (kisi.get(r.kim) || []).filter(k => Math.abs(r.ts - k.ts) <= 120e3); let en = null;
+    if (r.olcu) for (const k of once) {
+      if (k.ikiz || !k.olcu) continue;
+      const [w, h] = r.olcu, [w2, h2] = k.olcu, buyuk = Math.max(w, w2) / Math.min(w, w2);
+      if (buyuk < 1.15 || Math.abs(w / h / (w2 / h2) - 1) > .02) continue;
+      const a = await izi(r), b = await izi(k); if (!a || !b) continue;
+      const f = izFark(a, b); if (f <= 3 && (!en || f < en.f)) en = { k, f };
+    }
+    if (en) {
+      const [B, K] = r.olcu[0] > en.k.olcu[0] ? [r, en.k] : [en.k, r];
+      if (!B.skt.length && K.skt.length) { B.skt = K.skt; B.kaynak = K.kaynak; B.metin = K.metin; } else if (!B.metin) B.metin = K.metin;
+      B.ipucu ||= K.ipucu; K.ikiz = B;
+    }
+    once.push(r); kisi.set(r.kim, once);
+    for (const k of iz.keys()) if (k.kim === r.kim && !once.includes(k)) iz.delete(k);
+  }
+}
 const ozet = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 
 export async function aktar(files, geri = 4, ilerle = () => {}) {
   const l = await dosyalariAc(files), metin = await sohbetMetni(l);
   if (metin === null) throw new Error('Dosyanın içinde sohbet metni yok. WhatsApp › grup bilgisi › Sohbeti dışa aktar ile alınan zip dosyasını seçin.');
-  const ms = mesajlar(metin); if (!ms.length) throw new Error('Mesajlar okunamadı. Dosyanın WhatsApp dışa aktarımı olduğundan emin olun.');
-  const { kayit, say } = eslestir(ms);
-  if (!kayit.length) throw new Error('Sohbette fotoğraf yok. Dışa aktarırken "Medyayı ekle" seçilmeli.');
-  const S = { mesaj: say.mesaj, foto: say.foto, video: say.video, yeni: 0, tarihsiz: 0, vardi: 0, eski: 0, dosyaYok: 0, acilmadi: 0, aylar: {} };
+  const ms = mesajlar(metin, new Set(l.keys())); if (!ms.length) throw new Error('Mesajlar okunamadı. Dosyanın WhatsApp dışa aktarımı olduğundan emin olun.');
+  const { kayit, say } = eslestir(ms, [...l.keys()]);
+  if (!kayit.length) throw new Error(`Dosyada fotoğraf bulunamadı (${ms.length} mesaj okundu). Dışa aktarırken "Medyayı ekle" seçilmeli; Mac dosyayı klasöre açtıysa klasördeki her şeyi seçin.`);
+  const S = { mesaj: say.mesaj, foto: say.foto, video: say.video, yeni: 0, tarihsiz: 0, sahipsiz: say.sahipsiz || 0, ikiz: 0, vardi: 0, eski: 0, dosyaYok: 0, acilmadi: 0, aylar: {} };
   const simdi = Date.now(), altSinir = ayEkle(buAy(), -1), tsSinir = geri ? +new Date(new Date().getFullYear(), new Date().getMonth() - geri, new Date().getDate()) : 0;
   const mevcut = new Map((await D.kayitlar()).map(k => [k.id, k])), fotoTarih = new Map();
   mevcut.forEach(k => (fotoTarih.get(k.foto) || fotoTarih.set(k.foto, []).get(k.foto)).push(k));
+  await ikizBul(kayit.filter(r => l.has(r.dosya) && (r.ts >= tsSinir || r.skt.some(t => t.slice(0, 7) >= altSinir))).sort((a, b) => a.ts - b.ts), r => l.get(r.dosya).al(), (i, n) => ilerle(i, n, 'Kopyalar ayıklanıyor'));
   // Süresi geçmiş ya da çok eski mesajlar alınmaz (sayısı söylenir)
-  const isle = kayit.filter(r => { const uygun = r.skt.length ? r.skt.some(t => t.slice(0, 7) >= altSinir) : r.ts >= tsSinir; if (!uygun) S.eski++; return uygun; });
+  const isle = kayit.filter(r => { if (r.ikiz) { S.ikiz++; return false; } const uygun = r.skt.length ? r.skt.some(t => t.slice(0, 7) >= altSinir) : r.ts >= tsSinir; if (!uygun) S.eski++; return uygun; });
   const aktarimId = 'a' + simdi;
   let i = 0;
   for (const r of isle) {
@@ -79,6 +113,8 @@ function sonucYazi(S) {
   const satir = [
     a.length ? a.map(x => `<li><b>${ayYazi(x)}</b><span>${S.aylar[x]} yeni</span></li>`).join('') : '',
     S.tarihsiz ? `<li><b>Tarihi yazılmamış</b><span>${S.tarihsiz}</span></li>` : '',
+    S.ikiz ? `<li>HD fotoğrafın küçük kopyası, bir kez alındı<span>${S.ikiz}</span></li>` : '',
+    S.sahipsiz ? `<li>Mesajı bulunamayan fotoğraf, tarihsizlere eklendi<span>${S.sahipsiz}</span></li>` : '',
     S.vardi ? `<li>Daha önce alınmış<span>${S.vardi}</span></li>` : '',
     S.eski ? `<li>Eski ya da tarihi geçmiş, alınmadı<span>${S.eski}</span></li>` : '',
     S.dosyaYok ? `<li class="risk">Fotoğraf dosyada yok<span>${S.dosyaYok}</span></li>` : '',
@@ -101,7 +137,7 @@ function aktarEkrani(g, files) {
     const d = $('#sk-durum', s), geri = +$('#sk-geri', s).value; $('.sk-sec', s).hidden = true;
     d.innerHTML = '<div class="sk-ilerle"><i></i></div><p class="ipucu" id="sk-yuzde">Dosya açılıyor…</p>';
     try {
-      const S = await aktar(fl, geri, (i, n) => { const y = $('#sk-yuzde', s); if (y) { y.textContent = `${i} / ${n} fotoğraf. Bu ekranı kapatmayın.`; $('.sk-ilerle i', s).style.width = i / n * 100 + '%'; } });
+      const S = await aktar(fl, geri, (i, n, is = 'Fotoğraflar alınıyor') => { const y = $('#sk-yuzde', s); if (y) { y.textContent = `${is}: ${i} / ${n}. Bu ekranı kapatmayın.`; $('.sk-ilerle i', s).style.width = i / n * 100 + '%'; } });
       d.innerHTML = sonucYazi(S) + '<button class="btn blok" id="sk-bitti">Tamam</button>'; $('#sk-bitti', s).onclick = altKapat;
     } catch (e) { d.innerHTML = `<p class="sk-hata">${esc(e.name === 'QuotaExceededError' ? 'Cihazda yer kalmadı. Eski ayları silip yeniden deneyin; alınanlar duruyor.' : e.message || 'Dosya okunamadı')}</p>`; $('.sk-sec', s).hidden = false; }
     mesgul = false; if (g.isConnected && $('.sk-kok', g)) goster(g);
