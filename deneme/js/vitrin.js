@@ -135,7 +135,7 @@ function yerImiKutu() {
       <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
       <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
     </ol>`;
-  return `<details class="vt-yerimi" ${pc && !acik?.urunler.length ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
+  return `<details class="vt-yerimi" ${(pc && !acik?.urunler.length) || /yer iminiz eski/.test(uyari) ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
     ${pc ? kur : tel}
     <button class="btn hafif blok" id="vt-kod">Kodu kopyala</button>
     <details class="vt-diger"><summary>${pc ? "iPhone'da kurulum" : 'Bilgisayarda kurulum'}</summary>${pc ? tel : kur}</details>
@@ -298,12 +298,16 @@ function kampanyaYaz(ad, bit) {
 /** Yer imi aracından gelen metin → afiş (kampanya bilgisi + ürünler; görseller IndexedDB'ye) */
 async function iceAl(t) {
   let v; try { v = JSON.parse(t.slice(4)); } catch { return bildir('Metin okunamadı'); }
-  const a = acik, k = v.k || {}, eski = new Set(a.urunler.map(u => u.sku).filter(Boolean));
+  const a = acik, k = v.k || {}, eski = new Map(a.urunler.filter(u => u.sku).map(u => [u.sku, u]));
   if (k.ad) kampanyaYaz(k.ad, k.bit);
   if (k.link) a.link = k.link;
-  let n = 0;
+  let n = 0, tamam = 0;
   for (const p of v.u || []) {
-    if (p.sku && eski.has(p.sku)) continue;
+    const var_ = p.sku && eski.get(p.sku);
+    if (var_) { // ürün zaten afişte: yalnızca eksik görseli tamamlanır
+      if (p.g && !(var_.g && await resim(var_.g))) { var_.g = `vt-${p.sku}`; await fotoKoy(var_.g, await (await fetch(p.g)).blob()); tamam++; }
+      continue;
+    }
     const { ad, gr } = adAyir(p.ad, p.marka);
     let g = '';
     if (p.g) { const b = await (await fetch(p.g)).blob(); g = `vt-${p.sku || id()}`; await fotoKoy(g, b); }
@@ -317,5 +321,8 @@ async function iceAl(t) {
     // tahminle "İthal" yazılmaz: yalnızca site kategorisi ithal diyorsa kendiliğinden uygulanır, yoksa öneri listesinde durur
     if (a.baslik === a.baslikOneri && a.urunler.filter(u => u.ithal).every(u => /dünya|ithal|import/.test(kucuk(u.kat)))) a.baslik = a.baslikOneri2;
   }
-  bildir(`${n} ürün alındı`);
+  const bos = a.urunler.filter(u => u.sku && !u.g).length;
+  if (bos) uyari = v.s >= 2 ? `<b>${bos} ürünün görseli siteden alınamadı.</b> Kampanya sayfasını yenileyip aracı bir kez daha çalıştırın, sonra yeniden yapıştırın; eksikler tamamlanır.`
+    : `<b>${bos} ürünün görseli gelmedi, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imini silin, hemen aşağıdan yenisini kurun. Kampanya sayfasında yeniden çalıştırıp buraya yapıştırın; ürünler durur, yalnızca görseller eklenir.`;
+  bildir(n || !tamam ? `${n} ürün alındı` : `${tamam} görsel eklendi`);
 }

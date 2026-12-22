@@ -31,7 +31,8 @@ function arac() {
     const gorsel = async p => {
       const u = p.images?.[0]?.urls; const src = u && (u.PRODUCT_DETAIL || u.PRODUCT_HD || u.PRODUCT_LIST); if (!src) return '';
       try {
-        const b = await (await fetch(src, { mode: 'cors', cache: 'no-store' })).blob(), im = await createImageBitmap(b);
+        const al = async y => { const r = await fetch(y, { mode: 'cors', cache: 'no-store' }); if (!r.ok) throw 0; return createImageBitmap(await r.blob()); };
+        const im = await al(src).catch(() => al(src + '?mb=' + Date.now())).catch(() => al(u.PRODUCT_LIST_2 || u.PRODUCT_LIST));
         const o = Math.min(1, 640 / Math.max(im.width, im.height)), w = Math.round(im.width * o), h = Math.round(im.height * o);
         cv.width = w; cv.height = h; c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(im, 0, 0, w, h);
         const v = c.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -47,7 +48,7 @@ function arac() {
       liste.push({ ad: p.name, marka: p.brand?.name || '', kat: [p.category?.name, ...(p.categoryAscendants || []).map(a => a.name)].filter(Boolean).join(' › '),
         etiket: (p.crmDiscountTags || []).map(t => t.tag).join(' · '), sku: p.sku, g: await gorsel(p) });
     }
-    const metin = 'MBV1' + JSON.stringify({ k: kamp, u: liste });
+    const metin = 'MBV1' + JSON.stringify({ s: 2, k: kamp, u: liste });
     const btn = D.createElement('button'); btn.textContent = 'Kopyala';
     btn.style.cssText = 'margin-top:12px;width:100%;padding:14px;background:#fff;color:#0F0F0F;border:0;font:700 16px -apple-system,Helvetica,Arial,sans-serif;letter-spacing:.5px';
     const kapat = D.createElement('button'); kapat.textContent = 'Kapat';
