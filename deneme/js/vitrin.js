@@ -85,7 +85,7 @@ export function adAyir(tam, marka) {
 function kampanyadan(k) {
   if (acik) sakla(acik);                     // yarım kalan afiş kaybolmaz
   uyari = '';
-  const var_ = oku().find(a => a.kampanyaId === k.id);
+  const var_ = oku().filter(a => a.kampanyaId === k.id).sort((x, y) => (x.sayfa || 0) - (y.sayfa || 0))[0];
   acik = var_ ? structuredClone(var_) : yeniAfis();
   const a = acik;
   if (!var_) {
@@ -99,7 +99,7 @@ function kampanyadan(k) {
   if (k.bas !== a.kampBas) { a.bas = k.bas || ''; a.kampBas = k.bas; }
   if (k.bit !== a.kampBit) { a.bit = k.bit || ''; a.kampBit = k.bit; }
   const L = [...(k.maddeler || []), ...(k.urunler || [])], anahtar = u => kucuk([u.ad, u.gr].filter(Boolean).join(' ')).trim();
-  const eldeki = new Set(a.urunler.flatMap(u => [u.sku && 's' + u.sku, anahtar(u)]));
+  const eldeki = new Set([a, ...oku().filter(x => x.kampanyaId === k.id && x.id !== a.id)].flatMap(x => x.urunler).flatMap(u => [u.sku && 's' + u.sku, anahtar(u)]));
   for (const u of L) {
     const { ad, gr } = adAyir(u.ad || '', ''), y = { id: id(), marka: '', ad, gr, g: '', sec: true, ithal: /ithal/i.test(u.ad), ...(u.sku ? { sku: String(u.sku) } : {}) };
     if (!ad || eldeki.has(anahtar(y)) || (y.sku && eldeki.has('s' + y.sku))) continue;
@@ -107,6 +107,43 @@ function kampanyadan(k) {
   }
   if (!var_ && a.urunler.length) a.sayi = SAYILAR.find(n => n >= a.urunler.length) || SAYILAR[SAYILAR.length - 1];
   sakla(a);
+}
+/** Fotoğraftan okunan liste → her sayfa için bir ürünlü afiş. sayfalar: [{ baslik, urunler: [{ no, ad }] }]. Dönen: kurulan afiş sayısı */
+export function sayfalardan(k, tur, sayfalar) {
+  if (acik) sakla(acik);
+  uyari = '';
+  const simdi = Date.now(); let n = 0;
+  for (const [i, s] of sayfalar.entries()) {
+    const a = acik = yeniAfis();
+    kampanyaYaz(k.ad, 0);
+    Object.assign(a, tur, { kampanyaId: k.id, bas: k.bas || '', bit: k.bit || '', kampBas: k.bas, kampBit: k.bit, sayfa: i + 1, sayfaSay: sayfalar.length, ad: sayfalar.length > 1 ? `${k.ad} · ${i + 1}/${sayfalar.length}` : k.ad });
+    if (s.baslik) a.baslik = s.baslik;
+    a.urunler = s.urunler.map(u => { const { ad, gr } = adAyir(u.ad, ''); return { id: id(), sku: u.no || '', marka: '', ad, gr, g: '', sec: true, ithal: false }; });
+    a.sayi = SAYILAR.find(x => x >= a.urunler.length) || SAYILAR[SAYILAR.length - 1];
+    if (sakla(a) === false) break;
+    n++;
+  }
+  // listede 1. sayfa en üstte dursun
+  const l = oku(); l.forEach(a => { if (a.kampanyaId === k.id && a.sayfa) a.guncel = simdi - a.sayfa; }); yaz(l);
+  acik = null; return n;
+}
+const sade = s => kucuk(s).replace(/[^\p{L}\d]+/gu, ' ').trim();
+/** Fotoğraftan kurulan afişler: siteden gelen ürün listeye eklenmez, eşleşen ürünün görseli ve markası tamamlanır (bütün sayfalarda) */
+async function eslesenleriTamamla(v) {
+  const hepsi = [acik, ...oku().filter(a => a.kampanyaId === acik.kampanyaId && a.id !== acik.id)], L = hepsi.flatMap(a => a.urunler);
+  const kume = s => new Set(sade(s).split(' ').filter(Boolean)), yakin = (a, b) => { let o = 0; a.forEach(x => b.has(x) && o++); return o / (a.size + b.size - o || 1); };
+  let tamam = 0, yok = 0;
+  for (const p of v.u || []) {
+    let u = L.find(x => x.sku && String(x.sku) === String(p.sku));
+    if (!u) { const k = kume(p.ad), s = L.map(x => ({ x, y: yakin(k, kume([x.marka, x.ad, x.gr].join(' '))) })).sort((a, b) => b.y - a.y); if (s[0]?.y >= .7 && !(s[1]?.y >= .7)) u = s[0].x; }
+    if (!u) { yok++; continue; }
+    if (p.g && !(u.g && await resim(u.g))) { u.g = await gorselKoy(p); tamam++; }
+    u.kat ||= p.kat; if (!u.marka && p.marka && kucuk(u.ad).startsWith(kucuk(p.marka) + ' ')) { u.marka = p.marka; u.ad = u.ad.slice(p.marka.length).trim(); }
+  }
+  hepsi.forEach(sakla);
+  const eksik = L.filter(u => !u.g).length;
+  uyari = `<b>${tamam} ürünün görseli eklendi.</b>${eksik ? ` ${eksik} ürün hâlâ görselsiz: + foto ile ekleyin.` : ''}${yok ? ` Sitedeki ${yok} ürün listenizle eşleşmedi, afişe alınmadı.` : ''}`;
+  bildir(`${tamam} görsel eklendi`);
 }
 /** Süresi geçmemiş, henüz ürünlü afişi olmayan kampanyalar */
 function afissizKampanyalar() {
@@ -366,7 +403,7 @@ function urunSatir(u, i, a) {
       <input data-u="marka" value="${esc(u.marka)}" placeholder="Marka">
       <input data-u="ad" value="${esc(u.ad)}" placeholder="Ürün adı">
       <div class="vt-ust"><input data-u="gr" value="${esc(u.gr)}" placeholder="Gramaj"><button class="vt-ithal ${u.ithal ? 'evet' : ''}" data-ith>${u.ithal ? 'İTHAL' : 'YERLİ'}</button></div>
-      ${u.etiket ? `<small>${esc(u.etiket)}</small>` : ''}
+      ${u.etiket ? `<small>${esc(u.etiket)}</small>` : a.sayfaSay && u.sku ? `<small>No ${esc(u.sku)}</small>` : ''}
     </div>
     <div class="vt-ok"><button data-yuk aria-label="Yukarı">▲</button><button data-asg aria-label="Aşağı">▼</button><button data-usil aria-label="Sil">✕</button></div></div>`;
 }
@@ -439,6 +476,7 @@ async function gorselKoy(p) { const k = `vt-${p.sku || id()}`; try { await fotoK
 /** Yer imi aracından gelen metin → afiş (kampanya bilgisi + ürünler; görseller IndexedDB'ye) */
 async function iceAl(t) {
   let v; try { v = JSON.parse(t.slice(4)); } catch { uyari = "<b>Metin yarım gelmiş.</b> Kampanya sayfasında <b>Kopyala</b>'ya yeniden basıp tekrar yapıştırın."; return; }
+  if (acik.sayfaSay) { if (v.k?.link) acik.link = v.k.link; return eslesenleriTamamla(v); }
   const k = v.k || {}, yeniNo = kampanyaNo(k.link), eskiNo = acik.urunNo || kampanyaNo(acik.link);
   // başka kampanyanın ürünleri dolu afişe karışmasın: eski afiş kaydedilir, yenisi açılır
   if (acik.urunler.length && yeniNo && eskiNo && yeniNo !== eskiNo) { const ad = acik.ad; sakla(acik); acik = yeniAfis(); uyari = `<b>Yeni kampanya için yeni afiş açıldı.</b> Önceki afiş kaydedildi: ${esc(ad || 'Ürünlü afiş')}`; }

@@ -31,10 +31,12 @@ export function goster(g) {
         <span class="durum ${kampanyaDurum(c)}">${DURUM[kampanyaDurum(c)]}</span>${IKON.ok.replace('<svg', '<svg class="ok"')}</button>`).join('')
       || `<div class="bos"><b>${filtre === 'aktif' ? 'Aktif kampanya yok' : 'Liste boş'}</b>Kampanyayı önceden tanımlayın; tarih aralığında ciro raporuna kendiliğinden eklenir.</div>`}</div>
     <div class="yatay not-ekle"><button class="ekle-btn" id="k-yeni">${IKON.arti} Yeni kampanya</button><button class="ekle-btn" id="k-metin">${TARA_IKON} Metinden kur</button></div>
+    <button class="vt-giris" id="k-foto"><span><b>Fotoğraftan oku</b><small>Ürün no ve adları yazıya döner, afiş sayfalarına bölünür</small></span><i>YENİ</i></button>
     <p class="ipucu" style="margin-top:2px">Metinden kur: ekrandaki ya da kâğıttaki kampanya listesini iPhone'un "Metni Tara" özelliğiyle okutun; maddeler kendiliğinden ayrılır, düzenleyip afişe gönderebilirsiniz.</p>`;
   $$('[data-f]', g).forEach(b => b.onclick = () => { filtre = b.dataset.f; yenile(); });
   $$('[data-ac]', g).forEach(b => b.onclick = () => kampanyaDuzenle(d.kampanyalar.find(c => c.id === b.dataset.ac), yenile));
   $('#k-yeni', g).onclick = () => kampanyaDuzenle(null, yenile);
+  $('#k-foto', g).onclick = () => window.MB.git('tara');
   $('#k-metin', g).onclick = () => metindenKampanya(yenile);
 }
 function yenile() { window.MB.git('kampanya'); }

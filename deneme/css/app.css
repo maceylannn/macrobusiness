@@ -1250,3 +1250,40 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .sk-gecmis{margin-top:20px;font-size:14px;color:var(--gri)}.sk-gecmis summary{padding:10px 0;cursor:pointer}
 #sk-pdf,#sk-aktar{white-space:nowrap;letter-spacing:1px}
 .sk-gecti{color:var(--kirmizi);font-weight:600}
+
+/* ---------- Fotoğraftan oku ---------- */
+.tr-birak{display:block;width:100%;min-height:128px;padding:22px 18px;border:1.5px dashed var(--gri);background:var(--zemin);text-align:center;transition:background .2s,border-color .2s}
+.tr-birak b{display:block;font-size:17px;letter-spacing:.2px}
+.tr-birak small{display:block;margin-top:6px;font-size:13px;line-height:1.45;color:var(--gri)}
+.tr-birak.ustte{background:#fff;border-color:#B5121B;border-style:solid}
+#tr-durum{display:block}
+.tr-cubuk{display:block;height:3px;background:#D9DADD;margin:14px auto 0;max-width:260px}
+.tr-cubuk i{display:block;height:100%;width:0;background:var(--siyah);transition:width .25s}
+.tr-foto{display:block;margin-top:12px;border:1px solid var(--cizgi);background:var(--zemin)}
+.tr-foto img{display:block;width:100%;max-height:420px;object-fit:contain}
+#tr-metin{font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+.tr-sayfa{margin-top:18px;border-top:2px solid var(--siyah)}
+.tr-sayfa header{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.tr-sayfa header span{font-size:13px;color:var(--gri)}
+.tr-sayfa header .fazla{color:#B5121B;font-weight:700}
+.tr-sayfa header button{margin-left:auto;height:34px;padding:0 12px;background:var(--siyah);color:#fff;font-size:12.5px;font-weight:600}
+.tr-sbas{width:100%;height:38px;border:0;border-bottom:1px solid var(--cizgi);background:none;padding:0;font-size:15px;outline:none;border-radius:0}
+.tr-sbas:focus{border-color:var(--siyah)}
+.tr-urun{display:grid;grid-template-columns:22px minmax(0,8.6em) minmax(0,1fr) auto 34px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--cizgi)}
+.tr-urun.bak{box-shadow:inset 3px 0 0 #B5121B;padding-left:10px}
+.tr-urun input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#111}
+.tr-urun input[data-a]{width:100%;min-width:0;height:36px;border:0;background:var(--zemin);padding:0 9px;font-size:15px;outline:none;border-radius:0}
+.tr-urun input[data-a]:focus{box-shadow:inset 0 0 0 1.5px var(--siyah)}
+.tr-urun input[data-a=no]{font-weight:600;font-variant-numeric:tabular-nums}
+.tr-urun select{height:36px;border:1px solid var(--acik);background:#fff;padding:0 6px;font-size:13px;font-weight:600;border-radius:0;max-width:104px}
+.tr-urun .ikon-btn{width:34px;height:34px}
+.tr-neden{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px;color:#B5121B}
+.tr-neden button,.tr-atlanan button{height:32px;padding:0 11px;border:1px solid var(--acik);background:#fff;color:var(--siyah);font-size:12.5px;font-weight:600}
+.tr-atlanan{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--cizgi);font-size:14px}
+@media (max-width:640px){
+  .tr-urun{grid-template-columns:22px minmax(0,1fr) auto 34px}
+  .tr-urun input[data-a=ad]{grid-column:2/-1;grid-row:2}
+  .tr-urun input[data-a]{font-size:16px}
+}
+#gorunum .tr-sag .vt-satir2>.alan{margin-top:0}
+.tr-sag .vt-satir2{margin-top:10px;align-items:stretch}
