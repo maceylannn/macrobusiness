@@ -1,4 +1,4 @@
-// Ürünlü afiş (deneme): kampanya bandı + ürün kartları. Ürünler macrocenter.com.tr'den yer imi aracıyla (mc_cek.js) gelir.
+// Ürünlü afiş: kampanya bandı + ürün kartları. Ürünler macrocenter.com.tr'den yer imi aracıyla (mc_cek.js) gelir.
 // Kayıtlar cihazda: metin localStorage'da, ürün görselleri IndexedDB'de (foto.js). Depoya ürün/kişi verisi yazılmaz.
 import { $, $$, esc, id, bildir, dosyaPaylas, kopyala, onay, IKON } from './util.js';
 import { fotoKoy, fotoKaydet } from './foto.js';
@@ -107,7 +107,7 @@ export function goster(g, param = {}) {
   if (acik) return editor(g);
   const l = oku().sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
   g.innerHTML = `
-    <div class="sayfa-baslik"><div><div class="etiket">Deneme · kampanya + ürünler</div><h1>Ürünlü afiş</h1></div></div>
+    <div class="sayfa-baslik"><div><div class="etiket">Kampanya + ürünler</div><h1>Ürünlü afiş</h1></div></div>
     <button class="btn blok" id="vt-yeni">+ Yeni ürünlü afiş</button>
     <button class="btn ikincil blok" id="vt-liste-pano" style="margin-top:10px">Kopyalanan ürünleri panodan al</button>
     <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı</h2><span class="etiket">${l.length}</span></div>
@@ -163,7 +163,7 @@ function editor(g) {
   const ithalSay = U.filter(u => u.ithal).length;
   g.innerHTML = `
     <div class="vt-ustcubuk"><button id="vt-geri">‹ Afişlerim</button><span id="vt-durum" role="status"></span><button id="vt-yenisi">+ Yeni</button></div>
-    <div class="sayfa-baslik"><div><div class="etiket">Ürünlü afiş · deneme</div><h1>${esc(a.ad || 'Yeni afiş')}</h1></div></div>
+    <div class="sayfa-baslik"><div><div class="etiket">Ürünlü afiş</div><h1>${esc(a.ad || 'Yeni afiş')}</h1></div></div>
     <div class="vt-duzen"><div class="vt-sol">
     <div class="vt-onizleme" id="vt-onizleme"><canvas id="vt-tuval"></canvas></div>
     <div class="konsept-serit vt-tasarim" id="vt-tasarim">${Object.entries(VTASARIM).map(([k, v]) => `<button type="button" data-tasarim="${k}" class="${k === tasarim(a) ? 'secili' : ''}" title="${esc(v.alt)}"><span class="kc"><canvas data-tk="${k}"></canvas></span><b>${esc(v.ad)}</b></button>`).join('')}</div>

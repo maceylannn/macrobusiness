@@ -1,4 +1,4 @@
-// Rehber (deneme): kurum şeması + mail alıcı önerisi.
+// Rehber: kurum şeması + mail alıcı önerisi.
 // Kim kimin üstü, hangi birim/bölge; anahtar kelimeyle arayınca To (en yakın sorumlu) ve CC (grup müdürüne kadar üst zincir) önerir.
 // Üst yönetim (Genel Müdür, GM Yardımcısı, Direktör) ayrı ve kırmızı işaretlenir, öneriye kendiliğinden girmez.
 // Veriler YALNIZCA bu cihazda (localStorage). Depo herkese açık: gerçek kişi bilgisi koda yazılmaz.
@@ -117,7 +117,7 @@ export function goster(g) {
   const d = oku();
   const ornekMi = d.kisiler.some(k => /örnek/i.test(k.ad));
   g.innerHTML = `
-    <div class="sayfa-baslik"><div><div class="etiket">Deneme · mail için doğru kişi</div><h1>Rehber</h1></div></div>
+    <div class="sayfa-baslik"><div><div class="etiket">Mail için doğru kişi</div><h1>Rehber</h1></div></div>
     <div class="segment">${[['ara', 'Kime yazayım?'], ['agac', 'Kurum şeması'], ['veri', 'Veri']].map(([k, ad]) => `<button data-s="${k}" class="${k === sekme ? 'secili' : ''}">${ad}</button>`).join('')}</div>
     ${ornekMi ? '<p class="rh-uyari">Şu an <b>uydurma örnek</b> veri görüyorsunuz. Kendi listenizi Veri sekmesinden ekleyin.</p>' : ''}
     <div id="rh-ic"></div>`;

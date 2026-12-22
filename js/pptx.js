@@ -22,11 +22,11 @@ function renk(r) {
   return { c: [R, G, B].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase(), t: Math.round((1 - A) * 100) };
 }
 
-export async function afisPptx(a, baslik = 'Afiş') {
+export async function afisPptx(a, baslik = 'Afiş', cizim = ciz) {
   await kutuphane();
   const cv = document.createElement('canvas');
   const kayit = [];
-  const o = await ciz(a, cv, 1, kayit);
+  const o = await cizim(a, cv, 1, kayit);
   const wIn = o.mmW / 25.4, hIn = o.mmH / 25.4, k = wIn / cv.width; // inç / piksel
   const p = new window.PptxGenJS();
   p.defineLayout({ name: 'AFIS', width: wIn, height: hIn });

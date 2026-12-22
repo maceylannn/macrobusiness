@@ -1112,7 +1112,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .ps-money input{display:none}.ps-money.secili{border-color:#B5121B;color:#B5121B;font-weight:600}
 .konsept-serit.yatay-kc .kc{width:92px;height:auto;aspect-ratio:auto;display:grid;place-items:center}.konsept-serit.yatay-kc .kc canvas{width:100%!important;height:auto!important;display:block}
 
-/* Rehber (deneme): kurum şeması + mail alıcı önerisi */
+/* Rehber: kurum şeması + mail alıcı önerisi */
 .rh-uyari{font-size:12.5px;background:var(--zemin);padding:8px 12px;margin:0 0 12px;color:var(--gri)}
 .rh-cipler{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--zemin);padding:8px;border:1px solid transparent}
 .rh-cipler:focus-within{background:var(--beyaz);border-color:var(--siyah)}
@@ -1156,7 +1156,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .rh-mini{padding:6px 0;border-bottom:1px solid var(--cizgi);font-size:14px;font-weight:600}
 .rh-mini small{font-weight:400;color:var(--gri);margin-left:4px}
 
-/* ---------- Ürünlü afiş (deneme v31) ---------- */
+/* ---------- Ürünlü afiş ---------- */
 .vt-giris{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px;padding:14px;background:var(--zemin);text-align:left}
 .vt-giris b{display:block;font-family:var(--baslik);font-stretch:condensed;font-weight:800;font-size:20px;text-transform:uppercase}
 .vt-giris small{display:block;font-size:12px;color:var(--gri);margin-top:2px}
@@ -1196,6 +1196,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .vt-ithal.evet{background:var(--siyah);color:#fff;border-color:var(--siyah)}
 .vt-ok{display:flex;flex-direction:column;gap:2px}
 .vt-ok button{height:24px;font-size:11px;color:var(--gri)}
+@media (max-width:899px){.vt-genis .sayfa-baslik h1{font-size:26px;line-height:1.1;overflow-wrap:anywhere}}
 .vt-ustcubuk{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .vt-ustcubuk button{height:36px;padding:0 12px;border:1px solid var(--siyah);font-size:13px;font-weight:700}
 .vt-ustcubuk span{flex:1;text-align:center;font-size:12.5px;color:var(--gri)}

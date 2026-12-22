@@ -54,7 +54,7 @@ export function goster(g, param) {
       <div class="toplu-afis-btn"><button class="btn" id="a-toplu-paylas">${PAYLAS_IKON} Hepsini paylaş</button><button class="btn" id="a-toplu-bas">${IKON.pdf} Hepsini bas</button><button class="btn" id="a-toplu-klasor">${KLASOR_IKON} Klasöre topla</button></div></div>` : ''}
     <div class="tur-izgara">${TUR_SIRA.filter(t => t !== 'urun').map(t => `<button class="tur-kart" data-yeni="${t}"><b>${ornekVurgu(t)}</b><span>${esc(TUR_AD[t])}</span></button>`).join('')}
       <button class="tur-kart" data-yeni="urun"><b>₺</b><span>Ürün afişi</span></button></div>
-    <button class="vt-giris" id="a-vitrin"><span><b>Ürünlü afiş</b><small>Kampanya + ürün görselleri · macrocenter.com.tr'den</small></span><i>DENEME</i></button>
+    <button class="vt-giris" id="a-vitrin"><span><b>Ürünlü afiş</b><small>Kampanya + ürün görselleri · macrocenter.com.tr'den</small></span><i>YENİ</i></button>
     <div class="bolum"><div class="bolum-baslik"><h2>Afiş arşivi</h2><span class="etiket">${tum.length} kayıtlı</span></div>
     ${tum.length ? `<div class="klasor-serit" id="a-klasor"><button data-klasor="" class="${!klasorF && !q ? 'secili' : ''}">Tümü <i>${tum.length}</i></button>
       ${akl().map(k => `<button data-klasor="${k.id}" class="${klasorF === k.id && !q ? 'secili' : ''}">${KLASOR_IKON}${esc(k.ad)} <i>${say(k.id)}</i></button>`).join('')}

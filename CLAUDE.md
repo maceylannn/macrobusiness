@@ -133,14 +133,14 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - Tüm satırlar sığarsa yan yana (eskisiyle piksel aynı); bir satır bile sığmazsa kartın TÜM satırları (`satirDuzen` → `yan: false`) alt alta: üstte ad tam genişlikte, altında solda gri tarih, sağda kampanya metni (gerekirse birkaç satır, sağa yaslı). Tarih hiç kaybolmaz. Ad ve kampanya metninde Enter ile elle satır sonu (editörde kendiliğinden büyüyen textarea).
 - Geçen kampanya (`gectiMi`): `s.gecti` elle verildiyse o, yoksa tarihteki son gün + ay adından (yıl dönümü düzeltmeli). Gri ve üstü çizili basılır, müşteri kaçırdığını görür. Editörde her satırda "Geçti" düğmesi (otomatik işaretlenir, dokununca elle).
 
-## v30 (yalnız deneme): Rehber — mail için doğru kişi (`deneme/js/rehber.js`, yol `rehber`)
+## v30: Rehber — mail için doğru kişi (`deneme/js/rehber.js`, yol `rehber`)
 - Ana sayfa menüsünden açılır (alt 5 sekme değişmedi); giriş yapan herkes görür. Sekmeler: Kime yazayım? · Kurum şeması · Veri.
 - Kişi: ad, unvan, birim, bölge, üst (yönetici), e-posta, ek anahtar kelimeler. Seviye unvandan (`seviye`): Genel Müdür, GM Yardımcısı, Direktör = üst yönetim (kırmızı ▲, doğrudan mail riskli, öneriye girmez); Grup Müdürü siyah ◆.
 - Arama (`ara`): her kelime kişinin kendi kelimelerinde ya da (üst yönetim dışı) üstlerinin birim/bölge/etiketinde geçmeli; kelime eklendikçe daralır. To = eşleşen alt ağaçların tepesi (üst yönetimse bir alta iner), CC = To'nun zinciri grup müdürüne kadar, üst yönetim ayrı kutuda. Konu etiketi `[Pazarlama · Sebze · Kuzey]` kopyalanır.
 - Veri YALNIZCA cihazda (`macrobusiness.rehber`), yedeğe girmez. İçe alma: satır başına `Ad | Unvan | Birim | Bölge | Yöneticisi | e-posta | ek kelimeler` (sekme de olur). Depoya gerçek kişi/kurum bilgisi YAZILMAZ; örnek veri uydurmadır ("Örnek" adlı).
 - Mail gönderme yok; uygulama yalnız kopyalar.
 
-## v31 (yalnız deneme): Ürünlü afiş (`deneme/js/vitrin.js`, `vitrin_ciz.js`, `mc_cek.js`, yol `vitrin`)
+## v31: Ürünlü afiş (`deneme/js/vitrin.js`, `vitrin_ciz.js`, `mc_cek.js`, yol `vitrin`)
 - Afiş ekranındaki "Ürünlü afiş" kutusundan açılır (yetki: afiş). Üstte siyah kampanya bandı (logo, tarih, büyük kampanya yazısı, kırmızı çip, başlık, açıklama, İngilizce satır), gri şerit (markalar otomatik), ürün kartları, yasal metin. Yazı tipi Roboto Condensed (`deneme/fonts`, OFL).
 - Türler `VTUR`: 1+1 hediye, X al Y öde, X al Y iade, %X indirim, %X Money iade, 2. üründe %X, serbest. Büyük yazı, kart etiketi, çip, açıklama ve yasal metin türden gelir (`icerik`); hepsi elle değiştirilebilir. Açıklama ve başlıkta hazır metin açılır kutusu + elle yazma.
 - Ürün sayısı 1, 2, 3, 6, 9, 12, 15 (`izgara`); eksik son satır ortalanır. Ürünler sıralanır, seçilir, İTHAL/YERLİ işaretlenir (`ithalMi`: kategori + yerli marka listesi), "İthaller önce".
@@ -153,3 +153,4 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - v36: MBV1 metni hangi sayfada yapıştırılırsa Ürünlü afiş açılır; başka kampanya yapıştırılınca eski afiş kaydedilip yenisi açılır (`urunNo`); hatalar `uyari` kutusunda yazar; koşulda "farklı ürünler birlikte" varsa `karisik` ("aynı üründen" yazılmaz); geniş köşe etiketi görsele binmez. Yer imi aracı değişmedi.
 - v37: Ürünlü afiş: 3 tasarım (`tasarim`: duzen/satir/sari, `VTASARIM`), teklif satırları orantılı (`blokOlc`/`satirOlc`), çoklu çip (`cipler`, eski `cip` okunur), Money köşe etiketi iki hücre (`hucre`), otomatik kayıt (`sakla`), A3–A6, toplu PDF, PPT (`afisPptx(…, cizVitrin)`), QR, ek koşul, alt marka. Bağlantı yazılınca tarih kendiliğinden dolar, elle değiştirilebilir.
 - v38: Ürünlü afişte marka satırı (`markaSatiri`): `markaSerit` (false = gizli), `markaDevam` ("ve daha fazlası"; boşsa alınan ürünlerde afişte yazmayan marka varsa açık), `markaKapsam` ('' / sadece / tum), `serit` elle marka listesi. Daha fazlası varsa açıklama ve yasal metin "listedeki" demez (`dahaVar`).
+- v39: v30–v38 (Rehber, Ürünlü afiş, anında güncellenen sw) asıl uygulamaya taşındı; kök ile `deneme/` aynı koddur, yalnız `index.html` (rozet, başlık) ve `sw.js` (önbellek adı, activate süzgeci) farklıdır.

@@ -61,7 +61,7 @@ export function goster(g) {
     ['afis', 'Afiş', 'Kampanya ve fiyat afişi, toplu paylaşım'],
     ['hatirlat', 'Hatırlat', 'Bugün, müşteri, belgeler'],
     ['notlar', 'Notlar', 'Sesli not, tikli liste, klasör'],
-    ['rehber', 'Rehber · deneme', 'Mail için kime yazılır: To, CC, üst yönetim'],
+    ['rehber', 'Rehber', 'Mail için kime yazılır: To, CC, üst yönetim'],
     ['arac', 'Araç kutusu', 'Hesap makinesi · sağ kenarda'],
     ['kilavuz', 'Kullanım kılavuzu', 'Her bölüm adım adım'],
     ...(adminMi() ? [['users', 'Users', 'Kullanıcılar, mağaza klasörleri, kayıt bağlantısı']] : []),
