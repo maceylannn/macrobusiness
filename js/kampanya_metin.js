@@ -23,8 +23,9 @@ export function metindenKampanya(bitince) {
       <label class="alan" style="margin-top:12px"><span>Kampanya metni</span><textarea id="km-metin" rows="6" placeholder="Basılı tutun › Metni Tara"></textarea></label>
       <div class="yatay" style="margin-top:10px"><button type="button" class="btn ikincil" id="km-yapistir" style="flex:none;padding:0 16px">${IKON.kopya} Yapıştır</button><button type="button" class="btn" id="km-ayir">Maddelere ayır</button></div>
       <div id="km-sonuc"></div>`,
-    alt: `<button class="btn ikincil" id="km-paylas" disabled style="flex:none;padding:0 14px" aria-label="Listeyi paylaş">${IKON.paylas}</button><button class="btn ikincil" id="km-afis" disabled>Afişe gönder</button><button class="btn" id="km-kaydet" disabled>Kaydet</button>`,
+    alt: `<button class="btn ikincil" id="km-paylas" disabled style="flex:none;padding:0 14px;order:3" aria-label="Listeyi paylaş">${IKON.paylas}</button><button class="btn ikincil" id="km-vitrin" disabled style="flex:1 1 40%;padding:0 8px;white-space:nowrap">Ürünlü afiş</button><button class="btn ikincil" id="km-afis" disabled style="flex:1 1 40%;padding:0 8px;white-space:nowrap">Tek tek afiş</button><button class="btn" id="km-kaydet" disabled style="flex:1;order:4">Kaydet</button>`,
   });
+  $('#km-kaydet').parentElement.style.flexWrap = 'wrap';
   const alan = $('#km-metin');
   setTimeout(() => alan.focus(), 450);
   $('#km-yapistir').onclick = async () => {
@@ -48,7 +49,7 @@ export function metindenKampanya(bitince) {
   const ozetCiz = () => {
     $('#km-liste-metin').innerHTML = esc(listeMetni(k)).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
     $('#km-say').textContent = `${k.maddeler.length} madde`;
-    ['#km-paylas', '#km-afis', '#km-kaydet'].forEach(s => $(s).disabled = !k.maddeler.length && !k.ad);
+    ['#km-paylas', '#km-vitrin', '#km-afis', '#km-kaydet'].forEach(s => $(s).disabled = !k.maddeler.length && !k.ad);
   };
   const sonucCiz = () => {
     const az = k.maddeler.length <= 8;
@@ -110,6 +111,7 @@ export function metindenKampanya(bitince) {
     try { if (navigator.share) { await navigator.share({ text: metin }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     kopyala(metin);
   };
+  $('#km-vitrin').onclick = () => { const c = kampanyaKaydet(); if (!c) return; altKapat(); setTimeout(() => window.MB.git('vitrin', { kampanya: c }), 340); };
   $('#km-afis').onclick = async () => {
     const c = kampanyaKaydet(); if (!c) return;
     const t = temiz();

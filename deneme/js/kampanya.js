@@ -90,7 +90,9 @@ export function kampanyaDuzenle(c, bitince) {
           <button type="button" class="btn ikincil" id="kf-hat-bas">${IKON.takvim} Başlangıç</button>
           <button type="button" class="btn ikincil" id="kf-hat-bit">${IKON.takvim} Son gün</button>
         </div>
-        <button type="button" class="btn hafif blok" id="kf-afis" style="margin-top:10px">${IKON.pdf} Bu kampanyaya afiş hazırla</button>
+        <button type="button" class="btn blok" id="kf-vitrin" style="margin-top:10px">${IKON.pdf} Ürünlü afiş hazırla</button>
+        <button type="button" class="btn hafif blok" id="kf-afis" style="margin-top:10px">Klasik afiş hazırla</button>
+        <p class="ipucu">İkisi de kampanyayı kaydeder. Ürünlü afişe ad, tarih ve ürünler birlikte geçer.</p>
       </div>
       ${yeni ? '' : `<button type="button" class="btn tehlike blok" id="kf-sil" style="margin-top:22px">${IKON.sil} Kampanyayı sil</button>`}
     </form>`,
@@ -120,13 +122,18 @@ export function kampanyaDuzenle(c, bitince) {
     urunler: c.urunler.filter(u => (u.ad || '').trim()).map(u => ({ ...u, ad: u.ad.trim() })),
     not: f.not.value.trim(), notGoster: f.notGoster.checked, saat: f.saat.value || '09:00',
   });
-  $('#kf-kaydet').onclick = () => {
+  /** Formu doğrular ve kaydeder; eksik varsa null */
+  const formKaydet = () => {
     const k = oku();
-    if (!k.ad) { f.ad.focus(); bildir('Kampanya adı gerekli'); return; }
-    if (k.bas && k.bit && k.bit < k.bas) { bildir('Bitiş, başlangıçtan önce olamaz'); return; }
+    if (!k.ad) { f.ad.focus(); bildir('Kampanya adı gerekli'); return null; }
+    if (k.bas && k.bit && k.bit < k.bas) { bildir('Bitiş, başlangıçtan önce olamaz'); return null; }
     const d = db(), i = d.kampanyalar.findIndex(x => x.id === k.id);
     if (i >= 0) d.kampanyalar[i] = k; else d.kampanyalar.push(k);
-    kaydet(); altKapat(); bildir(yeni ? 'Kampanya eklendi' : 'Kaydedildi');
+    kaydet(true); return k;
+  };
+  $('#kf-kaydet').onclick = () => {
+    const k = formKaydet(); if (!k) return;
+    altKapat(); bildir(yeni ? 'Kampanya eklendi' : 'Kaydedildi');
     setTimeout(() => bitince?.(k), 320);
   };
   const hatirlat = (t, onEk) => {
@@ -139,9 +146,10 @@ export function kampanyaDuzenle(c, bitince) {
   $('#kf-hat-bas').onclick = () => hatirlat('bas', 'Kampanya başlıyor');
   $('#kf-hat-bit').onclick = () => hatirlat('bit', 'Kampanya son gün');
   $('#kf-afis').onclick = () => {
-    const k = oku(); altKapat();
+    const k = formKaydet(); if (!k) return; altKapat();
     setTimeout(() => window.MB.git('afis', { yeniAfis: { urun: k.ad, kampanyaBas: k.bas, kampanyaBit: k.bit } }), 350);
   };
+  $('#kf-vitrin').onclick = () => { const k = formKaydet(); if (!k) return; altKapat(); setTimeout(() => window.MB.git('vitrin', { kampanya: k }), 350); };
   $('#kf-liste-kopya')?.addEventListener('click', async () => { const { kopyala } = await import('./util.js'); kopyala(listeMetni(c)); });
   $('#kf-liste-afis')?.addEventListener('click', async () => {
     const { kampanyaAfisleri } = await import('./afis.js');

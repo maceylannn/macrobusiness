@@ -10,6 +10,7 @@ import { afisPptx } from './pptx.js';
 import { tarihleriBul } from './ayikla.js';
 import { YER_IMI } from './mc_cek.js';
 import { rol, yetkili } from './yetki.js';
+import { db } from './store.js';
 
 const ANAHTAR = 'macrobusiness.vitrin', SON_TASARIM = 'macrobusiness.vitrin.tasarim';
 const oku = () => { try { return JSON.parse(localStorage.getItem(ANAHTAR)) || []; } catch { return []; } };
@@ -79,6 +80,40 @@ export function adAyir(tam, marka) {
   return { ad: s, gr };
 }
 
+/* ---------- kampanyadan afiş ---------- */
+/** Kampanya sekmesindeki kampanya → ürünlü afiş. Aynı kampanyanın afişi varsa o açılır, yalnız eksik ürünler eklenir */
+function kampanyadan(k) {
+  if (acik) sakla(acik);                     // yarım kalan afiş kaybolmaz
+  uyari = '';
+  const var_ = oku().find(a => a.kampanyaId === k.id);
+  acik = var_ ? structuredClone(var_) : yeniAfis();
+  const a = acik;
+  if (!var_) {
+    a.kampanyaId = k.id;
+    kampanyaYaz(k.ad, 0);
+    const m = kampanyaCoz(`${k.ad} ${k.not || ''}`, 0);
+    if (a.kTur === 'ozel' && m.kTur !== 'ozel') Object.assign(a, { kTur: m.kTur, ...(m.x ? { x: m.x, y: m.y } : {}), ...(m.p ? { p: m.p } : {}) });
+    a.baslik = a.baslikOneri = String(a.baslik || '').replace(/\s*\d\s*\+\s*\d\s*!*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  }
+  // tarih kampanyadan gelir; afişte elle değiştirilen tarih, kampanyanınki değişmedikçe korunur
+  if (k.bas !== a.kampBas) { a.bas = k.bas || ''; a.kampBas = k.bas; }
+  if (k.bit !== a.kampBit) { a.bit = k.bit || ''; a.kampBit = k.bit; }
+  const L = [...(k.maddeler || []), ...(k.urunler || [])], anahtar = u => kucuk([u.ad, u.gr].filter(Boolean).join(' ')).trim();
+  const eldeki = new Set(a.urunler.flatMap(u => [u.sku && 's' + u.sku, anahtar(u)]));
+  for (const u of L) {
+    const { ad, gr } = adAyir(u.ad || '', ''), y = { id: id(), marka: '', ad, gr, g: '', sec: true, ithal: /ithal/i.test(u.ad), ...(u.sku ? { sku: String(u.sku) } : {}) };
+    if (!ad || eldeki.has(anahtar(y)) || (y.sku && eldeki.has('s' + y.sku))) continue;
+    a.urunler.push(y); eldeki.add(anahtar(y));
+  }
+  if (!var_ && a.urunler.length) a.sayi = SAYILAR.find(n => n >= a.urunler.length) || SAYILAR[SAYILAR.length - 1];
+  sakla(a);
+}
+/** Süresi geçmemiş, henüz ürünlü afişi olmayan kampanyalar */
+function afissizKampanyalar() {
+  const t = new Date(), s = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`, var_ = new Set(oku().map(a => a.kampanyaId).filter(Boolean));
+  return (db().kampanyalar || []).filter(k => !var_.has(k.id) && (!k.bit || k.bit >= s));
+}
+
 /* ---------- ekran ---------- */
 const masaustu = () => matchMedia('(pointer:fine)').matches;
 const TUS = /Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
@@ -101,21 +136,24 @@ let acik = null;     // düzenlenen afiş
 let zamanlayici = 0, kayitZaman = 0, surukle = -1;
 
 export function goster(g, param = {}) {
-  if (param.yeni) { acik = yeniAfis(); }
+  if (param?.yeni) { acik = yeniAfis(); }
+  if (param?.kampanya) { kampanyadan(param.kampanya); setTimeout(() => window.scrollTo({ top: 0 }), 0); }
   yapistirKap = g;
   g.classList.toggle('vt-genis', !!acik);
   if (acik) return editor(g);
-  const l = oku().sort((x, y) => (y.guncel || 0) - (x.guncel || 0));
+  const l = oku().sort((x, y) => (y.guncel || 0) - (x.guncel || 0)), kampanyalar = yetkili('kampanya') ? afissizKampanyalar() : [];
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Kampanya + ürünler</div><h1>Ürünlü afiş</h1></div></div>
     <button class="btn blok" id="vt-yeni">+ Yeni ürünlü afiş</button>
     <button class="btn ikincil blok" id="vt-liste-pano" style="margin-top:10px">Kopyalanan ürünleri panodan al</button>
+    ${kampanyalar.length ? `<div class="bolum"><div class="bolum-baslik"><h2>Afişi olmayan kampanyalar</h2><span class="etiket">${kampanyalar.length}</span></div><div class="liste">${kampanyalar.map(k => `<button class="kart" data-kampanya="${k.id}"><div class="govde"><div class="bas">${esc(k.ad)}</div><div class="alt">${esc([ustTarih(k.bas, k.bit), (k.maddeler?.length || k.urunler?.length) ? `${k.maddeler?.length || k.urunler.length} ürün` : ''].filter(Boolean).join(' · ') || 'Afiş hazırla')}</div></div></button>`).join('')}</div></div>` : ''}
     <div class="bolum"><div class="bolum-baslik"><h2>Kayıtlı</h2><span class="etiket">${l.length}</span></div>
       ${l.length ? l.map(a => `<div class="vt-kayit"><button class="vt-kucuk" data-ac="${a.id}" aria-label="Aç"><canvas data-vk="${a.id}"></canvas></button><button class="vt-kayit-ac" data-ac="${a.id}"><b>${esc(a.ad || 'Ürünlü afiş')}</b><small>${esc([VTUR[a.kTur]?.ad, VTASARIM[tasarim(a)].ad, ustTarih(a.bas, a.bit), secili(a).length + ' ürün'].filter(Boolean).join(' · '))}</small></button>
         <button class="vt-mini" data-kopya="${a.id}" aria-label="Kopya">⧉</button><button class="vt-mini" data-sil="${a.id}" aria-label="Sil">✕</button></div>`).join('')
         : '<div class="bos"><b>Henüz afiş yok</b>Yeni afiş açın, ürünleri macrocenter.com.tr\'den yer imi aracıyla alın.</div>'}
     </div>
     ${yerImiKutu()}`;
+  $$('[data-kampanya]', g).forEach(b => b.onclick = () => goster(g, { kampanya: kampanyalar.find(k => k.id === b.dataset.kampanya) }));
   $('#vt-yeni', g).onclick = () => { uyari = ''; acik = yeniAfis(); goster(g); };
   $('#vt-liste-pano', g).onclick = async () => { uyari = ''; const t = await panoOku(); acik = yeniAfis(); if (t) await metinAl(t); goster(g); if (!t) panoYok(g); };
   $$('[data-ac]', g).forEach(b => b.onclick = () => { acik = structuredClone(oku().find(a => a.id === b.dataset.ac)); goster(g); });
