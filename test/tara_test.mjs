@@ -31,4 +31,6 @@ const u = Array.from({ length: 20 }, () => ({})); sayfalaraBol(u, 9); assert.dee
 r = c('A Kampanya\n27685595 Bir\n2768bb95 Pınar Taze Kaşar 220 G\nNumarasız Ürün 100 G\n27685597 ÇİKOLATA 470 250 G\nStoklarla sınırlıdır');
 assert.deepEqual(r.urunler.map(u => [u.no, u.neden.length > 0]), [['27685595', false], ['27686695', true], ['', true], ['27685597', true]]); assert.equal(r.urunler[3].ad2, 'ÇİKOLATA %70 250 G'); assert.deepEqual(r.atlanan, ['Stoklarla sınırlıdır']);
 assert.equal(urunSatiri('Milka 12X250G'), null); assert.equal(urunSatiri('Gofret 24X1000G'), null);
+// başlıkta 1+1 ve % okuma hatası
+for (const [a, b] of [['Peynirlerde 141 Hediye', 'Peynirlerde 1+1 Hediye'], ['Peynirlerde 1+1 Hediye', 'Peynirlerde 1+1 Hediye'], ['Kahvelerde 420 indirim', 'Kahvelerde %20 indirim'], ['Kahvelerde 9625 İndirim', 'Kahvelerde %25 İndirim'], ['PEYNİRLERDE 141 HEDİYE', 'PEYNİRLERDE 1+1 HEDİYE'], ['KAHVELERDE 420 İNDİRİM', 'KAHVELERDE %20 İNDİRİM'], ['Kahvelerde %50 indirim', 'Kahvelerde %50 indirim'], ['3 al 2 öde Çaylar', '3 al 2 öde Çaylar']]) assert.equal(c(a + '\n10000001 Bir').ad, b);
 console.log('✓ Fotoğraf yazısı ayıklama doğru');

@@ -45,6 +45,8 @@ export function tarihler(metin, bugun = new Date()) {
   return [...new Set(tarihleriBul(y, bugun.getFullYear()).filter(t => !isNaN(new Date(t + 'T12:00')) && new Date(t + 'T12:00').getDate() === +t.slice(8))
     .map(t => t < sinir && !yilli.has(t) ? `${+t.slice(0, 4) + 1}${t.slice(4)}` : t))].sort();
 }
+/** Başlıkta artı ve yüzde rakam sanılır: "141 Hediye" → "1+1 Hediye", "420 indirim" → "%20 indirim" */
+const baslikDuzelt = s => s.replace(/(^|\s)([1-9])\s?[4tT]\s?([1-9])(?=\s*(hed[iİ]ye|bedava))/gi, '$1$2+$3').replace(/(^|\s)(?:96|90|[49*»#])\s?(\d[05])(?=\s*([iİ]nd[iİ]r[iİ]m|money))/gi, '$1%$2');
 const tarihsiz = s => s.replace(/\d{1,2}\s*[./]\s*\d{1,2}(\s*[./]\s*\d{2,4})?/g, ' ')
   .replace(new RegExp(`\\d{1,2}\\s*(${AY})?\\s*[-–—]\\s*\\d{1,2}\\s*(${AY})(\\s*20\\d\\d)?|\\d{1,2}\\s*(${AY})(\\s*20\\d\\d)?`, 'gi'), ' ')
   .replace(/(kampanya\s*)?(tarih(ler)?i?|dönemi|geçerlilik( süresi)?|başlangıç|bitiş|arası(nda)?|geçerli(dir)?)\s*:?/gi, ' ').replace(/^[\s\-–—:|.,]+|[\s\-–—:|.,]+$/g, '').replace(/\s{2,}/g, ' ');
@@ -80,7 +82,7 @@ export function tarayiCoz(metin, guven = new Map(), bugun = new Date()) {
   urunler.forEach((u, i) => { if (u.satir) urunler[i] = { no: '', ad: temizAd(u.satir.split(/\s+/)), fiyat: '', neden: ['numara okunamadı'] }; });
   const t = tarihler([...ust, ...kalan].join('\n'), bugun);
   let ad = '';
-  const harf = a => (a.match(/\p{L}/gu) || []).length, U = ust.map(tarihsiz).filter(a => harf(a) >= 3);
+  const harf = a => (a.match(/\p{L}/gu) || []).length, U = ust.map(tarihsiz).map(baslikDuzelt).filter(a => harf(a) >= 3);
   ad = U.find(a => harf(a) >= 6) || U[0] || '';   // kısa kırıntı yerine ilk gerçek satır
   atlanan.push(...U.filter(a => a !== ad));
   for (const s of kalan) { const a = tarihsiz(s); if ((a.match(/\p{L}/gu) || []).length >= 3) atlanan.push(a); }

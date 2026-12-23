@@ -10,6 +10,7 @@ import * as ana from './ana.js';
 import * as rehber from './rehber.js';
 import * as vitrin from './vitrin.js';
 import * as skt from './skt.js';
+import * as tara from './tara.js';
 import { aracKutusu } from './arac.js';
 import { bilgiDugmesi } from './kilavuz.js';
 import { baglantiCoz } from './kullanicilar.js';
@@ -19,8 +20,8 @@ import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from 
 
 yukle();
 
-const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber, vitrin, skt };
-const USTU = { vitrin: 'afis', skt: 'hatirlat' }; // alt bölümler hangi sekmenin yetkisiyle açılır
+const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber, vitrin, skt, tara };
+const USTU = { vitrin: 'afis', skt: 'hatirlat', tara: 'kampanya' }; // alt bölümler hangi sekmenin yetkisiyle açılır
 const SIRA = ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis']; // alt sekmeler (ana sayfa logodan açılır)
 let aktif = null;
 
@@ -35,14 +36,15 @@ export function git(yol, param, koken, { anlik = false } = {}) {
   const ilk = aktif === null, onceki = aktif;
   aktif = yol;
   if (!ilk && yol !== onceki) logoZipla();
-  camSekme(yol === 'ana' ? null : yol, ilk);
+  const sekme = USTU[yol] || yol;   // alt bölümde bağlı olduğu sekme işaretli kalır
+  camSekme(yol === 'ana' ? null : sekme, ilk);
   logoEv(yol === 'ana');
   if (location.hash.slice(1) !== yol) history.replaceState(null, '', '#' + yol);
-  $$('#sekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.yol === yol));
+  $$('#sekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.yol === sekme));
   $('#sekmeler').classList.toggle('ana-acik', yol === 'ana');
   if (yol !== 'ana') {
     // (cam katmanı yoksa) çizgi sıvı gibi: gidilen yöndeki kenar önden, öbürü biraz geriden gelir
-    const is = $('#sekme-isaret'), i = SIRA.indexOf(yol), j = SIRA.indexOf(onceki), w = 100 / SIRA.length;
+    const is = $('#sekme-isaret'), i = SIRA.indexOf(sekme), j = SIRA.indexOf(USTU[onceki] || onceki), w = 100 / SIRA.length;
     is.style.setProperty('--gs', j >= 0 && i > j ? '.09s' : '0s');
     is.style.setProperty('--gg', j >= 0 && i < j ? '.09s' : '0s');
     is.style.setProperty('--sol', i * w + '%'); is.style.setProperty('--sag', (100 - (i + 1) * w) + '%');
