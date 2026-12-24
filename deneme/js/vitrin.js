@@ -511,7 +511,14 @@ async function iceAl(t) {
   }
   if (!siteSirasi && !(yeniDuzen && eski.size)) a.urunler.sort((x, y) => (y.ithal - x.ithal)); // sitede sıralama seçildiyse o sıra korunur
   // eski yer imi sıralama ve filtreyi okumaz
-  if (!(v.s >= 3) && [...new URLSearchParams((k.link || '').split('#')[0].split('?')[1] || '').keys()].some(x => !/^(q|page|sayfa|reid|gclid|fbclid|utm_.*)$/.test(x)))
+  const eskiArac = !(v.s >= 3) && [...new URLSearchParams((k.link || '').split('#')[0].split('?')[1] || '').keys()].some(x => !/^(q|page|sayfa|reid|gclid|fbclid|utm_.*)$/.test(x));
+  // hepsi zaten afişteyse "0 ürün" denmez, nedeni yazılır
+  const ayniListe = !eskiArac && !n && !tamam && !(yeniDuzen && eski.size) && !!v.u?.length;
+  if (ayniListe) uyari = `<b>Aynı liste yeniden geldi: ${v.u.length} ürünün hepsi zaten bu afişte.</b> ` + (v.s >= 3 && !duzen
+    ? "Sitede sıralama ya da filtre seçili görünmüyordu. Telefonda sıralamayı seçtikten sonra <b>Ürünleri Gör</b>'e basın, ürünlerin sırası değişince <b>MB Ürün Al</b>'ı çalıştırıp <b>Kopyala</b>'ya yeniden basın."
+    : !(v.s >= 3) ? 'Sıralama ve filtre için yer iminizi yenileyin: eski <b>MB Ürün Al</b> yer imini silip hemen aşağıdan yenisini kurun (yer iminiz eski).'
+    : "Sitede sıralamayı ya da filtreyi değiştirip <b>MB Ürün Al</b> › <b>Kopyala</b> adımlarını yineleyin; yeni liste gelince afiş yenilenir.");
+  if (eskiArac)
     uyari = (uyari ? uyari + '<br>' : '') + '<b>Sitedeki sıralama ve filtre alınamadı, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imini silin, hemen aşağıdan yenisini kurup yeniden deneyin.';
   // "İthal" başlığı: ürünlerin çoğu ithalse ve başlıkta yoksa öner
   if (a.urunler.length && a.urunler.filter(u => u.ithal).length / a.urunler.length >= .6 && a.baslikOneri && !/ithal/i.test(a.baslikOneri)) {
@@ -522,5 +529,5 @@ async function iceAl(t) {
   const bos = a.urunler.filter(u => u.sku && !u.g).length;
   if (bos) uyari = (uyari ? uyari + '<br>' : '') + (v.s >= 2 ? `<b>${bos} ürünün görseli siteden alınamadı.</b> Kampanya sayfasını yenileyip aracı bir kez daha çalıştırın, sonra yeniden yapıştırın; eksikler tamamlanır.`
     : `<b>${bos} ürünün görseli gelmedi, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imini silin, hemen aşağıdan yenisini kurun. Kampanya sayfasında yeniden çalıştırıp buraya yapıştırın; ürünler durur, yalnızca görseller eklenir.`);
-  bildir(yeniDuzen && eski.size ? 'Liste yenilendi' : n || !tamam ? `${n} ürün alındı` : `${tamam} görsel eklendi`);
+  bildir(eskiArac ? 'Yer iminiz eski: sıralama gelmedi' : ayniListe ? 'Bu liste zaten afişte' : !v.u?.length ? 'Kopyalanan metinde ürün yok' : yeniDuzen && eski.size ? 'Liste yenilendi' : n || !tamam ? `${n} ürün alındı` : `${tamam} görsel eklendi`);
 }
