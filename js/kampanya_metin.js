@@ -6,8 +6,8 @@ import { $, $$, esc, id, sayi, girdi, altSayfa, altKapat, bildir, kopyala, IKON 
 import { ayikla, maddeOzet, listeMetni } from './ayikla.js';
 
 export const TARA_IKON = '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>';
-const TUR = { fiyat: 'Fiyat', carpili: 'Çarpılı fiyat', yuzde: '% İndirim', ikinci: '2. üründe %', al_ode: 'X al Y öde', al_iade: 'X al Y iade', hediye: '1+1 hediye', '': 'Yalnızca ürün' };
-const ALAN = { fiyat: ['fiyat'], carpili: ['eskiFiyat', 'fiyat'], yuzde: ['yuzde'], ikinci: ['yuzde'], al_ode: ['x', 'y'], al_iade: ['x', 'y'], hediye: ['x', 'y'], '': [] };
+const TUR = { fiyat: 'Fiyat', carpili: 'Çarpılı fiyat', yuzde: '% İndirim', money: '% Money iade', ikinci: '2. üründe %', al_ode: 'X al Y öde', al_iade: 'X al Y iade', hediye: '1+1 hediye', '': 'Yalnızca ürün' };
+const ALAN = { fiyat: ['fiyat'], carpili: ['eskiFiyat', 'fiyat'], yuzde: ['yuzde'], money: ['yuzde'], ikinci: ['yuzde'], al_ode: ['x', 'y'], al_iade: ['x', 'y'], hediye: ['x', 'y'], '': [] };
 const ALAN_AD = { fiyat: 'Fiyat ₺', eskiFiyat: 'Eski fiyat ₺', yuzde: '%', x: 'Al', y: '' };
 
 export function metindenKampanya(bitince) {
@@ -79,7 +79,7 @@ export function metindenKampanya(bitince) {
     if (sat && t.dataset.a === 'tur') {
       const m = k.maddeler[+sat.dataset.i]; m.tur = t.value;
       if (['al_ode', 'al_iade', 'hediye'].includes(m.tur)) { m.x ||= m.tur === 'hediye' ? 1 : 2; m.y ||= 1; }
-      if (['yuzde', 'ikinci'].includes(m.tur)) m.yuzde ||= m.tur === 'ikinci' ? 50 : 25;
+      if (['yuzde', 'money', 'ikinci'].includes(m.tur)) m.yuzde ||= m.tur === 'ikinci' ? 50 : 25;
       sat.outerHTML = satir(m, +sat.dataset.i); ozetCiz();
     }
   });

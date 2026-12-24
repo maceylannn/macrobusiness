@@ -12,20 +12,26 @@ function arac() {
   const yaz = (m, d) => { k.innerHTML = `<div style="font-size:11px;letter-spacing:1.5px;color:#BDBEC2;margin-bottom:6px">MACROBUSINESS · ÜRÜN AL</div><div>${m}</div>`; if (d) k.append(d); };
   D.body.append(k); yaz('Ürünler okunuyor…');
   const api = y => fetch('/rest/' + y, { credentials: 'include' }).then(r => r.json());
-  const yol = L.pathname, q = new URLSearchParams(L.search).get('q');
-  const kamp = { link: L.href, ad: '', aciklama: '', bit: 0 };
+  const yol = L.pathname, sp = new URLSearchParams(L.search), q = sp.get('q');
+  // Sayfadaki sıralama ve filtreler adreste durur (?sirala=…&markalar=…); site de aynı adlarla sorgular, olduğu gibi aktarılır
+  const duzen = new URLSearchParams();
+  [...sp.keys()].sort().forEach(a => { if (!/^(q|page|sayfa|page-size|shoppinglist-id|category-id|brand-id|reid|gclid|fbclid|utm_.*)$/.test(a) && sp.get(a) && !duzen.has(a) && !(a === 'sirala' && sp.get(a) === 'onerilenler')) duzen.set(a, sp.getAll(a).join(',')); });
+  const ek = duzen.toString() ? '&' + duzen : '', sirali = duzen.get('sirala') || '', filtre = [...duzen.keys()].filter(a => a !== 'sirala').length;
+  const guvenli = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const kamp = { link: L.href, ad: '', aciklama: '', bit: 0, duzen: duzen.toString() };
   let ara, m;
   (async () => {
     if ((m = yol.match(/-l-([0-9a-f]+)\/?$/))) {
       ara = 'shoppinglist-id=' + parseInt(m[1], 16);
       try { const c = await api('shopping-lists/placeholder/CAMPAIGN_LIST'); const x = (c.data || []).find(z => z.prettyName && yol.includes(z.prettyName)); if (x) { kamp.ad = x.name; kamp.aciklama = x.description || ''; kamp.bit = x.finishDate || 0; } } catch (e) {}
     } else if ((m = yol.match(/-c-([0-9a-f]+)\/?$/))) ara = 'category-id=' + parseInt(m[1], 16);
+    else if ((m = yol.match(/-b-([0-9a-f]+)\/?$/))) ara = 'brand-id=' + parseInt(m[1], 16);
     else if (q) ara = 'q=' + encodeURIComponent(q);
-    else { yaz('Bu sayfada ürün listesi yok. Bir kampanya, kategori ya da arama sayfasını açıp tekrar deneyin.'); setTimeout(() => k.remove(), 6000); return; }
+    else { yaz('Bu sayfada ürün listesi yok. Bir kampanya, kategori, marka ya da arama sayfasını açıp tekrar deneyin.'); setTimeout(() => k.remove(), 6000); return; }
     if (!kamp.ad) kamp.ad = (D.querySelector('h1')?.textContent || D.title || '').trim();
-    let urun = [], s = 1, toplam = 1;
-    do { const r = await api(`products/search?${ara}&page-size=60&page=${s}`); const d = r.data || {}; toplam = Math.min(d.pageCount || 1, 3); urun = urun.concat(d.storeProductInfos || []); s++; } while (s <= toplam);
-    if (!urun.length) { yaz('Ürün bulunamadı.'); setTimeout(() => k.remove(), 5000); return; }
+    let urun = [], s = 1, toplam = 1, hepsi = 0, siraAd = '';
+    do { const r = await api(`products/search?${ara}${ek}&page-size=60&page=${s}`); const d = r.data || {}; hepsi = d.hitCount || hepsi; siraAd ||= (d.sortCriteria || []).find(z => z.requestParam === sirali)?.label || ''; toplam = Math.min(d.pageCount || 1, 3); urun = urun.concat(d.storeProductInfos || []); s++; } while (s <= toplam && urun.length < 40);
+    if (!urun.length) { yaz(filtre ? 'Bu filtrelerle ürün bulunamadı.' : 'Ürün bulunamadı.'); setTimeout(() => k.remove(), 5000); return; }
     urun = urun.slice(0, 40);
     const cv = D.createElement('canvas'), c = cv.getContext('2d', { willReadFrequently: true });
     const gorsel = async p => {
@@ -48,7 +54,7 @@ function arac() {
       liste.push({ ad: p.name, marka: p.brand?.name || '', kat: [p.category?.name, ...(p.categoryAscendants || []).map(a => a.name)].filter(Boolean).join(' › '),
         etiket: (p.crmDiscountTags || []).map(t => t.tag).join(' · '), sku: p.sku, g: await gorsel(p) });
     }
-    const metin = 'MBV1' + JSON.stringify({ s: 2, k: kamp, u: liste });
+    const metin = 'MBV1' + JSON.stringify({ s: 3, k: kamp, u: liste });
     const btn = D.createElement('button'); btn.textContent = 'Kopyala';
     btn.style.cssText = 'margin-top:12px;width:100%;padding:14px;background:#fff;color:#0F0F0F;border:0;font:700 16px -apple-system,Helvetica,Arial,sans-serif;letter-spacing:.5px';
     const kapat = D.createElement('button'); kapat.textContent = 'Kapat';
@@ -62,7 +68,8 @@ function arac() {
     };
     const kutu = D.createElement('div'); kutu.append(btn, kapat);
     const eksik = liste.filter(x => !x.g).length;
-    yaz(`<b>${liste.length} ürün hazır.</b>${eksik ? ` ${eksik} ürünün görseli alınamadı.` : ''}<br><span style="color:#BDBEC2">${(kamp.ad || '').replace(/</g, '&lt;')}</span>`, kutu);
+    const bilgi = [siraAd || sirali, filtre && 'filtreli liste'].filter(Boolean).join(' · ');
+    yaz(`<b>${liste.length} ürün hazır.</b>${hepsi > liste.length ? ` (${hepsi} üründen ilk ${liste.length})` : ''}${bilgi ? `<br>Sıra: ${guvenli(bilgi)}`.replace('Sıra: filtreli', 'Filtreli') : ''}${eksik ? ` ${eksik} ürünün görseli alınamadı.` : ''}<br><span style="color:#BDBEC2">${guvenli(kamp.ad)}</span>`, kutu);
   })().catch(e => { yaz('Okunamadı: ' + (e && e.message || e)); setTimeout(() => k.remove(), 7000); });
 }
 

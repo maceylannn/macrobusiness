@@ -34,7 +34,7 @@ export function kampanyaCoz(ad, bitMs) {
   if ((m = k.match(/(\d+)\s*alana\s*(\d+)\s*hediye/)) || (m = k.match(/(\d)\s*\+\s*(\d)/))) r = { kTur: 'hediye', x: +m[1], y: +m[2] };
   else if ((m = k.match(/(\d+)\s*al\s*(\d+)\s*öde/))) r = { kTur: 'al_ode', x: +m[1], y: +m[2] };
   else if ((m = k.match(/(\d+)\s*al\s*(\d+)\s*(?:money\s*)?iade/))) r = { kTur: 'al_iade', x: +m[1], y: +m[2] };
-  else if ((m = k.match(/%\s?(\d{1,2})\s*money\s*iade/))) r = { kTur: 'money', p: +m[1] };
+  else if ((m = k.match(/(?:%\s?(\d{1,2})|(\d{1,2})\s?%)\s*(?:money\s*)?iade/))) r = { kTur: 'money', p: +(m[1] || m[2]) };
   else if ((m = k.match(/2\.?\s*üründe\s*%\s?(\d{1,2})/))) r = { kTur: 'ikinci', p: +m[1] };
   else if ((m = k.match(/%\s?(\d{1,2})\s*indirim/))) r = { kTur: 'yuzde', p: +m[1] };
   // tarih (yıl dönümü: geçmişte kalan bitiş bir yıl ileri)
@@ -45,7 +45,7 @@ export function kampanyaCoz(ad, bitMs) {
   if (bitMs) { const d = new Date(bitMs - 1); r.bit = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   // başlık: tarih ve kampanya kısmı atılır ("Listede Yer Alan Peynirlerde")
   let b = String(ad).replace(/^[\d\s.\-–]*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)?[\s\-–\d]*(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s*/i, '')
-    .replace(/(aynı üründe(n)?\s*)?(\d+\s*alana\s*\d+\s*hediye|\d\s*\+\s*\d\s*hediye|\d+\s*al\s*\d+\s*(öde|money\s*[iİ]ade|[iİ]ade)|2\.?\s*üründe\s*%\s?\d+(\s*[iİ]ndirim)?|%\s?\d+\s*(money\s*[iİ]ade|[iİ]ndirim))[!.\s]*/i, ' ').replace(/\s{2,}/g, ' ').trim()
+    .replace(/(aynı üründe(n)?\s*)?(\d+\s*alana\s*\d+\s*hediye|\d\s*\+\s*\d\s*hediye|\d+\s*al\s*\d+\s*(öde|money\s*[iİ]ade|[iİ]ade)|2\.?\s*üründe\s*%\s?\d+(\s*[iİ]ndirim)?|(?:%\s?\d+|\d+\s?%)\s*((?:money\s*)?[iİ]ade|[iİ]ndirim))[!.\s]*/i, ' ').replace(/\s{2,}/g, ' ').trim()
     .replace(/^(aynı üründe\s*)/i, '').trim();
   r.baslikOneri = b;
   return r;
@@ -210,14 +210,14 @@ function yerImiKutu() {
   const pc = masaustu();
   const kur = `<ol>
       <li>Yer imleri çubuğunu açın: Chrome ve Edge'de <b>Ctrl+Shift+B</b> (Mac'te <b>⌘⇧B</b>), Safari'de <b>⌘⇧B</b>.</li>
-      <li>Şu siyah düğmeyi fareyle tutup çubuğa <b>sürükleyin</b>: <a class="vt-yerimi-btn" href="${esc(YER_IMI)}">MB Ürün Al</a></li>
-      <li>macrocenter.com.tr'de kampanya sayfasını açıp çubuktaki <b>MB Ürün Al</b>'a tıklayın, sonra <b>Kopyala</b>'ya basın.</li>
+      <li>Şu siyah düğmeyi fareyle tutup çubuğa <b>sürükleyin</b>: <a class="vt-yerimi-btn" href="${esc(YER_IMI)}">MB Ürün Al 3</a></li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açıp çubuktaki <b>MB Ürün Al 3</b>'a tıklayın, sonra <b>Kopyala</b>'ya basın.</li>
       <li>Bu sayfaya dönüp <b>${TUS}</b> yapın. Ürünler kendiliğinden gelir.</li>
     </ol>
     <p class="ipucu">Sürüklenmiyorsa: <b>Kodu kopyala</b>'ya basın, yeni bir yer imi oluşturup adres kısmına yapıştırın.</p>`;
   const tel = `<ol>
-      <li>Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
-      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
+      <li>Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al 3</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al 3</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
       <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
     </ol>`;
   return `<details class="vt-yerimi" ${(pc && !acik?.urunler.length) || /yer iminiz eski/.test(uyari) ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
@@ -295,7 +295,7 @@ function editor(g) {
       ${a.qrGoster ? `<label class="alan"><span>QR bağlantısı (boşsa Tıkla Gel Al)</span><input data-m="qrLink" value="${esc(a.qrLink || '')}" placeholder="${esc(qrAdres({ ...a, qrLink: '' }))}"></label>` : ''}
       </div>
       <span class="etiket vt-et">Ek koşullar · yasal metne eklenir</span>
-      <div class="cip-serit sar" id="vt-kosul">${[...new Set([...(KOSUL_ONERI[a.kTur === 'money' ? 'al_iade' : a.kTur] || []), ...KOSUL_ONERI.ortak, ...(a.kosullar || [])])].map(k => `<button type="button" data-kosul="${esc(k)}" class="${(a.kosullar || []).includes(k) ? 'secili' : ''}">${esc(k)}</button>`).join('')}</div>
+      <div class="cip-serit sar" id="vt-kosul">${[...new Set([...(KOSUL_ONERI[a.kTur] || []), ...KOSUL_ONERI.ortak, ...(a.kosullar || [])])].map(k => `<button type="button" data-kosul="${esc(k)}" class="${(a.kosullar || []).includes(k) ? 'secili' : ''}">${esc(k)}</button>`).join('')}</div>
       <div class="yatay" style="margin-top:8px;gap:8px"><label class="alan" style="flex:1"><span>Özel koşul</span><input id="vt-kosul-yeni" autocomplete="off" enterkeyhint="done"></label><button type="button" class="btn ikincil" id="vt-kosul-ekle" style="flex:none;align-self:stretch">Ekle</button></div>
       <div class="vt-satir2"><label class="alan"><span>Alt marka</span><select data-s="marka">${secenek(MARKA, a.marka || 'macrocenter')}</select></label>
         <label class="alan"><span>Boyut</span><select data-s="boyut">${secenek({ A3: 'A3 (büyük)', A4: 'A4', A5: 'A5', A6: 'A6' }, a.boyut || 'A4')}</select></label>
@@ -481,6 +481,9 @@ async function iceAl(t) {
   // başka kampanyanın ürünleri dolu afişe karışmasın: eski afiş kaydedilir, yenisi açılır
   if (acik.urunler.length && yeniNo && eskiNo && yeniNo !== eskiNo) { const ad = acik.ad; sakla(acik); acik = yeniAfis(); uyari = `<b>Yeni kampanya için yeni afiş açıldı.</b> Önceki afiş kaydedildi: ${esc(ad || 'Ürünlü afiş')}`; }
   const a = acik, eski = new Map(a.urunler.filter(u => u.sku).map(u => [u.sku, u]));
+  // sitede sıralama/filtre değiştirilip yeniden yapıştırıldıysa afiş yeni listeye uyar; aynı listeyse elle verilen sıra korunur
+  const duzen = v.s >= 3 ? k.duzen || '' : a.duzen || '', yeniDuzen = duzen !== (a.duzen || ''), siteSirasi = new URLSearchParams(duzen).has('sirala');
+  a.duzen = duzen;
   // aynı kampanya yeniden yapıştırılınca (eksik görsel için) elle değiştirilen tarih, metin ve çipler korunur
   if (k.ad && !(a.urunler.length && a.urunNo && a.urunNo === yeniNo)) kampanyaYaz(k.ad, k.bit);
   if (k.link) a.link = k.link;
@@ -498,7 +501,25 @@ async function iceAl(t) {
     const u = { id: id(), sku: p.sku, marka: p.marka, ad, gr, g, kat: p.kat, etiket: p.etiket, sec: true };
     u.ithal = ithalMi(u); a.urunler.push(u); n++;
   }
-  a.urunler.sort((x, y) => (y.ithal - x.ithal));
+  if (yeniDuzen && eski.size && v.u?.length) {
+    const sira = new Map(v.u.map((p, i) => [p.sku, i])), listede = u => sira.has(u.sku);
+    // siteden gelmeyen (elle eklenen) ürün seçili kalır; yeni listede olmayan eski ürün silinmez, sona iner ve seçimi kalkar
+    const cikan = a.urunler.filter(u => u.sku && !listede(u)); cikan.forEach(u => { u.sec = false; });
+    a.urunler = [...a.urunler.filter(listede).sort((x, y) => sira.get(x.sku) - sira.get(y.sku)), ...a.urunler.filter(u => !u.sku), ...cikan];
+    a.urunler.forEach(u => { if (listede(u)) u.sec = true; });
+    uyari = `<b>Liste sitedeki sıralama ve filtreye göre yenilendi.</b>${cikan.length ? ` Yeni listede olmayan ${cikan.length} ürün sona alındı, seçimleri kaldırıldı.` : ''}`;
+  }
+  if (!siteSirasi && !(yeniDuzen && eski.size)) a.urunler.sort((x, y) => (y.ithal - x.ithal)); // sitede sıralama seçildiyse o sıra korunur
+  // eski yer imi sıralama ve filtreyi okumaz
+  const eskiArac = !(v.s >= 3) && [...new URLSearchParams((k.link || '').split('#')[0].split('?')[1] || '').keys()].some(x => !/^(q|page|sayfa|reid|gclid|fbclid|utm_.*)$/.test(x));
+  // hepsi zaten afişteyse "0 ürün" denmez, nedeni yazılır
+  const ayniListe = !eskiArac && !n && !tamam && !(yeniDuzen && eski.size) && !!v.u?.length;
+  if (ayniListe) uyari = `<b>Aynı liste yeniden geldi: ${v.u.length} ürünün hepsi zaten bu afişte.</b> ` + (v.s >= 3 && !duzen
+    ? "Sitede sıralama ya da filtre seçili görünmüyordu. Telefonda sıralamayı seçtikten sonra <b>Ürünleri Gör</b>'e basın, ürünlerin sırası değişince <b>MB Ürün Al</b>'ı çalıştırıp <b>Kopyala</b>'ya yeniden basın."
+    : !(v.s >= 3) ? 'Sıralama ve filtre için yer iminizi yenileyin: eski <b>MB Ürün Al</b> yer imini silip hemen aşağıdan <b>MB Ürün Al 3</b> yer imini kurun (yer iminiz eski).'
+    : "Sitede sıralamayı ya da filtreyi değiştirip <b>MB Ürün Al</b> › <b>Kopyala</b> adımlarını yineleyin; yeni liste gelince afiş yenilenir.");
+  if (eskiArac)
+    uyari = (uyari ? uyari + '<br>' : '') + '<b>Sitedeki sıralama ve filtre alınamadı, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imlerinin hepsini silin, hemen aşağıdan <b>MB Ürün Al 3</b> yer imini kurun. Doğru araçta siyah kutuda <b>Sıra: …</b> yazar.';
   // "İthal" başlığı: ürünlerin çoğu ithalse ve başlıkta yoksa öner
   if (a.urunler.length && a.urunler.filter(u => u.ithal).length / a.urunler.length >= .6 && a.baslikOneri && !/ithal/i.test(a.baslikOneri)) {
     const son = a.baslikOneri.split(' ').pop(); a.baslikOneri2 = 'İthal ' + kucuk(son);
@@ -508,5 +529,5 @@ async function iceAl(t) {
   const bos = a.urunler.filter(u => u.sku && !u.g).length;
   if (bos) uyari = (uyari ? uyari + '<br>' : '') + (v.s >= 2 ? `<b>${bos} ürünün görseli siteden alınamadı.</b> Kampanya sayfasını yenileyip aracı bir kez daha çalıştırın, sonra yeniden yapıştırın; eksikler tamamlanır.`
     : `<b>${bos} ürünün görseli gelmedi, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imini silin, hemen aşağıdan yenisini kurun. Kampanya sayfasında yeniden çalıştırıp buraya yapıştırın; ürünler durur, yalnızca görseller eklenir.`);
-  bildir(n || !tamam ? `${n} ürün alındı` : `${tamam} görsel eklendi`);
+  bildir(eskiArac ? 'Yer iminiz eski: sıralama gelmedi' : ayniListe ? 'Bu liste zaten afişte' : !v.u?.length ? 'Kopyalanan metinde ürün yok' : yeniDuzen && eski.size ? 'Liste yenilendi' : n || !tamam ? `${n} ürün alındı` : `${tamam} görsel eklendi`);
 }
