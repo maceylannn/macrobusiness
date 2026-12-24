@@ -231,6 +231,7 @@ async function cizUrun(a, canvas, olcek = 1) {
 /** Kampanya türleri. vurgu: afişin vurucu kısmı; en: sade İngilizce satır */
 export const TURLER = {
   hediye:  { ad: '1+1 Hediye', alan: ['x', 'y'], vars: { x: 1, y: 1 }, kur: a => ({ satirlar: [`${a.x}+${a.y}`], kelime: 'HEDİYE', en: a.x == 1 && a.y == 1 ? 'Buy 1, get 1 free' : `Buy ${a.x}, get ${a.y} free` }) },
+  hediye_fiyat: { ad: '1+1 Hediye + Fiyat', alan: ['x', 'y', 'fiyat', 'birim'], vars: { x: 1, y: 1 }, kur: a => ({ ...TURLER.hediye.kur(a), ikili: true }) },
   al_ode:  { ad: 'X Al Y Öde', alan: ['x', 'y'], vars: { x: 2, y: 1 }, kur: a => ({ satirlar: [`${a.x} AL`, `${a.y} ÖDE`], en: `Buy ${a.x}, pay for ${a.y}` }) },
   al_iade: { ad: 'X Al Y İade', alan: ['x', 'y'], vars: { x: 2, y: 1 }, kur: a => ({ satirlar: [`${a.x} AL`, `${a.y} İADE`], en: `Buy ${a.x}, get ${a.y} refunded` }) },
   money:   { ad: '%X Money İade', alan: ['yuzde'], vars: { yuzde: 25 }, kur: a => ({ satirlar: [`%${a.yuzde}`], kelime: 'MONEY İADE', en: `${a.yuzde}% back as Money` }) },
@@ -413,6 +414,56 @@ function sezonRozet(S, rx, ry) {
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `italic 400 ${24 * u}px "Snell Roundhand", "Great Vibes", "Brush Script MT", cursive`;
   c.fillText('Yeni Yıl', rx, ry + 8 * u); c.textAlign = 'left';
 }
+/** Fiyatın neyin fiyatı olduğu: "1 ADET FİYATI", "KG FİYATI" */
+const fiyatAdi = a => { const b = buyuk((a.birim || '').trim()); return !b || /^(AD|ADET)$/.test(b) ? '1 ADET FİYATI' : `${b} FİYATI`; };
+/**
+ * 1+1 ile fiyat birlikte: üstte kampanya, ince çizgide "1 ADET FİYATI", altta fiyat. İkisi de uzaktan okunacak boyda.
+ * Geniş panelde "1+1 HEDİYE" tek satır; dar panelde (Mühür, Fotoğraflı) ve kutulu kelimede (Askılı) alt alta.
+ */
+function ikiliIcerik(S, { bx, icW, ust, alt }, { ana, enR, en, kelime, kutu }) {
+  const { c, a, v, u } = S, H = alt - ust, t = v.satirlar[0];
+  const birim = buyuk((a.birim || '').trim()), birimT = '₺' + (birim ? '/' + birim : '');
+  const enH = en ? Math.min(62 * u, H * .17) : 0, araH = Math.min(84 * u, Math.max(58 * u, H * .17)), kul = H - enH - araH;
+  const yan = !!kelime && !kutu && icW / H > 1.3;
+  const gen = (m, px, font) => { const s = font(c, px); return c.measureText(m).width * s; };
+  // kampanya
+  const KO = .6, bos = p => p * .16;
+  const kampH = kul * (kelime && !yan ? .62 : .5);
+  let kp = (yan || !kelime ? kampH : kampH * .62) / .76, kel = 0, kb = 0;
+  for (; kp > 20 * u; kp -= 2 * u) if (gen(t, kp, vurguFont) + (yan ? bos(kp) + gen(kelime, kp * KO, baslikFont) : 0) <= icW) break;
+  if (kelime && !yan) { kb = kutu ? 12 * u : 0; kel = sigdir(c, kelime, icW - 60 * u, (kampH * .38 - 2 * kb - 16 * u) / .76, baslikFont, 16 * u).px; }
+  // fiyat: tam kısım büyük, kuruş yukarıda, ₺ altında
+  const [tam, kur] = fiyatYaz(sayi(a.fiyat) || 0).split(',');
+  let fp = (kul - kampH) / .76, tw, kw;
+  for (; fp > 20 * u; fp -= 2 * u) {
+    tw = gen(tam, fp, vurguFont); kw = gen(',' + kur, fp * .4, vurguFont); c.font = `700 ${fp * .2}px ${HN}`; kw = Math.max(kw, c.measureText(birimT).width);
+    if (tw + kw + 12 * u <= icW) break;
+  }
+  const kelH = kel ? kel * .76 + 2 * kb + 20 * u : 0;
+  let y = ust + (H - (kp * .76 + kelH + araH + fp * .76 + enH)) / 2 + kp * .76;
+  c.fillStyle = ana;
+  if (yan) {
+    const w1 = gen(t, kp, vurguFont), w2 = gen(kelime, kp * KO, baslikFont), x = bx - (w1 + bos(kp) + w2) / 2;
+    yaz(c, t, x, y, vurguFont(c, kp)); yaz(c, kelime, x + w1 + bos(kp), y, baslikFont(c, kp * KO));
+  } else {
+    ortala(c, t, bx, y, vurguFont(c, kp));
+    if (kel) {
+      y += kelH; const w = gen(kelime, kel, baslikFont);
+      if (kutu) { c.fillStyle = SIYAH; c.fillRect(bx - w / 2 - 22 * u, y - kel * .76 - 2 * kb, w + 44 * u, kel * .76 + 2 * kb); c.fillStyle = '#fff'; }
+      ortala(c, kelime, bx, y - kb, baslikFont(c, kel)); c.fillStyle = ana;
+    }
+  }
+  // çizgi · 1 ADET FİYATI · çizgi
+  const ad = fiyatAdi(a), ap = Math.min(24 * u, araH * .32), ay = y + araH / 2;
+  c.font = `600 ${ap}px ${HN}`; const aw = aralikGenislik(c, ad, 4 * u), lw = Math.max(20 * u, (Math.min(icW, 720 * u) - aw) / 2 - 24 * u);
+  c.fillStyle = enR; aralikliOrta(c, ad, bx, ay + ap * .36, 4 * u);
+  c.fillRect(bx - aw / 2 - 24 * u - lw, ay - u, lw, 2 * u); c.fillRect(bx + aw / 2 + 24 * u, ay - u, lw, 2 * u);
+  y += araH + fp * .76;
+  const x = bx - (tw + kw + 12 * u) / 2; c.fillStyle = ana;
+  yaz(c, tam, x, y, vurguFont(c, fp)); yaz(c, ',' + kur, x + tw + 8 * u, y - fp * .44, vurguFont(c, fp * .4));
+  c.font = `700 ${fp * .2}px ${HN}`; c.fillText(birimT, x + tw + 12 * u, y);
+  if (en) { c.font = `300 ${Math.min(32 * u, icW * .075, enH * .56)}px ${HN}`; c.fillStyle = enR; c.textAlign = 'center'; c.fillText(en, bx, y + enH); c.textAlign = 'left'; }
+}
 /**
  * Kampanyanın vurucu kısmı (1+1 / 2 AL 1 ÖDE / %25 / fiyat), kelime ve İngilizce satır; kutuya ortalanır.
  * op: ana/en/eski renkleri, kelimeKutu (kelime siyah kutuda), kelimeYok, enYok, ustYok
@@ -429,7 +480,8 @@ function panelIcerik(S, box, op = {}) {
   const ustH = ust ? 60 * u : 0, kelimeH = kelime ? pH * 0.2 : 0, enH = en ? 54 * u : 0;
   const govdeH = pH - 2 * ic - ustH - kelimeH - enH;
 
-  if (v.fiyat) {
+  if (v.ikili) ikiliIcerik(S, { bx, icW: Math.min(icW, 800 * u), ust: pUst + (op.icY ?? ic * .85), alt: pAlt - (op.icY ?? ic * .85) }, { ana, enR, en, kelime, kutu: op.kelimeKutu });
+  else if (v.fiyat) {
     const f = sayi(a.fiyat), ef = sayi(a.eskiFiyat);
     const birim = (a.birim || '').trim();
     let eskiH = 0;
@@ -762,7 +814,7 @@ async function kMuhur(S) {
   urunAdi(S, y + 16 * u, cy - r - 70 * u, { maxPx: 104 * u, maxSatir: 2 });
   c.strokeStyle = SIYAH; c.lineWidth = 1.5 * u; c.beginPath(); c.arc(cx, cy, r + 16 * u, 0, Math.PI * 2); c.stroke();
   c.fillStyle = SIYAH; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-  panelIcerik(S, { x: cx - r * .86, y: cy - r * .76, w: r * 1.72, h: r * 1.52 }, { eskiSigdir: true });
+  panelIcerik(S, { x: cx - r * .86, y: cy - r * .76, w: r * 1.72, h: r * 1.52 }, { eskiSigdir: true, icY: 6 * u });
   ucgen(c, cx, cy - r - 34 * u, 14 * u, KIRMIZI);
   if (a.sezon) sezonRozet(S, cx + r * .74, cy - r * .74);
   if (qr) altQr(S, m, W - m, H - m);
@@ -773,7 +825,7 @@ async function kMuhur(S) {
 const tlYaz = n => { const r = Math.round(n * 100) / 100; return r % 1 === 0 ? String(r).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : fiyatYaz(r); };
 /** Kampanyanın matematiği: kazanç (₺ / %), tane fiyatı, etikette gösterilecek fiyat */
 export function hesap(a) {
-  const fiyatli = a.tur === 'carpili' || a.tur === 'fiyat'; // diğer türlerde isteğe bağlı raf fiyatı
+  const fiyatli = a.tur === 'carpili' || a.tur === 'fiyat' || a.tur === 'hediye_fiyat'; // diğer türlerde isteğe bağlı raf fiyatı
   const f = sayi(fiyatli ? a.fiyat : a.rafFiyat) || 0, ef = sayi(a.eskiFiyat) || 0, p = Math.min(100, Math.max(0, +a.yuzde || 0));
   const x = Math.max(1, Math.round(+a.x || 1)), y = Math.max(1, Math.round(+a.y || 1));
   switch (a.tur) {
@@ -781,7 +833,7 @@ export function hesap(a) {
     case 'fiyat': return { yeni: f };
     case 'yuzde': return f ? { baz: f, tl: f * p / 100, yuzde: p, yeni: f * (1 - p / 100), eski: f } : { yuzde: p };
     case 'ikinci': return f ? { raf: f, tane: f * (1 - p / 200), tl: f * p / 100 } : {};
-    case 'hediye': return f ? { raf: f, tane: f * x / (x + y), tl: f * y } : {};
+    case 'hediye_fiyat': case 'hediye': return f ? { raf: f, tane: f * x / (x + y), tl: f * y } : {};
     case 'al_ode': return f && y < x ? { raf: f, tane: f * y / x, tl: f * (x - y) } : {};
     case 'money': return f ? { raf: f, tane: f * (1 - p / 100), tl: f * p / 100 } : {};
     case 'al_iade': return f && y < x ? { raf: f, tane: f * (x - y) / x, tl: f * y } : {};
@@ -853,7 +905,7 @@ export function kartIcerik(a, h) {
   const x = Math.max(1, Math.round(+a.x || 1)), y = Math.max(1, Math.round(+a.y || 1)), p = Math.round(+a.yuzde || 0);
   const tane = h.tane ? ['TANESİ', `${fiyatYaz(h.tane)} ₺`] : null;
   switch (a.tur) {
-    case 'hediye': return [...(tane || ['KAZANCINIZ', `${y} TANESİ BİZDEN`]), `${x + y} ADET ALIMDA`];
+    case 'hediye_fiyat': case 'hediye': return [...(tane || ['KAZANCINIZ', `${y} TANESİ BİZDEN`]), `${x + y} ADET ALIMDA`];
     case 'al_ode': return [...(tane || ['KAZANCINIZ', `${x - y} TANESİ BİZDEN`]), `${x} ADET ALIMDA`];
     case 'ikinci': return [...(tane || ['KAZANCINIZ', p === 50 ? 'İKİNCİSİ YARI FİYATINA' : p === 100 ? 'İKİNCİSİ BİZDEN' : `İKİNCİSİ %${p} UCUZ`]), '2 ADET ALIMDA'];
     case 'yuzde':
@@ -865,6 +917,7 @@ export function kartIcerik(a, h) {
 }
 /** Afiş sayfasında işaretlenecek hazır alt bilgiler (koşullar) */
 export const KOSUL_ONERI = {
+  get hediye_fiyat() { return this.hediye; },
   hediye: ['Kampanya aynı iki üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; düşük fiyatlı ürün hediyedir.'],
   al_ode: ['Kampanya aynı üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; en düşük fiyatlı ürün ücretsizdir.'],
   al_iade: ['İade tutarı Money kartınıza yüklenir.', 'En düşük fiyatlı ürünün bedeli iade edilir.', 'Farklı ürünlerde geçerlidir.', 'Money kart ile yapılan alışverişlerde geçerlidir.'],
@@ -922,7 +975,7 @@ async function kEtiket(S0) {
   // dikey bütçe (alttan yukarı)
   const kart = iade ? null : kartIcerik(a, h), kartVar = !!kart;
   const kbH = kosullar.length ? 24 * u + kosullar.length * 30 * u : 0, adimH = iade ? 120 * u : 0;
-  const fiyatVar = !!((a.tur === 'carpili' || a.tur === 'yuzde') && h.yeni || h.raf), govdeH = (fiyatVar || qr ? 330 : 250) * u;
+  const fiyatVar = !!((a.tur === 'carpili' || a.tur === 'yuzde') && h.yeni || h.raf), govdeH = (a.tur === 'hediye_fiyat' ? 390 : fiyatVar || qr ? 330 : 250) * u;
   const tarihVar = !!(a.bit && tarihOku(a.bit)); // tarih yoksa takvim şeridi yer kaplamaz
   const yasalY = H - m - 44 * u, tkAlt = yasalY - (tarihVar ? 92 : 44) * u, tkUst = tkAlt - (tarihVar ? 128 : 24) * u;
   const eAlt = tkUst - 44 * u, eUst = eAlt - govdeH - kbH, hUst = m + 100 * u;
@@ -932,6 +985,7 @@ async function kEtiket(S0) {
   let v2 = v;
   if (a.tur === 'carpili' && h.tl) v2 = { satirlar: [kazancMetni(h)], kelime: 'İNDİRİM', en: h.baz >= 100 ? `₺${tlYaz(h.tl)} off` : `${h.yuzde}% off` };
   if (a.tur === 'fiyat') v2 = { ...v, fiyat: true };
+  const ikili = a.tur === 'hediye_fiyat'; if (ikili) v2 = { ...v, ikili: false }; // fiyat burada etiket kutusunda, daha büyük
   panelIcerik({ ...S, v: v2 }, { x: m, y: hUst, w: W - 2 * m, h: hAlt - hUst });
   ucgen(c, cx, hUst + 34 * u, 14 * u, '#fff');
   if (a.sezon) sezonRozet(S, W - m - 76 * u, hUst);
@@ -967,10 +1021,10 @@ async function kEtiket(S0) {
   let fiyatT = null, birimBaz = 0;
   if (a.tur === 'carpili' && h.yeni) { fiyatT = { yeni: h.yeni, eski: h.eski || 0, birim: a.birim, ust: 'KAMPANYALI FİYAT' }; birimBaz = h.yeni; }
   else if (a.tur === 'yuzde' && h.yeni) { fiyatT = { yeni: h.yeni, eski: h.eski, birim: a.birim, ust: 'İNDİRİMLİ FİYAT' }; birimBaz = h.yeni; }
-  else if (h.raf) { fiyatT = { yeni: h.raf, birim: a.birim, ust: '1 ADET' }; birimBaz = h.raf; }
+  else if (h.raf) { fiyatT = { yeni: h.raf, birim: a.birim, ust: ikili ? fiyatAdi(a) : '1 ADET' }; birimBaz = h.raf; }
   else if (a.tur === 'fiyat') birimBaz = h.yeni;
   let solSag = sagX;
-  if (fiyatT) { const fw = Math.min(330 * u, (sagX - ex0) * .5); const fb = fiyatBlok(S, sagX - fw, gUst, fw, gAlt - gUst, fiyatT); K.fiyat = [ex1, fb.y + fb.h / 2];
+  if (fiyatT) { const fw = Math.min((ikili ? 450 : 330) * u, (sagX - ex0) * (ikili ? .56 : .5)); const fb = fiyatBlok(S, sagX - fw, gUst, fw, gAlt - gUst, fiyatT); K.fiyat = [ex1, fb.y + fb.h / 2];
     c.fillStyle = '#C7C8CB'; c.fillRect(sagX - fw - 30 * u, gUst, 1 * u, gAlt - gUst); solSag = sagX - fw - 60 * u; }
   // ürün + gramaj + birim fiyat
   const sx0 = ex0 + ic, bilgi = [buyuk((a.urunAlt || '').trim()), a.birim ? '' : birimFiyat(a.urunAlt, birimBaz)].filter(Boolean);

@@ -6,8 +6,8 @@ import { $, $$, esc, id, sayi, girdi, altSayfa, altKapat, bildir, kopyala, IKON 
 import { ayikla, maddeOzet, listeMetni } from './ayikla.js';
 
 export const TARA_IKON = '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>';
-const TUR = { fiyat: 'Fiyat', carpili: 'Çarpılı fiyat', yuzde: '% İndirim', money: '% Money iade', ikinci: '2. üründe %', al_ode: 'X al Y öde', al_iade: 'X al Y iade', hediye: '1+1 hediye', '': 'Yalnızca ürün' };
-const ALAN = { fiyat: ['fiyat'], carpili: ['eskiFiyat', 'fiyat'], yuzde: ['yuzde'], money: ['yuzde'], ikinci: ['yuzde'], al_ode: ['x', 'y'], al_iade: ['x', 'y'], hediye: ['x', 'y'], '': [] };
+const TUR = { fiyat: 'Fiyat', carpili: 'Çarpılı fiyat', yuzde: '% İndirim', money: '% Money iade', ikinci: '2. üründe %', al_ode: 'X al Y öde', al_iade: 'X al Y iade', hediye: '1+1 hediye', hediye_fiyat: '1+1 hediye + fiyat', '': 'Yalnızca ürün' };
+const ALAN = { fiyat: ['fiyat'], carpili: ['eskiFiyat', 'fiyat'], yuzde: ['yuzde'], money: ['yuzde'], ikinci: ['yuzde'], al_ode: ['x', 'y'], al_iade: ['x', 'y'], hediye: ['x', 'y'], hediye_fiyat: ['x', 'y', 'fiyat'], '': [] };
 const ALAN_AD = { fiyat: 'Fiyat ₺', eskiFiyat: 'Eski fiyat ₺', yuzde: '%', x: 'Al', y: '' };
 
 export function metindenKampanya(bitince) {
@@ -45,7 +45,7 @@ export function metindenKampanya(bitince) {
     <div class="km-ust"><span class="km-no">${i + 1}</span><input data-a="ad" value="${esc(m.ad)}" placeholder="Ürün adı">
       <span class="km-sira"><button type="button" class="ikon-btn" data-yukari="${i}" aria-label="Yukarı" ${i ? '' : 'disabled'}>${IKON.yukari}</button><button type="button" class="ikon-btn" data-sil="${i}" aria-label="Sil">${IKON.sil}</button></span></div>
     <div class="km-alt"><select data-a="tur">${Object.entries(TUR).map(([v, t]) => `<option value="${v}" ${v === (m.tur || '') ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      ${(ALAN[m.tur || ''] || []).map(a => `<label class="km-kucuk"><span>${a === 'y' ? ({ al_ode: 'Öde', al_iade: 'İade', hediye: 'Hediye' }[m.tur]) : ALAN_AD[a]}</span><input data-a="${a}" inputmode="decimal" value="${esc(girdi(m[a]))}"></label>`).join('')}</div></div>`;
+      ${(ALAN[m.tur || ''] || []).map(a => `<label class="km-kucuk"><span>${a === 'y' ? ({ al_ode: 'Öde', al_iade: 'İade', hediye: 'Hediye', hediye_fiyat: 'Hediye' }[m.tur]) : ALAN_AD[a]}</span><input data-a="${a}" inputmode="decimal" value="${esc(girdi(m[a]))}"></label>`).join('')}</div></div>`;
   const ozetCiz = () => {
     $('#km-liste-metin').innerHTML = esc(listeMetni(k)).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
     $('#km-say').textContent = `${k.maddeler.length} madde`;
@@ -78,7 +78,7 @@ export function metindenKampanya(bitince) {
     const t = e.target, sat = t.closest('.km-madde');
     if (sat && t.dataset.a === 'tur') {
       const m = k.maddeler[+sat.dataset.i]; m.tur = t.value;
-      if (['al_ode', 'al_iade', 'hediye'].includes(m.tur)) { m.x ||= m.tur === 'hediye' ? 1 : 2; m.y ||= 1; }
+      if (['al_ode', 'al_iade', 'hediye', 'hediye_fiyat'].includes(m.tur)) { m.x ||= m.tur.startsWith('hediye') ? 1 : 2; m.y ||= 1; }
       if (['yuzde', 'money', 'ikinci'].includes(m.tur)) m.yuzde ||= m.tur === 'ikinci' ? 50 : 25;
       sat.outerHTML = satir(m, +sat.dataset.i); ozetCiz();
     }
