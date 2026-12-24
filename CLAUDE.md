@@ -164,3 +164,4 @@ Kullanıcı bir Macrocenter mağazasında çalışıyor. Türkçe konuş, kısa 
 - v47: "0 ürün alındı" yerine nedeni yazılır (`ayniListe`, `eskiArac`): aynı liste, eski yer imi ya da sitede sıralama uygulanmamış (telefonda seçimden sonra "Ürünleri Gör" gerekir). Yer imi aracı v46 ile aynı.
 - v48: yer iminin adı sürümlü, "MB Ürün Al 3" (araç metnindeki `s` ile aynı; araç değişip `s` artarsa ad da artar), eskisiyle karışmasın.
 - v49: v46–v48 asıl uygulamaya alındı; kök ve deneme aynı kod, ikisi de yeni aracı (`s: 3`) verir.
+- v50 (yalnız deneme): afiş türü `hediye_fiyat` (1+1 Hediye + Fiyat; `x`, `y`, `fiyat` = 1 adet fiyatı, `birim`), 9 konseptte. `ikiliIcerik` 1+1 ile fiyatı panele birlikte sığdırır (geniş panelde "1+1 HEDİYE" tek satır, darda alt alta; arada "1 ADET FİYATI" çizgisi). Etiket konseptinde fiyat etiket kutusunda büyür, kırmızı etikette tanesi yazar. Metinden kur aynı satırda 1+1 ve fiyat görünce bu türü seçer; Fotoğraftan oku seçmez.

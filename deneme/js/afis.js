@@ -15,7 +15,7 @@ const sablonAnahtar = a => a.tur === 'poset' ? 'posetKonsept' : a.tur === 'qr' ?
 const sablonVars = a => a.tur === 'poset' ? 'duvar' : 'klasik'; // listede olmayan şablon (kaldırılmış doku) buna döner
 const sonAyar = a => a.tur === 'poset' ? 'sonPosetKonsept' : a.tur === 'qr' ? 'sonQrKonsept' : a.tur === 'duyuru' ? 'sonDuyuruKonsept' : 'sonKonsept';
 
-const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'money', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'poset', 'urun'];
+const TUR_SIRA = ['hediye', 'hediye_fiyat', 'al_ode', 'al_iade', 'money', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'poset', 'urun'];
 const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al', duyuru: 'Duyuru', poset: 'Poşet kartı' };
 const DUYURU_VARS = () => ({ duyuruSablon: 'envanter', urun: 'Sevgili misafirlerimiz,', tarih: '', saat1: '', saat2: '', tarih2: '', neden: '', saatler: '', metin: '', metinElle: false, enOzel: '', imza: '', magaza: db().sablon?.magaza || 'Bornova Macrocenter', duyuruKonsept: db().ayar?.sonDuyuruKonsept || 'klasik', ingilizce: true, boyut: 'A4' });
 const DUYURU_IKON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
@@ -261,9 +261,9 @@ export function kampanyaAfisleri(c, maddeler) {
   maddeler.forEach((m, i) => {
     const tur = m.tur && TURLER[m.tur] ? m.tur : 'ozel';
     const alan = { tur, urun: m.ad, bas: c.bas || '', bit: c.bit || '', kampanyaId: c.id, guncel: simdi - i };
-    if (tur === 'fiyat' || tur === 'carpili') Object.assign(alan, { fiyat: m.fiyat ?? '', eskiFiyat: tur === 'carpili' ? m.eskiFiyat ?? '' : '', birim: m.birim === 'KG' ? 'KG' : '' });
+    if (['fiyat', 'carpili', 'hediye_fiyat'].includes(tur)) Object.assign(alan, { fiyat: m.fiyat ?? '', eskiFiyat: tur === 'carpili' ? m.eskiFiyat ?? '' : '', birim: m.birim === 'KG' ? 'KG' : '' });
     if (['yuzde', 'money', 'ikinci'].includes(tur)) alan.yuzde = m.yuzde || 25;
-    if (['hediye', 'al_ode', 'al_iade'].includes(tur)) Object.assign(alan, { x: m.x || 1, y: m.y || 1 });
+    if (['hediye', 'hediye_fiyat', 'al_ode', 'al_iade'].includes(tur)) Object.assign(alan, { x: m.x || 1, y: m.y || 1 });
     if (tur === 'ozel') Object.assign(alan, { vurgu: 'KAMPANYALI ÜRÜN', vurguAlt: '' });
     const var_ = d.afisler.find(a => a.kampanyaId === c.id && (a.urun || '').trim() === m.ad.trim());
     if (var_) { Object.assign(var_, alan); idler.push(var_.id); }
@@ -337,6 +337,7 @@ function ornekVurgu(t) {
   if (t === 'carpili') return '<s style="opacity:.45;font-size:.7em">99</s> 79';
   if (t === 'fiyat') return '79<small style="font-size:.55em">,95₺</small>';
   if (t === 'ozel') return 'Aa';
+  if (t === 'hediye_fiyat') return '1+1<small style="font-size:.5em"> 79₺</small>';
   const v = x.kur({ ...x.vars });
   return esc((v.ust ? '2. ' : '') + v.satirlar.join(' '));
 }
@@ -478,11 +479,11 @@ function formHtml(a) {
   if (a.tur === 'duyuru') return duyuruFormHtml(a);
   const k = a.tur === 'urun';
   const turAlan = {
-    x: alanH(a, 'x', a.tur === 'hediye' ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
-    y: alanH(a, 'y', a.tur === 'hediye' ? 'Hediye' : a.tur === 'al_iade' ? 'İade' : 'Öde', '1', 'sayi'),
+    x: alanH(a, 'x', a.tur.startsWith('hediye') ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
+    y: alanH(a, 'y', a.tur.startsWith('hediye') ? 'Hediye' : a.tur === 'al_iade' ? 'İade' : 'Öde', '1', 'sayi'),
     yuzde: alanH(a, 'yuzde', a.tur === 'money' ? 'Money iade %' : 'İndirim %', '25', 'sayi'),
     eskiFiyat: alanH(a, 'eskiFiyat', 'Eski fiyat ₺ (çizili)', '2.899,95', 'sayi'),
-    fiyat: alanH(a, 'fiyat', 'Fiyat ₺', '2.599,95', 'sayi'),
+    fiyat: alanH(a, 'fiyat', a.tur === 'hediye_fiyat' ? '1 adet fiyatı ₺' : 'Fiyat ₺', '2.599,95', 'sayi'),
     birim: alanH(a, 'birim', 'Birim', 'KG / AD (boş bırakılabilir)'),
     vurgu: alanH(a, 'vurgu', 'Vurgu metni', 'ör. SEÇİLİ ÜRÜNLERDE', '', 'tam'),
     vurguAlt: alanH(a, 'vurguAlt', 'Alt kelime', 'ör. %30 İNDİRİM', '', 'tam'),
