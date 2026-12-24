@@ -41,7 +41,7 @@ export function tarihleriBul(metin, yil = new Date().getFullYear()) {
   return [...new Set(t)].sort();
 }
 
-/** Bir satırın mekaniği: hediye, al_ode, ikinci, yuzde */
+/** Bir satırın mekaniği: hediye, al_ode, al_iade, ikinci, money (%X Money iade), yuzde */
 function mekanik(s) {
   const k = kucuk(s);
   let m;
@@ -49,6 +49,7 @@ function mekanik(s) {
   if ((m = k.match(/(\d+)\s*al\s*(\d+)\s*öde/))) return { tur: 'al_ode', x: +m[1], y: +m[2], ham: m[0] };
   if ((m = k.match(/(\d+)\s*al\s*(\d+)\s*iade/))) return { tur: 'al_iade', x: +m[1], y: +m[2], ham: m[0] };
   if ((m = k.match(/2\.?\s*(?:üründe|ürün)\s*(?:%\s?(\d{1,2})|(\d{1,2})\s?%)/))) return { tur: 'ikinci', yuzde: +(m[1] || m[2]), ham: m[0] };
+  if ((m = k.match(/(?:%\s?(\d{1,2})|(\d{1,2})\s?%)\s*(?:money\s*)?iade/))) return { tur: 'money', yuzde: +(m[1] || m[2]), ham: m[0] };
   if ((m = k.match(YUZDE))) return { tur: 'yuzde', yuzde: +(m[1] || m[2]), ham: m[0] };
   return null;
 }
@@ -114,6 +115,7 @@ export function maddeOzet(m) {
   if (m.tur === 'al_ode') p.push(`${m.x} al ${m.y} öde`);
   if (m.tur === 'al_iade') p.push(`${m.x} al ${m.y} iade`);
   if (m.tur === 'ikinci') p.push(`2. üründe %${m.yuzde}`);
+  if (m.tur === 'money') p.push(`%${m.yuzde} Money iade`);
   if (m.tur === 'yuzde') p.push(`%${m.yuzde} indirim`);
   if (m.fiyat !== '' && m.fiyat != null) p.push(`${fy(m.fiyat)}₺${m.eskiFiyat ? ` (eski ${fy(m.eskiFiyat)}₺)` : ''}`);
   return p.join(' · ');

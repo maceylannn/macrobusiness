@@ -158,9 +158,9 @@ function kur() {
   const n = sayfalardan(k, { ...d.tur }, sayfalar);
   if (n < sayfalar.length) return bildir('Cihazda yer yok; afişlerin hepsi kaydedilemedi');
   if (d.kampanya) {
-    const mek = { hediye: 'hediye', al_ode: 'al_ode', al_iade: 'al_iade', yuzde: 'yuzde', ikinci: 'ikinci' }[d.tur.kTur] || '';
+    const mek = { hediye: 'hediye', al_ode: 'al_ode', al_iade: 'al_iade', yuzde: 'yuzde', money: 'money', ikinci: 'ikinci' }[d.tur.kTur] || '';
     db().kampanyalar.push({ ...k, birimFiyat: '', etki: true, metrik: 'yok', adetKaynak: 'satis', birim: 'AD', stokTakip: true, urunler: [], not: '', notGoster: false, saat: '09:00',
-      maddeler: L.map(u => ({ ad: u.ad.trim() || u.no, sku: u.no, fiyat: u.fiyat ?? '', eskiFiyat: '', tur: mek, ...(mek === 'yuzde' || mek === 'ikinci' ? { yuzde: +d.tur.p || 0 } : mek ? { x: +d.tur.x || 1, y: +d.tur.y || 1 } : {}) })) });
+      maddeler: L.map(u => ({ ad: u.ad.trim() || u.no, sku: u.no, fiyat: u.fiyat ?? '', eskiFiyat: '', tur: mek, ...(['yuzde', 'money', 'ikinci'].includes(mek) ? { yuzde: +d.tur.p || 0 } : mek ? { x: +d.tur.x || 1, y: +d.tur.y || 1 } : {}) })) });
     kaydet(true);
   }
   temizle(); bildir(`${n} afiş hazırlandı`); window.MB.git('vitrin');

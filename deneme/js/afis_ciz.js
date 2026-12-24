@@ -233,6 +233,7 @@ export const TURLER = {
   hediye:  { ad: '1+1 Hediye', alan: ['x', 'y'], vars: { x: 1, y: 1 }, kur: a => ({ satirlar: [`${a.x}+${a.y}`], kelime: 'HEDİYE', en: a.x == 1 && a.y == 1 ? 'Buy 1, get 1 free' : `Buy ${a.x}, get ${a.y} free` }) },
   al_ode:  { ad: 'X Al Y Öde', alan: ['x', 'y'], vars: { x: 2, y: 1 }, kur: a => ({ satirlar: [`${a.x} AL`, `${a.y} ÖDE`], en: `Buy ${a.x}, pay for ${a.y}` }) },
   al_iade: { ad: 'X Al Y İade', alan: ['x', 'y'], vars: { x: 2, y: 1 }, kur: a => ({ satirlar: [`${a.x} AL`, `${a.y} İADE`], en: `Buy ${a.x}, get ${a.y} refunded` }) },
+  money:   { ad: '%X Money İade', alan: ['yuzde'], vars: { yuzde: 25 }, kur: a => ({ satirlar: [`%${a.yuzde}`], kelime: 'MONEY İADE', en: `${a.yuzde}% back as Money` }) },
   ikinci:  { ad: '2. Üründe %X', alan: ['yuzde'], vars: { yuzde: 50 }, kur: a => ({ ust: '2. ÜRÜNDE', satirlar: [`%${a.yuzde}`], kelime: 'İNDİRİM', en: `${a.yuzde}% off the 2nd item` }) },
   yuzde:   { ad: '%X İndirim', alan: ['yuzde'], vars: { yuzde: 25 }, kur: a => ({ satirlar: [`%${a.yuzde}`], kelime: 'İNDİRİM', en: `${a.yuzde}% off` }) },
   carpili: { ad: 'Çarpılı fiyat', alan: ['eskiFiyat', 'fiyat', 'birim'], vars: {}, kur: a => ({ fiyat: true, en: 'Special price' }) },
@@ -277,7 +278,7 @@ export function kosulMetni(a) {
   } else if (b && s) zaman = ` ${gun(tarihOku(b))} ${AY_K[tarihOku(b).getMonth()]} tarihinde`;
   else if (b) zaman = ` ${gun(tarihOku(b))} ${AY_K[tarihOku(b).getMonth()]} tarihinden itibaren`;
   else if (s) zaman = ` ${gun(tarihOku(s))} ${AY_K[tarihOku(s).getMonth()]} tarihine kadar`;
-  const money = a.money ? ' Money kart ile' : '';
+  const money = a.money || a.tur === 'money' ? ' Money kart ile' : '';
   const yer = onlineMi(a)
     ? `Macro Online üzerinden${money} yapacağınız sanal market alışverişlerinizde`
     : `Macrocenter mağazalarında${money} yapacağınız alışverişlerinizde`;
@@ -782,6 +783,7 @@ export function hesap(a) {
     case 'ikinci': return f ? { raf: f, tane: f * (1 - p / 200), tl: f * p / 100 } : {};
     case 'hediye': return f ? { raf: f, tane: f * x / (x + y), tl: f * y } : {};
     case 'al_ode': return f && y < x ? { raf: f, tane: f * y / x, tl: f * (x - y) } : {};
+    case 'money': return f ? { raf: f, tane: f * (1 - p / 100), tl: f * p / 100 } : {};
     case 'al_iade': return f && y < x ? { raf: f, tane: f * (x - y) / x, tl: f * y } : {};
   }
   return {};
@@ -866,6 +868,7 @@ export const KOSUL_ONERI = {
   hediye: ['Kampanya aynı iki üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; düşük fiyatlı ürün hediyedir.'],
   al_ode: ['Kampanya aynı üründe geçerlidir.', 'Farklı ürünlerde geçerlidir; en düşük fiyatlı ürün ücretsizdir.'],
   al_iade: ['İade tutarı Money kartınıza yüklenir.', 'En düşük fiyatlı ürünün bedeli iade edilir.', 'Farklı ürünlerde geçerlidir.', 'Money kart ile yapılan alışverişlerde geçerlidir.'],
+  money: ['İade tutarı Money kartınıza yüklenir.', 'Money kart ile yapılan alışverişlerde geçerlidir.', 'Tüm çeşitlerde geçerlidir.'],
   ikinci: ['İndirim, düşük fiyatlı ürüne uygulanır.', 'Kampanya aynı üründe geçerlidir.', 'Farklı ürünlerde geçerlidir.'],
   yuzde: ['İndirim kasada uygulanır.', 'Tüm çeşitlerde geçerlidir.'],
   carpili: ['Kampanyalı fiyat kasada uygulanır.'],
@@ -875,8 +878,9 @@ function okSag(c, x, y, s, renk) { c.fillStyle = renk; c.beginPath(); c.moveTo(x
 /** İade nasıl çalışır: 3 adım, son adım kırmızı (Money kartına yüklenen kazanç) */
 function iadeAdimlari(S, x0, y0, w, hh, h) {
   const { c, a, u } = S, x = Math.max(2, Math.round(+a.x || 2)), y = Math.max(1, Math.round(+a.y || 1)), ara = 34 * u, cw = (w - 2 * ara) / 3;
-  const ad = [[`${x} ÜRÜN ALIN`, 'Kampanyalı ürünlerden'], ['MONEY KARTINIZI OKUTUN', 'Ödeme sırasında kasada'],
-    [h.raf ? `${tlYaz(h.tl)} ₺ İADE` : `${y} ÜRÜN BEDELİ İADE`, 'Money kartınıza yüklenir']];
+  const yuzdeli = a.tur === 'money', p = Math.round(+a.yuzde || 0);
+  const ad = [[yuzdeli ? 'ÜRÜNÜNÜZÜ ALIN' : `${x} ÜRÜN ALIN`, 'Kampanyalı ürünlerden'], ['MONEY KARTINIZI OKUTUN', 'Ödeme sırasında kasada'],
+    [h.raf ? `${tlYaz(h.tl)} ₺ İADE` : yuzdeli ? `%${p} İADE` : `${y} ÜRÜN BEDELİ İADE`, 'Money kartınıza yüklenir']];
   c.fillStyle = GRI; c.font = `600 ${14 * u}px ${HN}`; aralikli(c, 'İADE NASIL ALINIR', x0, y0 - 14 * u, 5 * u);
   ad.forEach(([bas, alt], i) => {
     const cx0 = x0 + i * (cw + ara), son = i === 2;
@@ -908,7 +912,7 @@ function kosulBandi(S, x0, y0, w, liste) {
 export let etiketKonum = {};
 // 10) ETİKET
 async function kEtiket(S0) {
-  const iade = S0.a.tur === 'al_iade', S = S0;
+  const iade = S0.a.tur === 'al_iade' || S0.a.tur === 'money', S = S0;
   const { c, a, v, W, H, u, m, cx } = S, K = {}, h = hesap(a), qr = !!a.qrGoster;
   const kosullar = (a.kosullar || []).map(t => (t || '').trim()).filter(Boolean).slice(0, 3);
   // 1. marka şeridi
@@ -988,6 +992,7 @@ async function kEtiket(S0) {
 }
 
 async function cizKampanya(a, canvas, olcek = 1) {
+  if (a.tur === 'money') a = { ...a, money: true }; // yeni tür: bütün konseptlerde Money'e özel
   if (a.tur === 'al_iade' && ['etiket', 'muhur', 'galeri', 'dergi'].includes(a.konsept)) a = { ...a, money: true }; // iade Money kartına yatar
   const [mmW, mmH] = BOYUT[a.boyut] || BOYUT.A4;
   const dpi = a.boyut === 'A3' ? 150 : DPI;

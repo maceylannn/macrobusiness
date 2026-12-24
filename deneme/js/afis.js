@@ -15,7 +15,7 @@ const sablonAnahtar = a => a.tur === 'poset' ? 'posetKonsept' : a.tur === 'qr' ?
 const sablonVars = a => a.tur === 'poset' ? 'duvar' : 'klasik'; // listede olmayan şablon (kaldırılmış doku) buna döner
 const sonAyar = a => a.tur === 'poset' ? 'sonPosetKonsept' : a.tur === 'qr' ? 'sonQrKonsept' : a.tur === 'duyuru' ? 'sonDuyuruKonsept' : 'sonKonsept';
 
-const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'poset', 'urun'];
+const TUR_SIRA = ['hediye', 'al_ode', 'al_iade', 'money', 'ikinci', 'yuzde', 'carpili', 'fiyat', 'ozel', 'qr', 'duyuru', 'poset', 'urun'];
 const TUR_AD = { ...Object.fromEntries(Object.entries(TURLER).map(([k, v]) => [k, v.ad])), urun: 'Ürün afişi', qr: 'QR · Tıkla Gel Al', duyuru: 'Duyuru', poset: 'Poşet kartı' };
 const DUYURU_VARS = () => ({ duyuruSablon: 'envanter', urun: 'Sevgili misafirlerimiz,', tarih: '', saat1: '', saat2: '', tarih2: '', neden: '', saatler: '', metin: '', metinElle: false, enOzel: '', imza: '', magaza: db().sablon?.magaza || 'Bornova Macrocenter', duyuruKonsept: db().ayar?.sonDuyuruKonsept || 'klasik', ingilizce: true, boyut: 'A4' });
 const DUYURU_IKON = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke-width:1.8"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
@@ -262,7 +262,7 @@ export function kampanyaAfisleri(c, maddeler) {
     const tur = m.tur && TURLER[m.tur] ? m.tur : 'ozel';
     const alan = { tur, urun: m.ad, bas: c.bas || '', bit: c.bit || '', kampanyaId: c.id, guncel: simdi - i };
     if (tur === 'fiyat' || tur === 'carpili') Object.assign(alan, { fiyat: m.fiyat ?? '', eskiFiyat: tur === 'carpili' ? m.eskiFiyat ?? '' : '', birim: m.birim === 'KG' ? 'KG' : '' });
-    if (tur === 'yuzde' || tur === 'ikinci') alan.yuzde = m.yuzde || 25;
+    if (['yuzde', 'money', 'ikinci'].includes(tur)) alan.yuzde = m.yuzde || 25;
     if (['hediye', 'al_ode', 'al_iade'].includes(tur)) Object.assign(alan, { x: m.x || 1, y: m.y || 1 });
     if (tur === 'ozel') Object.assign(alan, { vurgu: 'KAMPANYALI ÜRÜN', vurguAlt: '' });
     const var_ = d.afisler.find(a => a.kampanyaId === c.id && (a.urun || '').trim() === m.ad.trim());
@@ -373,12 +373,13 @@ function kosulHtml(a) {
     <div class="yatay" style="margin-top:10px;gap:8px"><label class="alan" style="flex:1"><span>Özel alt bilgi</span><input id="ksl-yeni" placeholder="ör. Kampanya aynı iki üründe geçerlidir." autocomplete="off" enterkeyhint="done"></label>
     <button type="button" class="btn ikincil" id="ksl-ekle" style="flex:none;align-self:stretch">Ekle</button></div>`;
 }
-const RAF_TURLERI = ['hediye', 'al_ode', 'al_iade', 'ikinci', 'yuzde'];
+const RAF_TURLERI = ['hediye', 'al_ode', 'al_iade', 'money', 'ikinci', 'yuzde'];
 function etiketKonseptHtml(a) {
   const otomatik = kartIcerik({ ...a, kartMetin: '' }, hesap(a));
   return `<div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Etiket</h2><span class="etiket">kırmızı etiket & alt bilgiler</span></div></div>
       ${RAF_TURLERI.includes(a.tur) ? `<div class="tam">${alanH(a, 'rafFiyat', 'Raf fiyatı ₺ (isteğe bağlı · tane fiyatını hesaplar)', 'ör. 89,90', 'sayi')}</div>` : ''}
       ${otomatik || (a.kartMetin || '').trim() ? `<div class="tam">${alanH(a, 'kartMetin', 'Kırmızı etiket (boşsa otomatik)', otomatik ? otomatik[1] : 'ör. 40+ ÇEŞİTTE GEÇERLİ')}</div>` : ''}
+      ${a.tur === 'money' ? '<p class="ipucu tam" style="margin:0">Money iade afişinde kırmızı etiket yerine üç adım çizilir: ürünleri alın › Money kartınızı okutun › iade Money kartınıza yüklenir. Raf fiyatı yazarsanız iade ₺ olarak da gösterilir.</p>' : ''}
       ${a.tur === 'al_iade' ? '<p class="ipucu tam" style="margin:0">İade afişinde kırmızı etiket yerine üç adım çizilir: ürünleri alın › Money kartınızı okutun › bedel Money kartınıza yüklenir. Money\'e özel şeridi kendiliğinden eklenir.</p>' : ''}
       <div class="tam" id="ksl-alan">${kosulHtml(a)}</div>`;
 }
@@ -479,7 +480,7 @@ function formHtml(a) {
   const turAlan = {
     x: alanH(a, 'x', a.tur === 'hediye' ? 'Al (ilk sayı)' : 'Al', '2', 'sayi'),
     y: alanH(a, 'y', a.tur === 'hediye' ? 'Hediye' : a.tur === 'al_iade' ? 'İade' : 'Öde', '1', 'sayi'),
-    yuzde: alanH(a, 'yuzde', 'İndirim %', '25', 'sayi'),
+    yuzde: alanH(a, 'yuzde', a.tur === 'money' ? 'Money iade %' : 'İndirim %', '25', 'sayi'),
     eskiFiyat: alanH(a, 'eskiFiyat', 'Eski fiyat ₺ (çizili)', '2.899,95', 'sayi'),
     fiyat: alanH(a, 'fiyat', 'Fiyat ₺', '2.599,95', 'sayi'),
     birim: alanH(a, 'birim', 'Birim', 'KG / AD (boş bırakılabilir)'),
@@ -508,7 +509,7 @@ function formHtml(a) {
       <div class="tam bolum" style="margin-top:14px"><div class="bolum-baslik"><h2>Etiketler</h2><span class="etiket">üstte görünür</span></div></div>
       <div class="tam">${secH(a, 'marka', 'Alt marka', MARKA)}</div>
       <div class="tam" id="etk-alan">${etiketHtml(a)}</div>
-      ${k ? '' : `${anahtarH('money', "Money'e özel", a.money, 'Kırmızı Money etiketi ve Money kart koşulu')}
+      ${k ? '' : `${a.tur === 'money' ? '' : anahtarH('money', "Money'e özel", a.money, 'Kırmızı Money etiketi ve Money kart koşulu')}
       <div class="tam bolum" style="margin-top:6px"><div class="bolum-baslik"><h2>Tarih & koşul</h2><span class="etiket">otomatik yazılır</span></div></div>
       ${alanH(a, 'bas', 'Başlangıç', '', 'tarih')}${alanH(a, 'bit', 'Bitiş', '', 'tarih')}
       <label class="alan tam"><span>Koşul metni (boş bırakılırsa otomatik yazılır)</span><textarea name="kosul" rows="3" placeholder="${esc(kosulMetni({ ...a, kosul: '' }))}">${esc(a.kosul)}</textarea></label>
@@ -655,7 +656,7 @@ function editor(a, ek) {
       const g = t => { if (!t) return ''; const d = new Date(t + 'T12:00'); return `${d.getDate()} ${AYK[d.getMonth()]}`; };
       const ar = c => c.bas && c.bit ? (c.bas.slice(0, 7) === c.bit.slice(0, 7) ? `${+c.bas.slice(8)} – ${g(c.bit)}` : `${g(c.bas)} – ${g(c.bit)}`) : g(c.bit || c.bas);
       const kl = db().kampanyalar.filter(c => kampanyaDurum(c) !== 'bitti').sort((x, y) => (x.bas || '').localeCompare(y.bas || ''));
-      const yeni = kl.flatMap(c => (c.maddeler || []).length ? c.maddeler.map(m => ({ ad: m.ad, tarih: ar(c), metin: maddeOzet(m) || '', money: /money/i.test(`${c.ad} ${m.ad}`) })) : [{ ad: c.ad, tarih: ar(c), metin: '', money: /money/i.test(c.ad || '') }]).filter(x => x.ad);
+      const yeni = kl.flatMap(c => (c.maddeler || []).length ? c.maddeler.map(m => ({ ad: m.ad, tarih: ar(c), metin: maddeOzet(m) || '', money: m.tur === 'money' || /money/i.test(`${c.ad} ${m.ad}`) })) : [{ ad: c.ad, tarih: ar(c), metin: '', money: /money/i.test(c.ad || '') }]).filter(x => x.ad);
       if (!yeni.length) { bildir('Aktif ya da yaklaşan kampanya yok'); return; }
       oku(); a.satirlar = yeni; yeniden(); bildir(`${yeni.length} kampanya eklendi · istemediğinizi silin`);
     };
