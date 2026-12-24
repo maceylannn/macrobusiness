@@ -210,14 +210,14 @@ function yerImiKutu() {
   const pc = masaustu();
   const kur = `<ol>
       <li>Yer imleri çubuğunu açın: Chrome ve Edge'de <b>Ctrl+Shift+B</b> (Mac'te <b>⌘⇧B</b>), Safari'de <b>⌘⇧B</b>.</li>
-      <li>Şu siyah düğmeyi fareyle tutup çubuğa <b>sürükleyin</b>: <a class="vt-yerimi-btn" href="${esc(YER_IMI)}">MB Ürün Al</a></li>
-      <li>macrocenter.com.tr'de kampanya sayfasını açıp çubuktaki <b>MB Ürün Al</b>'a tıklayın, sonra <b>Kopyala</b>'ya basın.</li>
+      <li>Şu siyah düğmeyi fareyle tutup çubuğa <b>sürükleyin</b>: <a class="vt-yerimi-btn" href="${esc(YER_IMI)}">MB Ürün Al 3</a></li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açıp çubuktaki <b>MB Ürün Al 3</b>'a tıklayın, sonra <b>Kopyala</b>'ya basın.</li>
       <li>Bu sayfaya dönüp <b>${TUS}</b> yapın. Ürünler kendiliğinden gelir.</li>
     </ol>
     <p class="ipucu">Sürüklenmiyorsa: <b>Kodu kopyala</b>'ya basın, yeni bir yer imi oluşturup adres kısmına yapıştırın.</p>`;
   const tel = `<ol>
-      <li>Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
-      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
+      <li>Safari'de herhangi bir sayfayı yer imlerine ekleyin, adını <b>MB Ürün Al 3</b> yapın, adresini silip <b>Kodu kopyala</b> ile aldığınız metni yapıştırın.</li>
+      <li>macrocenter.com.tr'de kampanya sayfasını açın, yer imlerinden <b>MB Ürün Al 3</b>'a dokunun, <b>Kopyala</b>'ya basın.</li>
       <li>Buraya dönün: afiş › <b>Panodan al</b>.</li>
     </ol>`;
   return `<details class="vt-yerimi" ${(pc && !acik?.urunler.length) || /yer iminiz eski/.test(uyari) ? 'open' : ''}><summary><b>Yer imi aracı</b> · ürünleri siteden almak için (bir kez kurulur)</summary>
@@ -516,10 +516,10 @@ async function iceAl(t) {
   const ayniListe = !eskiArac && !n && !tamam && !(yeniDuzen && eski.size) && !!v.u?.length;
   if (ayniListe) uyari = `<b>Aynı liste yeniden geldi: ${v.u.length} ürünün hepsi zaten bu afişte.</b> ` + (v.s >= 3 && !duzen
     ? "Sitede sıralama ya da filtre seçili görünmüyordu. Telefonda sıralamayı seçtikten sonra <b>Ürünleri Gör</b>'e basın, ürünlerin sırası değişince <b>MB Ürün Al</b>'ı çalıştırıp <b>Kopyala</b>'ya yeniden basın."
-    : !(v.s >= 3) ? 'Sıralama ve filtre için yer iminizi yenileyin: eski <b>MB Ürün Al</b> yer imini silip hemen aşağıdan yenisini kurun (yer iminiz eski).'
+    : !(v.s >= 3) ? 'Sıralama ve filtre için yer iminizi yenileyin: eski <b>MB Ürün Al</b> yer imini silip hemen aşağıdan <b>MB Ürün Al 3</b> yer imini kurun (yer iminiz eski).'
     : "Sitede sıralamayı ya da filtreyi değiştirip <b>MB Ürün Al</b> › <b>Kopyala</b> adımlarını yineleyin; yeni liste gelince afiş yenilenir.");
   if (eskiArac)
-    uyari = (uyari ? uyari + '<br>' : '') + '<b>Sitedeki sıralama ve filtre alınamadı, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imini silin, hemen aşağıdan yenisini kurup yeniden deneyin.';
+    uyari = (uyari ? uyari + '<br>' : '') + '<b>Sitedeki sıralama ve filtre alınamadı, çünkü yer iminiz eski.</b> Eski <b>MB Ürün Al</b> yer imlerinin hepsini silin, hemen aşağıdan <b>MB Ürün Al 3</b> yer imini kurun. Doğru araçta siyah kutuda <b>Sıra: …</b> yazar.';
   // "İthal" başlığı: ürünlerin çoğu ithalse ve başlıkta yoksa öner
   if (a.urunler.length && a.urunler.filter(u => u.ithal).length / a.urunler.length >= .6 && a.baslikOneri && !/ithal/i.test(a.baslikOneri)) {
     const son = a.baslikOneri.split(' ').pop(); a.baslikOneri2 = 'İthal ' + kucuk(son);
