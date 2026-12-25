@@ -1244,6 +1244,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .sk-bilgi{font-size:15px;margin:10px 0;overflow-wrap:anywhere}.sk-bilgi small{color:var(--gri);font-size:13px}
 .sk-form{display:flex;gap:8px}.sk-form input{flex:1;min-width:0;height:48px;border:1px solid var(--siyah);padding:0 12px;font-size:17px;border-radius:0}
 .sk-ilerle{height:4px;background:var(--cizgi);margin-top:16px}.sk-ilerle i{display:block;height:100%;width:0;background:var(--siyah);transition:width .2s}
+.sk-kural{border:1px solid var(--siyah);padding:16px;margin-bottom:12px}.sk-kural p{margin:4px 0 0;font-size:14px;color:var(--gri,#505050)}
 .sk-sonuc{list-style:none;padding:0;margin:14px 0}.sk-sonuc li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--cizgi);font-size:15px}
 .sk-sonuc .risk,.sk-hata{color:var(--kirmizi)}
 .sk-gecmis{margin-top:20px;font-size:14px;color:var(--gri)}.sk-gecmis summary{padding:10px 0;cursor:pointer}
