@@ -1,5 +1,5 @@
 // Veri deposu: tüm veriler yalnızca bu cihazda (localStorage) tutulur.
-import { id } from './util.js';
+import { id, bildir } from './util.js';
 
 const ANAHTAR = 'macrobusiness.v1';
 
@@ -58,7 +58,8 @@ function varsayilan() {
 
 let veri;
 export function yukle() {
-  try { veri = JSON.parse(localStorage.getItem(ANAHTAR)); } catch { veri = null; }
+  const ham = localStorage.getItem(ANAHTAR);
+  try { veri = JSON.parse(ham); } catch { veri = null; try { localStorage.setItem(ANAHTAR + '.bozuk', ham); } catch {} } // okunamayan kayıt silinmez, ayrı saklanır
   if (!veri || !veri.sablon) veri = varsayilan();
   // eksik alanları tamamla (yeni sürümler için)
   const v = varsayilan();
@@ -78,7 +79,7 @@ export const db = () => veri;
 let zaman;
 export function kaydet(hemen = false) {
   clearTimeout(zaman);
-  const yaz = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(veri)); } catch (e) { console.error(e); } };
+  const yaz = () => { try { localStorage.setItem(ANAHTAR, JSON.stringify(veri)); } catch (e) { console.error(e); bildir('Telefonda yer kalmadı · son değişiklik kaydedilemedi'); } };
   if (hemen) yaz(); else zaman = setTimeout(yaz, 250);
 }
 window.addEventListener('pagehide', () => kaydet(true));
@@ -87,23 +88,29 @@ document.addEventListener('visibilitychange', () => document.hidden && kaydet(tr
 /** Yedeği paylaşır ve zamanını kaydeder (haftalık hatırlatma için) */
 export async function yedekPaylas() {
   const { dosyaPaylas, bugun } = await import('./util.js');
-  (veri.ayar ??= {}).sonYedek = Date.now(); kaydet(true);
-  return dosyaPaylas(yedekAl(), `MacroBusiness_yedek_${bugun()}.json`);
+  const oldu = await dosyaPaylas(yedekAl(), `MacroBusiness_yedek_${bugun()}.json`);
+  if (oldu) { (veri.ayar ??= {}).sonYedek = Date.now(); kaydet(true); } // vazgeçilirse yedek alınmış sayılmaz
+  return oldu;
 }
 /** Son yedekten bu yana geçen gün (hiç alınmadıysa ilk kullanımdan beri); veri azsa null */
 export function yedekGun() {
   const v = veri; if (!v) return null;
   const doluluk = Object.keys(v.raporlar || {}).length + v.notlar.length + v.kampanyalar.length + v.afisler.length;
   if (doluluk < 3) return null;
-  const son = v.ayar?.sonYedek || (v.ayar.ilkKullanim ??= Date.now());
+  const son = v.ayar?.sonYedek || ((v.ayar ??= {}).ilkKullanim ??= Date.now());
   return Math.floor((Date.now() - son) / 864e5);
 }
+// Ayrı saklanan ürünlü afişler de yedeğe girer (görselleri telefonda kalır). Rehber bilerek girmez: kişi bilgisi dosyayla dolaşmasın.
+const EK_ANAHTAR = ['macrobusiness.vitrin', 'macrobusiness.vitrin.tasarim'];
 export function yedekAl() {
-  return new Blob([JSON.stringify(veri, null, 2)], { type: 'application/json' });
+  const ek = Object.fromEntries(EK_ANAHTAR.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));
+  return new Blob([JSON.stringify({ ...veri, ek }, null, 2)], { type: 'application/json' });
 }
 export function yedekYukle(metin) {
   const d = JSON.parse(metin);
   if (!d || !d.sablon) throw new Error('Geçersiz yedek dosyası');
+  const ek = d.ek || {}; delete d.ek;
+  for (const k of EK_ANAHTAR) if (typeof ek[k] === 'string') localStorage.setItem(k, ek[k]);
   veri = d; kaydet(true); yukle();
 }
 export function sifirla() { localStorage.removeItem(ANAHTAR); yukle(); kaydet(true); }

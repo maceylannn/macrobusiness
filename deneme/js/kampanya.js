@@ -39,7 +39,7 @@ export function goster(g) {
   $('#k-foto', g).onclick = () => window.MB.git('tara');
   $('#k-metin', g).onclick = () => metindenKampanya(yenile);
 }
-function yenile() { window.MB.git('kampanya'); }
+function yenile() { window.MB.yenile('kampanya'); }
 
 const sec = (ad, deger, secenekler) => `<select name="${ad}">${secenekler.map(([v, t]) => `<option value="${v}" ${v === deger ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
 const anahtar = (ad, baslik, acik, aciklama = '') => `<label class="anahtar"><span>${baslik}${aciklama ? `<small>${aciklama}</small>` : ''}</span><input type="checkbox" name="${ad}" ${acik ? 'checked' : ''}></label>`;
@@ -50,7 +50,7 @@ export function kampanyaDuzenle(c, bitince) {
   c = c ? { ...c, urunler: (c.urunler || []).map(u => ({ ...u })) } : { id: id(), ad: '', bas: bugun(), bit: '', birimFiyat: '', etki: true, metrik: 'yok', adetKaynak: 'satis', birim: 'AD', stokTakip: true, urunler: [], not: '', notGoster: false, saat: '09:00' };
   if (c.adetKaynak === 'elle') c.adetKaynak = 'satis';
   altSayfa({
-    baslik: yeni ? 'Yeni Kampanya' : 'Kampanya',
+    baslik: yeni ? 'Yeni Kampanya' : 'Kampanya', koru: true,
     govde: `<form id="kf" autocomplete="off">
       ${!yeni && ciroYetkisi() ? `<button type="button" class="btn ${kampanyaDurum(c) === 'bitti' ? '' : 'ikincil'} blok karne-btn" id="kf-karne">${IKON.grafik || IKON.pdf} Kampanya karnesi${kampanyaDurum(c) === 'bitti' ? '' : ' · şimdiye kadar'}</button>` : ''}
       <label class="alan"><span>Kampanya adı</span><input name="ad" value="${esc(c.ad)}" placeholder="ör. Caffarel Çikolata %20" required></label>

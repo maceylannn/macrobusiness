@@ -63,16 +63,22 @@ export function bildir(m) {
 
 /* ---------- Alt sayfa ---------- */
 let kapanisCb = null;
-export function altSayfa({ baslik, govde, alt = '', kapaninca = null, sagUst = '' }) {
+export function altSayfa({ baslik, govde, alt = '', kapaninca = null, sagUst = '', koru = false }) {
   const s = $('#sayfa-alt'), p = $('#perde');
+  document.dispatchEvent(new Event('mb-sayfa')); // açık ses kaydı varsa kapansın
   s.innerHTML = `<div class="tutamac"></div>
     <div class="sa-bas"><h3>${esc(baslik)}</h3><div class="yatay" style="flex:none;gap:4px">${sagUst}<button class="ikon-btn" data-kapat aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
     <div class="sa-govde">${govde}</div>${alt ? `<div class="sa-alt">${alt}</div>` : ''}`;
   kapanisCb = kapaninca;
-  requestAnimationFrame(() => { s.classList.add('acik'); p.classList.add('acik'); });
-  $('[data-kapat]', s).onclick = altKapat;
-  p.onclick = altKapat;
-  surukleKapat(s);
+  // koru: kaydedilmemiş yazı varken yanlışlıkla kapanmasın
+  let kirli = false;
+  if (koru) { const g = $('.sa-govde', s); g.addEventListener('input', () => { kirli = true; }); g.addEventListener('change', () => { kirli = true; }); }
+  const elleKapat = () => { if (kirli && !onay('Kaydedilmemiş değişiklik var. Yine de kapatılsın mı?')) return false; altKapat(); return true; };
+  // Kare beklenmez: telefon yavaşladığında (ör. mikrofon açılırken) kapatma dokunuşu boşa gidip pencere açık kalıyordu
+  void s.offsetWidth; s.classList.add('acik'); p.classList.add('acik');
+  $('[data-kapat]', s).onclick = elleKapat;
+  p.onclick = elleKapat;
+  surukleKapat(s, elleKapat);
   return s;
 }
 export function altKapat() {
@@ -80,16 +86,18 @@ export function altKapat() {
   if (!s.classList.contains('acik')) return;
   s.classList.remove('acik'); $('#perde').classList.remove('acik');
   s.style.transform = '';
+  if (s.contains(document.activeElement)) document.activeElement.blur(); // klavye açık kalmasın
+  document.dispatchEvent(new Event('mb-sayfa'));
   const cb = kapanisCb; kapanisCb = null;
   if (cb) cb();
 }
-function surukleKapat(s) {
+function surukleKapat(s, kapat) {
   const t = $('.tutamac', s), b = $('.sa-bas', s);
   let y0 = null, dy = 0;
   const bas = e => { y0 = e.touches[0].clientY; dy = 0; s.style.transition = 'none'; };
   const hareket = e => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); s.style.transform = `translateY(${dy}px)`; };
-  const bit = () => { if (y0 === null) return; s.style.transition = ''; y0 = null; if (dy > 110) altKapat(); else s.style.transform = ''; };
-  [t, b].forEach(el => { el.addEventListener('touchstart', bas, { passive: true }); el.addEventListener('touchmove', hareket, { passive: true }); el.addEventListener('touchend', bit); });
+  const bit = () => { if (y0 === null) return; s.style.transition = ''; y0 = null; if (!(dy > 110 && kapat())) s.style.transform = ''; };
+  [t, b].forEach(el => { el.addEventListener('touchstart', bas, { passive: true }); el.addEventListener('touchmove', hareket, { passive: true }); el.addEventListener('touchend', bit); el.addEventListener('touchcancel', () => { dy = 0; bit(); }); });
 }
 
 /** Sabit alt eylem barını animasyonlu görünümün dışına (body'ye) taşır */
@@ -111,16 +119,18 @@ export function sayiBicimle(e) {
 export function onay(mesaj) { return window.confirm(mesaj); }
 
 /* ---------- Dosya paylaş / indir ---------- */
+/** true: paylaşıldı ya da indirildi · false: kullanıcı vazgeçti */
 export async function dosyaPaylas(blob, ad, baslik = ad, dogrudan = false) {
   const dosya = new File([blob], ad, { type: blob.type });
   if (!dogrudan && navigator.canShare && navigator.canShare({ files: [dosya] })) {
-    try { await navigator.share({ files: [dosya], title: baslik }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [dosya], title: baslik }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = ad; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
 }
 export async function kopyala(t) {
   try { await navigator.clipboard.writeText(t); }

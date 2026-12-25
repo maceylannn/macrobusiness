@@ -89,6 +89,7 @@ export function kurulumRehberi(sonra) {
   };
   $('#ks-tamam').onclick = () => {
     adKaydet(); db().ayar.kestirmeKuruldu2 = true; kaydet(true); bildir('Hatırlatıcı köprüsü hazır');
-    if (sonra) sonra(); else document.querySelector('[data-kapat]')?.click();
+    document.querySelector('[data-kapat]')?.click();
+    if (sonra) setTimeout(sonra, 300);
   };
 }

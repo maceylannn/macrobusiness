@@ -13,7 +13,7 @@ const ALAN_AD = { fiyat: 'Fiyat ₺', eskiFiyat: 'Eski fiyat ₺', yuzde: '%', x
 export function metindenKampanya(bitince) {
   let k = { ad: '', bas: '', bit: '', maddeler: [] };
   altSayfa({
-    baslik: 'Metinden kampanya',
+    baslik: 'Metinden kampanya', koru: true,
     govde: `
       <div class="tara-rehber">
         <div class="tara-simge">${TARA_IKON}</div>

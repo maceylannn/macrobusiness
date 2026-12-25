@@ -104,7 +104,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-l
 /* Alt sayfa (sheet) */
 .perde{position:fixed;inset:0;background:rgba(15,15,15,.42);opacity:0;pointer-events:none;transition:opacity .35s;z-index:40}
 .perde.acik{opacity:1;pointer-events:auto}
-.sayfa-alt{position:fixed;left:0;right:0;bottom:0;max-height:92%;max-width:720px;margin:0 auto;background:var(--beyaz);z-index:41;transform:translateY(105%);transition:transform .45s var(--egri);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.sayfa-alt{position:fixed;left:0;right:0;bottom:var(--kb,0px);max-height:calc(var(--gorunen,100%)*.92);max-width:720px;margin:0 auto;background:var(--beyaz);z-index:41;transform:translateY(105%);transition:transform .45s var(--egri);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 .sayfa-alt.acik{transform:none}
 .sayfa-alt .tutamac{width:38px;height:4px;border-radius:2px;background:var(--acik);margin:9px auto 0;flex:none}
 .sayfa-alt .sa-bas{display:flex;align-items:center;justify-content:space-between;padding:10px 18px 12px;border-bottom:1px solid var(--cizgi);flex:none}
@@ -1083,8 +1083,7 @@ body.cam-aktif .rozet-sayi{z-index:23;position:absolute}
 .ge-baslik span{display:block;white-space:nowrap}
 .giris-ekran .damla-sahne{z-index:0}
 .giris-ekran .ge-ic{position:relative;z-index:1}
-.giris-ekran.gl-aktif{background:transparent}
-.giris-ekran.gl-aktif .ge-baslik [data-ciz]{color:transparent}
+.giris-ekran.gl-aktif .ge-baslik [data-ciz]{color:transparent;transition:color 0s .6s}
 .giris-ekran .damla-sahne{opacity:0;transition:opacity .6s ease}
 .giris-ekran.gl-aktif .damla-sahne{opacity:1}
 .ge-selam{display:flex;align-items:center;gap:10px;margin:16px 0 2px;font-size:10.5px;font-weight:600;letter-spacing:2.2px;text-transform:uppercase;color:var(--gri)}

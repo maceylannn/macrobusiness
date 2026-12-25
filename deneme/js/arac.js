@@ -117,6 +117,7 @@ export function aracKutusu() {
     if (bas.hareket) c.style.top = Math.min(80, Math.max(14, (bas.top + dy) / innerHeight * 100)) + '%';
   });
   c.addEventListener('pointerup', () => { if (!bas) return; if (bas.hareket) yaz(KONUM, parseFloat(c.style.top)); else ac(); bas = null; });
+  c.addEventListener('pointercancel', () => { bas = null; });
   p.onclick = kapat; $('#ac-kapat', d).onclick = kapat;
   // sağa kaydırarak kapat
   let sx = null;

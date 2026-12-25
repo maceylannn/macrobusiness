@@ -203,9 +203,9 @@ export function goster(g) {
   $('#c-wa').onclick = () => gonderKontrol(() => whatsapp(mesajUret(rapor, s, db().kampanyalar), true));
   $('#c-yedek', g)?.addEventListener('click', async e => {
     if (e.target.closest('[data-ertele]')) { (db().ayar ??= {}).yedekErtele = Date.now(); kaydet(); e.currentTarget.remove(); bildir('3 gün sonra tekrar hatırlatılır'); return; }
-    await yedekPaylas(); $('#c-yedek')?.remove();
+    if (await yedekPaylas()) $('#c-yedek')?.remove();
   });
-  hesaplariGuncelle();
+  hesaplariGuncelle(); window.MB?.bilgi?.();
 }
 
 function temizle(g) { const y = g.cloneNode(false); g.replaceWith(y); return y; }
@@ -439,7 +439,7 @@ function gecmis() {
   $$('[data-sil]').forEach(b => b.onclick = () => {
     if (!onay(tarihYazi(b.dataset.sil) + ' raporu silinsin mi?')) return;
     delete d.raporlar[b.dataset.sil]; kaydet(); b.closest('.kart').remove(); bildir('Rapor silindi');
-    if (b.dataset.sil === tarih) { rapor = yeniRapor(tarih); }
+    if (b.dataset.sil === tarih) goster(temizle($('#gorunum'))); // ekranda silinen günün rakamları kalmasın
   });
 }
 
