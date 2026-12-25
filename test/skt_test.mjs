@@ -1,6 +1,6 @@
 // SKT sohbet okuma testi (mesajlar uydurmadır). Çalıştır: node test/skt_test.mjs
-import { tarihBul, mesajlar, eslestir } from '../js/skt_oku.js';
 import assert from 'node:assert/strict';
+const { tarihBul, tarihOku, mesajlar, eslestir } = await import(process.argv[2] || '../deneme/js/skt_oku.js');
 const kasim = +new Date(2026, 10, 20, 10), aralik = +new Date(2026, 11, 23, 10), ocak = +new Date(2027, 0, 4, 10);
 const T = [
   ['2 aralık', kasim, '2026-12-02'], ['2 Aralık', kasim, '2026-12-02'], ['2 ARALIK', kasim, '2026-12-02'], ['2 ARALIK 2026', kasim, '2026-12-02'], ['2aralık', kasim, '2026-12-02'], ['2 aralik', kasim, '2026-12-02'], ['2 ara', kasim, '2026-12-02'],
@@ -14,7 +14,23 @@ const T = [
   ['3 market', kasim, ''], ['2 marka', kasim, ''], ['3 kasap', kasim, ''], ['2 araba', kasim, ''], ['4 temiz', kasim, ''], ['2 kaşık', kasim, ''], ['Süt 3, 02.12', kasim, '2026-12-02'], ['10\n12', kasim, ''], ['02.12\n05.01', kasim, '2026-12-02 2027-01-05'],
   ['2026-12-02', kasim, '2026-12-02'], ['2026/12/02', kasim, '2026-12-02'], ['02.12.26-05.01.27', kasim, '2026-12-02 2027-01-05'], ['2 aralk', kasim, '2026-12-02'], ['2 arlık', kasim, '2026-12-02'], ['15 şubt', aralik, '2027-02-15'], ['5 ocka', aralik, '2027-01-05'], ['2 aralığa', kasim, '2026-12-02'], ['SKT 02 12 26', kasim, '2026-12-02'], ['stt 05.01.2027', kasim, '2027-01-05'], ['2 aralikta', kasim, '2026-12-02'], ['ocak ayının 5i', aralik, '2027-01-05'], ['5.ocak', aralik, '2027-01-05'],
 ];
+const eylul = +new Date(2026, 8, 15, 10);
+// v51: ay numarası, tek başına ay, yıl akla yatkınlığı
+T.push(
+  ...['10. ay', '10.ay', '10 ay', '10ay', '10.Ay', '10. AY', "10'uncu ay", '10uncu ay', '10.uncu ay', '10 uncu ay', '10. ayda', "10. ay'da", '10. ayın sonu', '10. ay sonu', 'onuncu ay', 'Onuncu Ay', 'on ay', 'skt 10. ay', 'SKT: 10', 'skt 10', 'son kullanma 10. ay', '10. ay 3 adet', '3 adet 10. ay', 'Süt 10.ay', '10', 'ayı 10', 'ay: 10', '10. ay 2026', '10. ay 26', '10 / 2026', 'EKİM', 'oct 2026', '1o. ay'].map(y => [y, eylul, '2026-10']),
+  ...['01', '01.', ' 01 ', 'O1', '0️⃣1️⃣', '1. ay', '1.ay', '01 ay', '01. ay', 'birinci ay', '1. aya', 'skt 01', 'SKT 1', 's.k.t 01', 'STT: 01', 'son tüketim tarihi 01', 'süt 01', 'Peynir 01', '01 27', '0127', '01/27', '01.2027', '01 2027', '012027', '2027/01', '2027-01', 'ocak ayı', 'ocka', 'Oca', 'jan 27', 'gelecek ay', 'gelecek ay bitiyor', 'önümüzdeki ay skt'].map(y => [y, aralik, '2027-01']),
+  ['11. ay', eylul, '2026-11'], ['on birinci ay', eylul, '2026-11'], ['onbirinci ay', eylul, '2026-11'], ['on ikinci ay', eylul, '2026-12'], ['12. ay', aralik, '2026-12'], ['12', aralik, '2026-12'], ['02', aralik, '2027-02'], ['2. ay', aralik, '2027-02'], ['ikinci ay', aralik, '2027-02'], ['03', aralik, '2027-03'], ['09', aralik, '2027-09'], ['12', ocak, ''], ['12. ay', ocak, '2026-12'], ['10. ay', aralik, '2026-10'], ['6. ay', aralik, '2027-06'],
+  ["10. ayın 5'i", eylul, '2026-10-05'], ['10. ayın 15inde', eylul, '2026-10-15'], ['onuncu ayın 5i', eylul, '2026-10-05'], ['1. ayın 20si', aralik, '2027-01-20'], ['10-11. ay', eylul, '2026-10 2026-11'], ['10. ve 11. ay', eylul, '2026-10 2026-11'], ['1. ay, 2. ay', aralik, '2027-01 2027-02'], ['on beş ocak', aralik, '2027-01-15'], ['iki ocak', aralik, '2027-01-02'],
+  ['3 ay var', aralik, ''], ['2 ay kaldı', aralik, ''], ['1 ay sonra', aralik, ''], ['3 aylık', aralik, ''], ['son 3 ay', aralik, ''], ['bir ay', aralik, ''], ['5 gün kaldı', aralik, ''], ['6 ay ömrü var', aralik, ''], ['2 ayı var', aralik, ''],
+  ['5', aralik, ''], ['1', aralik, ''], ['15', aralik, ''], ['10', aralik, ''], ['00', aralik, ''], ['raf 03', aralik, ''], ['reyon 02', aralik, ''], ['kasa 01', aralik, ''], ['01 adet', aralik, ''], ['saat 10.30', aralik, ''], ['10.30', aralik, ''], ['saat 02', aralik, ''], ['ara', aralik, ''], ['bu ay çok yoğun', aralik, ''], ['3 insan', aralik, ''], ['%10', aralik, ''], ['₺12.10', aralik, ''], ['bugün geldi', aralik, ''], ['ayran 3', aralik, ''], ['ayna 5', aralik, ''],
+  ['bu ay bitiyor', aralik, '2026-12'], ['bugün bitiyor', aralik, '2026-12-23'], ['yarın son gün', aralik, '2026-12-24'],
+  ['02..12', kasim, '2026-12-02'], ['02_12', kasim, '2026-12-02'], ['02*12', kasim, '2026-12-02'], ['5 1 27', aralik, '2027-01-05'], ['15 JAN 27', aralik, '2027-01-15'], ['DEC 2026', kasim, '2026-12'], ['ara 26', kasim, '2026-12'], ['12/25/26', kasim, '2026-12-25'], ['31.11', kasim, ''],
+  ['05.01.26', aralik, ''], ['ocak 2026', aralik, ''], ['01.10.25 02.12.26', kasim, '2026-12-02'],
+);
 let bozuk = 0;
+const IP = [['05.01.26', aralik, '2027-01-05'], ['ocak 2026', aralik, '2027-01'], ['2 ay kaldı', aralik, '2027-02'], ['5 gün kaldı', aralik, '2026-12-28'], ['1', aralik, '2027-01'], ['31.11', kasim, '2026-11'], ['15', aralik, '2027-01-15'], ["ayın 15'i", aralik, '2027-01-15'], ['günaydın', aralik, null]];
+for (const [y, t, b] of IP) { const s = tarihOku(y, t).ipucu; if (s !== b) { bozuk++; console.log(`✗ ipucu "${y}" → "${s}" (beklenen "${b}")`); } }
+for (const [y, b] of [['1', '2027-01'], ['10', '2026-10'], ['05.01.26', '2026-01-05'], ['01.2027', '2027-01'], ['10. ay', '2026-10']]) { const s = tarihBul(y, aralik, { elle: true }).join(' '); if (s !== b) { bozuk++; console.log(`✗ elle "${y}" → "${s}" (beklenen "${b}")`); } }
 for (const [y, t, b] of T) { const s = tarihBul(y, t).join(' '); if (s !== b) { bozuk++; console.log(`✗ "${y}" → "${s}" (beklenen "${b}")`); } }
 const ios = `[20.11.2026 09:00:00] SKT Grubu: \u200eMesajlar uçtan uca şifrelidir.
 \u200e[20.11.2026 09:35:39] Ayşe: 2 aralık \u200e<eklenen: 00000002-PHOTO-2026-11-20-09-35-39.jpg>
@@ -51,4 +67,13 @@ const z = eslestir(mesajlar(`[7.12.2026 18:00:00] Ali: \u200egörüntü dahil ed
 [7.12.2026 18:05:00] Ali: \u200e<00000002-PHOTO-2026-12-07-18-05-00.jpg eklendi>
 [7.12.2026 18:06:00] Veli: 0601 yazıyor`));
 assert.equal(z.say.eksik, 1); assert.equal(z.kayit[0].kaynak, 'yok'); assert.equal(z.kayit[0].ipucu, '2027-01-06');
+// Ayrı mesaj: "10. ay" ve "01" fotoğrafa bağlanır, tek başına "11" adet de olabileceği için ipucu kalır; fotoğrafın kendi yazısındaysa aydır
+const w = eslestir(mesajlar(`[15.9.2026 18:00:00] Ali: \u200e<00000001-PHOTO-2026-09-15-18-00-00.jpg eklendi>
+[15.9.2026 18:00:20] Ali: 10.ay
+[15.9.2026 19:00:00] Ali: \u200e<00000002-PHOTO-2026-09-15-19-00-00.jpg eklendi>
+[15.9.2026 19:00:20] Ali: 11
+[15.9.2026 20:00:00] Ali: 11 \u200e<00000003-PHOTO-2026-09-15-20-00-00.jpg eklendi>
+[15.9.2026 21:00:00] Ali: \u200e<00000004-PHOTO-2026-09-15-21-00-00.jpg eklendi>
+[15.9.2026 21:00:20] Ali: 01`)).kayit;
+assert.deepEqual(w.map(k => `${k.skt.join()}:${k.kaynak}:${k.ipucu || ''}`), ['2026-10:mesaj:', ':yok:2026-11', '2026-11:yazi:', '2027-01:mesaj:']); assert.equal(w[2].tahmin, true);
 assert.equal(bozuk, 0); console.log(`✓ SKT okuma doğru (${T.length} yazım)`);
