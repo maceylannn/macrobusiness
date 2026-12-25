@@ -205,15 +205,28 @@ function profil(d, kid, sonra) {
 function veriEkrani(ic, d, g) {
   ic.innerHTML = `
     <p class="ipucu" style="margin-top:0">Liste <b>yalnızca bu telefonda</b> saklanır; yedeğe ve internete gitmez.</p>
-    <label class="alan"><span>Kişileri yapıştır · her satır bir kişi</span><textarea id="rh-met" rows="8" placeholder="Ad Soyad | Unvan | Birim | Bölge | Yöneticisi | e-posta | ek kelimeler"></textarea></label>
+    <label class="btn blok" style="position:relative;margin-bottom:14px">Dosyadan yükle<input type="file" id="rh-dosya" accept=".txt,.csv,.tsv,text/plain,text/csv" aria-label="Kişi listesi dosyası seç" style="position:absolute;inset:0;width:100%;opacity:0"></label>
+    <label class="alan"><span>Ya da yapıştır · her satır bir kişi</span><textarea id="rh-met" rows="8" placeholder="Ad Soyad | Unvan | Birim | Bölge | Yöneticisi | e-posta | ek kelimeler"></textarea></label>
     <p class="ipucu">Sıra: <b>Ad Soyad | Unvan | Birim | Bölge | Yöneticisinin adı | e-posta | ek anahtar kelimeler</b>. Excel'den kopyalanan sekmeli satırlar da olur. Aynı ad tekrar gelirse güncellenir.</p>
-    <div class="yatay" style="margin-top:10px;gap:8px"><button class="btn" id="rh-al" style="flex:1">İçe al</button></div>
+    <div class="yatay" style="margin-top:10px;gap:8px"><button class="btn ikincil" id="rh-al" style="flex:1">Yazılanı içe al</button></div>
     <div class="yatay" style="margin-top:8px;gap:8px">
       <button class="btn ikincil" id="rh-ver" style="flex:1">Dışa aktar</button>
       <button class="btn ikincil" id="rh-orn" style="flex:1">Örnek veri</button>
       <button class="btn tehlike" id="rh-temizle" style="flex:1">Temizle</button></div>
     <p class="ipucu">${d.kisiler.length} kişi kayıtlı.</p>`;
-  $('#rh-al', ic).onclick = () => { const t = $('#rh-met', ic).value; if (!t.trim()) return; if (d.kisiler.some(k => /örnek/i.test(k.ad))) d.kisiler = d.kisiler.filter(k => !/örnek/i.test(k.ad)); const r = metindenAl(t, d); yaz(d); bildir(`${r.yeni} yeni · ${r.guncel} güncellendi`); sekme = 'agac'; goster(g); };
+  const al = t => {
+    if (!t.trim()) { bildir('Önce listeyi yapıştırın ya da dosya seçin'); return; }
+    // Yanlış metin (panodaki başka bir yazı) kişi diye kaydedilmesin
+    if (!t.split(/\r?\n/).some(s => s.split(/[|\t;]/).length > 1)) { bildir('Bu bir kişi listesi değil · bilgiler | ile ayrılmalı'); return; }
+    if (d.kisiler.some(k => /örnek/i.test(k.ad))) d.kisiler = d.kisiler.filter(k => !/örnek/i.test(k.ad)); const r = metindenAl(t, d);
+    try { yaz(d); } catch { bildir('Telefonda yer kalmadı · liste kaydedilemedi'); goster(g); return; }
+    bildir(`${r.yeni} yeni · ${r.guncel} güncellendi`); sekme = 'ara'; goster(g);
+  };
+  $('#rh-al', ic).onclick = () => al($('#rh-met', ic).value);
+  $('#rh-dosya', ic).onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { al((await f.text()).replace(/^\uFEFF/, '')); } catch { bildir('Dosya okunamadı'); }
+  };
   $('#rh-ver', ic).onclick = async () => { const A = kur(d); await kopyala(d.kisiler.map(k => [k.ad, k.unvan, k.birim, k.bolge, A.by.get(k.ust)?.ad || '', k.mail || '', (k.etiket || []).join(', ')].join(' | ')).join('\n')); bildir('Liste panoya kopyalandı'); };
   $('#rh-orn', ic).onclick = () => { d.kisiler = []; metindenAl(ORNEK, d); yaz(d); sekme = 'ara'; sorgu = []; goster(g); };
   $('#rh-temizle', ic).onclick = () => { if (!onay('Rehberdeki tüm kişiler bu telefondan silinsin mi?')) return; yaz({ kisiler: [] }); sorgu = []; goster(g); };
