@@ -50,6 +50,8 @@ function bugunVeri() {
 }
 
 let sahne = null;
+/** Ana sayfadan çıkınca sahne (ve grafik belleği) bırakılır */
+export const birak = () => { sahne?.yokEt(); sahne = null; };
 const yuvarla = s => (s || '').toLocaleUpperCase('tr-TR');
 
 export function goster(g) {
@@ -113,6 +115,7 @@ export function goster(g) {
     sahne = damlaSahne($('#a2-hero', g), {
       font: getComputedStyle(adEl).fontFamily, giris: ilk,
       kelimeler: [['BUGÜN', 'CİRO', 'KAMPANYA'], ['AFİŞ', 'HATIRLAT', 'NOTLAR'], ['MACROBUSINESS', yuvarla(magaza)], ['FARKINDALIK', 'DÜZEN', 'HIZ']],
+      kayip: () => { sahne = null; g.classList.remove('gl-aktif'); },
     });
     g.classList.toggle('gl-aktif', !!sahne);
   };

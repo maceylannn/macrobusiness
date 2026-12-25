@@ -21,7 +21,7 @@ export function belgeDurum(b) {
   return { k: 'gecerli', t: g > 60 ? `${Math.round(g / 30)} ay` : `${g} gün`, uzun: `Geçerli · ${g > 60 ? Math.round(g / 30) + ' ay' : g + ' gün'} var` };
 }
 export const uyarilanBelgeler = () => belgeler().filter(b => ['gecti', 'yakin'].includes(belgeDurum(b).k));
-const ayEkle = (t, ay) => { const d = new Date((t || bugun()) + 'T12:00'); d.setMonth(d.getMonth() + ay); return tarihStr(d); };
+const ayEkle = (t, ay) => { const d = new Date((t || bugun()) + 'T12:00'), g = d.getDate(); d.setMonth(d.getMonth() + +ay); if (d.getDate() !== g) d.setDate(0); return tarihStr(d); }; // 31 Ağustos + 6 ay = 28 Şubat
 
 export function belgeHtml() {
   const l = [...belgeler()].sort((a, b) => (a.bitis || '9').localeCompare(b.bitis || '9'));
@@ -45,7 +45,7 @@ function belgeDuzenle(b, yenile) {
   const turSec = BELGE_TUR.map(([t, ay, grup]) => `<option value="${esc(t)}" data-ay="${ay}" ${t === b.tur ? 'selected' : ''}>${esc(t)}${grup ? ' · ' + grup : ''}</option>`).join('')
     + (BELGE_TUR.some(([t]) => t === b.tur) ? '' : `<option selected>${esc(b.tur)}</option>`);
   altSayfa({
-    baslik: yeni ? 'Belge ekle' : 'Belge',
+    baslik: yeni ? 'Belge ekle' : 'Belge', koru: true,
     govde: `<form id="bf" autocomplete="off">
       ${yeni ? '' : (() => { const d = belgeDurum(b); return `<div class="belge-bant ${d.k}"><b>${d.uzun}</b><span>${b.bitis ? tarihYazi(b.bitis, true) + ' ' + b.bitis.slice(0, 4) : ''}</span></div>`; })()}
       <label class="alan"><span>Belge türü</span><select name="tur">${turSec}</select></label>
@@ -74,16 +74,16 @@ function belgeDuzenle(b, yenile) {
     const oneri = b.aralik ? ayEkle(b.bitis && b.bitis > bugun() ? b.bitis : bugun(), b.aralik) : '';
     const t = prompt('Yeni son geçerlilik tarihi (GG.AA.YYYY)', oneri ? oneri.split('-').reverse().join('.') : '');
     if (!t) return;
-    const m = t.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); if (!m) { bildir('Tarih okunamadı'); return; }
-    b.bitis = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; b.yenilenme = Date.now();
+    const m = t.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/); if (!m || +m[2] < 1 || +m[2] > 12 || +m[1] < 1 || +m[1] > new Date(+m[3], +m[2], 0).getDate()) { bildir('Tarih okunamadı'); return; }
+    f.bitis.value = b.bitis = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; b.yenilenme = Date.now();
     kaydetB(); altKapat(); bildir('Belge yenilendi'); setTimeout(yenile, 300);
   });
   $('#bf-hat')?.addEventListener('click', () => {
     oku(); if (!b.bitis) { bildir('Önce tarih girin'); return; }
     const d = new Date(b.bitis + 'T09:00'); d.setDate(d.getDate() - (b.uyari ?? 30));
-    const z = d < new Date() ? new Date(Date.now() + 3600000) : d;
+    const z = d < new Date() ? new Date(Date.now() + 3600000) : d; // uyarı günü geçtiyse bir saat sonra
     kaydetB();
-    kestirmeCalistir({ baslik: `Belge yenile: ${b.tur}${b.ad ? ' · ' + b.ad : ''}`, zaman: `${tarihStr(z)}T09:00`, not: `Son geçerlilik: ${tarihYazi(b.bitis)} ${b.bitis.slice(0, 4)}` });
+    kestirmeCalistir({ baslik: `Belge yenile: ${b.tur}${b.ad ? ' · ' + b.ad : ''}`, zaman: `${tarihStr(z)}T${z.toTimeString().slice(0, 5)}`, not: `Son geçerlilik: ${tarihYazi(b.bitis)} ${b.bitis.slice(0, 4)}` });
   });
   $('#bf-sil')?.addEventListener('click', () => {
     if (!onay('Belge kaydı silinsin mi?')) return;

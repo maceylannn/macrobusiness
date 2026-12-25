@@ -21,8 +21,14 @@ let sekme = 'yaklasan';
 export function sonraki(h, simdi = new Date()) {
   let t = new Date(h.zaman);
   if (isNaN(t)) return null;
-  if (h.tekrar === 'yok' || t >= simdi) return t;
-  const ileri = { gunluk: d => d.setDate(d.getDate() + 1), haftaici: d => d.setDate(d.getDate() + 1), haftalik: d => d.setDate(d.getDate() + 7), aylik: d => d.setMonth(d.getMonth() + 1) }[h.tekrar];
+  if (h.tekrar === 'yok' || (t >= simdi && h.tekrar !== 'haftaici')) return t;
+  if (h.tekrar === 'aylik') { // ayın 31'i kısa aylarda son güne iner, sonraki ay yine 31 olur
+    const ilk = new Date(t);
+    for (let i = 1; t < simdi && i < 600; i++) { t = new Date(ilk); t.setDate(1); t.setMonth(ilk.getMonth() + i); t.setDate(Math.min(h.gun || ilk.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); }
+    return t;
+  }
+  const ileri = { gunluk: d => d.setDate(d.getDate() + 1), haftaici: d => d.setDate(d.getDate() + 1), haftalik: d => d.setDate(d.getDate() + 7) }[h.tekrar];
+  if (!ileri) return t;
   let say = 0;
   while ((t < simdi || (h.tekrar === 'haftaici' && [0, 6].includes(t.getDay()))) && say++ < 2000) ileri(t);
   return t;
@@ -105,7 +111,16 @@ export function goster(g) {
   $$('[data-s]', g).forEach(b => b.onclick = () => { sekme = b.dataset.s; yenile(); });
   $$('[data-ac]', g).forEach(b => b.onclick = () => duzenle(d.hatirlaticilar.find(h => h.id === b.dataset.ac)));
   $$('[data-tamam]', g).forEach(b => b.onclick = () => {
-    const h = d.hatirlaticilar.find(x => x.id === b.dataset.tamam); h.tamam = !h.tamam; kaydet();
+    const h = d.hatirlaticilar.find(x => x.id === b.dataset.tamam);
+    if (!h.tamam && h.tekrar !== 'yok') { // tekrarlayan iş bitmez: bu seferki yapıldı, sıradaki güne geçer
+      const simdi = new Date(), t = sonraki(h), gece = new Date(); gece.setHours(0, 0, 0, 0);
+      const bugunku = sonraki(h, gece), gecti = tarihStr(bugunku) === bugun() && bugunku < simdi; // bugünün saati geçtiyse sıradaki zaten ileride
+      const ileride = tarihStr(t) !== bugun() && ['gunluk', 'haftaici'].includes(h.tekrar);        // yarının işi bugünden kapanmaz
+      const s = gecti || ileride ? t : sonraki(h, new Date(t.getTime() + 60000));
+      if (h.tekrar === 'aylik') h.gun ??= t.getDate();
+      h.zaman = `${tarihStr(s)}T${s.toTimeString().slice(0, 5)}`; bildir(`Yapıldı · sıradaki ${tarihYazi(tarihStr(s))}`);
+    } else h.tamam = !h.tamam;
+    kaydet();
     b.closest('.kart').style.opacity = '.3'; setTimeout(yenile, 250);
   });
   $$('[data-hazir]', g).forEach(b => b.onclick = () => {
@@ -116,27 +131,28 @@ export function goster(g) {
   $('#h-yeni', g)?.addEventListener('click', () => duzenle(null));
   if (sekme === 'musteri') musteriBagla(g, yenile);
   if (sekme === 'belge') belgeBagla(g, yenile);
-  $('[data-butce]', g)?.addEventListener('click', e => { const [y, a] = e.currentTarget.dataset.butce.split('-'); ayEkrani(+y, +a, () => window.MB.git('hatirlat')); });
+  $('[data-butce]', g)?.addEventListener('click', e => { const [y, a] = e.currentTarget.dataset.butce.split('-'); ayEkrani(+y, +a, yenile); });
   $$('[data-gorev]', g).forEach(b => b.onclick = () => {
     const k = ((db().ayar ??= {}).kampGorev ??= {});
     if (k[b.dataset.gorev]) delete k[b.dataset.gorev]; else k[b.dataset.gorev] = Date.now();
     kaydet(); b.classList.toggle('yapildi', !!k[b.dataset.gorev]); $('.tikkutu', b).textContent = k[b.dataset.gorev] ? '✓' : ''; window.MB.rozet?.();
   });
   $$('[data-git]', g).forEach(b => b.onclick = () => {
+    if (b.dataset.git === 'skt') { window.MB.git('skt'); return; }
     if (b.dataset.git === 'yaklasan-liste') { $('#h-liste')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     sekme = b.dataset.git; yenile();
   });
   $('[data-yedek]', g)?.addEventListener('click', async () => { await yedekPaylas(); yenile(); });
   $('#h-kur', g)?.addEventListener('click', () => kurulumRehberi());
 }
-function yenile() { window.MB.git('hatirlat'); }
+function yenile() { window.MB.yenile('hatirlat'); }
 
 function duzenle(h, sablon = {}) {
   const yeni = !h;
   const z = new Date(Date.now() + 3600000);
   h = h ? { ...h } : { id: id(), baslik: '', zaman: `${tarihStr(z)}T${String(z.getHours()).padStart(2, '0')}:00`, tekrar: 'yok', not: '', alarm: 0, tamam: false, ...sablon };
   altSayfa({
-    baslik: yeni ? 'Yeni Hatırlatıcı' : 'Hatırlatıcı',
+    baslik: yeni ? 'Yeni Hatırlatıcı' : 'Hatırlatıcı', koru: true,
     govde: `<form id="hf" autocomplete="off">
       <label class="alan"><span>Başlık</span><input name="baslik" value="${esc(h.baslik)}" placeholder="ör. Ciro mesajını gönder" required></label>
       <div class="izgara" style="margin-top:10px">
@@ -153,9 +169,9 @@ function duzenle(h, sablon = {}) {
     alt: `<button class="btn blok" id="hf-kaydet">Kaydet</button>`,
   });
   const f = $('#hf');
-  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim() });
+  const oku = () => ({ ...h, baslik: f.baslik.value.trim(), gun: undefined, zaman: `${f.tarih.value}T${f.saat.value || '09:00'}`, tekrar: f.tekrar.value, alarm: +f.alarm.value, not: f.not.value.trim() });
   const iphone = x => {
-    const once = new Date(new Date(x.zaman).getTime() - (x.alarm || 0) * 60000);
+    const once = new Date(sonraki(x).getTime() - (x.alarm || 0) * 60000); // geçmiş saatli tekrarlarda sıradaki gün
     const p = n => String(n).padStart(2, '0');
     kestirmeCalistir({ baslik: x.baslik, zaman: `${once.getFullYear()}-${p(once.getMonth() + 1)}-${p(once.getDate())}T${p(once.getHours())}:${p(once.getMinutes())}`, not: x.not });
   };

@@ -116,13 +116,13 @@ export function goster(g, param) {
     d.afisler.forEach(a => { if (toplu.includes(a.id)) a.klasor = k.id; });
     kaydet(true); bildir(`${toplu.length} afiş "${k.ad}" klasöründe`); klasorF = k.id; goster(temizle(g), param);
   });
-  kucukResimler(g);
+  kucukResimler(g); window.MB?.bilgi?.();
   $('#a-vitrin', g).onclick = () => MB.git('vitrin');
   $$('[data-yeni]', g).forEach(b => b.onclick = () => editor(null, { tur: b.dataset.yeni, ...(klasorF && klasorF !== '-' ? { klasor: klasorF } : {}) }));
   if (param?.yeniAfis) setTimeout(() => editor(null, { tur: 'hediye', urun: param.yeniAfis.urun, bas: param.yeniAfis.kampanyaBas, bit: param.yeniAfis.kampanyaBit }), 200);
 }
 
-const arsivYenile = () => setTimeout(() => window.MB.git('afis'), 320);
+const arsivYenile = () => setTimeout(() => window.MB.yenile('afis'), 320);
 function yeniKlasor() {
   const ad = (prompt('Yeni klasör adı (ör. Aralık kampanyaları, Duyurular)') || '').trim();
   if (!ad) return null;
@@ -540,6 +540,8 @@ function editor(a, ek) {
     baslik: yeni ? 'Yeni Afiş' : 'Afiş',
     sagUst: yeni ? '' : `<button class="ikon-btn" id="af-kopya" aria-label="Kopyasını oluştur">${IKON.kopya}</button><button class="ikon-btn" id="af-sil" aria-label="Sil">${IKON.sil}</button>`,
     govde: `<div class="afis-onizleme" id="af-onizleme"><canvas id="af-c"></canvas></div><div id="af-konsept"></div><div id="af-form"></div>`,
+    // Paylaşmadan kapatılan afiş de arşivde kalır
+    kapaninca: () => { kapali = true; clearTimeout(bekle); clearTimeout(tamBekle); if (kirli && !silindi && (!yeni || Object.keys(a._dokunuldu || {}).length)) { oku(); kaydetA(); bildir('Afiş arşive kaydedildi'); } },
     alt: `<button class="btn ikincil" id="af-jpg">JPG</button><button class="btn ikincil" id="af-pdf">PDF</button><button class="btn ikincil" id="af-ppt">PPT</button><button class="btn" id="af-paylas">${IKON.paylas} Paylaş</button>`,
   });
   const cv = $('#af-c');
@@ -592,7 +594,7 @@ function editor(a, ek) {
     isaretKoy();
     const bitir = gecis(yon);
     await ciz(a, cv, 0.45); bitir();
-    formCiz(); kaydetA(); hazir = null; clearTimeout(tamBekle); tamBekle = setTimeout(hazirla, 900);
+    formCiz(); kaydetA(); hazir = null; surum++; clearTimeout(tamBekle); tamBekle = setTimeout(() => hazirla().catch(() => {}), 900);
   }
   { // önizlemeyi sağa-sola kaydırınca konsept değişir
     let x0 = null, y0 = 0;
@@ -723,11 +725,12 @@ function editor(a, ek) {
     if (e?.target?.name === 'boyut' || e?.target?.name === 'qrGoster') { oku(); formCiz(); }
     yenile();
   };
+  let kirli = false, silindi = false, kapali = false, surum = 0;
   const yenile = () => {
-    hazir = null;
+    hazir = null; kirli = true; surum++;
     clearTimeout(bekle); clearTimeout(tamBekle);
     bekle = setTimeout(async () => { oku(); const qs = $('#qr-sayfa'); if (qs) { qs.href = qrAdres(a); $('#af [name=qrLink]').placeholder = qrAdres({ ...a, qrLink: '' }); } const k = $('#af [name=kosul]'); if (k) k.placeholder = kosulMetni({ ...a, kosul: '' }); const km = $('#af [name=kartMetin]'); if (km) { const o = kartIcerik({ ...a, kartMetin: '' }, hesap(a)); km.placeholder = o ? o[1] : ''; } await ciz(a, cv, 0.45); kaydetA(); if (seritVar()) kucukler(); }, 120);
-    tamBekle = setTimeout(hazirla, 900);
+    tamBekle = setTimeout(() => hazirla().catch(() => {}), 900);
   };
   const kaydetA = () => {
     if (!a.urun && !a.fiyat && !a.vurgu && a.tur !== 'duyuru') return;
@@ -739,14 +742,20 @@ function editor(a, ek) {
   };
   const dosyaAdi = () => afisDosyaAdi(a);
 
+  /** Dosyaları üretir. Bu sırada afiş değiştiyse eski hâli saklanmaz; değişen hâl yeniden hazırlanır. */
   async function hazirla() {
+    const s = surum, h = await uret();
+    if (kapali) return h; // başka afişin dosyalarına karışmasın
+    if (s !== surum) return hazir || hazirla();
+    return (hazir = h);
+  }
+  async function uret() {
     oku();
     const tek = document.createElement('canvas');
     const o = await ciz(a, tek, 1);
     if (a.tur === 'poset') {
       const y = await posetYaprak(a, .75);
-      hazir = { pdf: await canvasPdf(y.sayfa, 210 / 25.4 * 72, 297 / 25.4 * 72), jpg: await new Promise(r => tek.toBlob(r, 'image/jpeg', 0.92)), ad: dosyaAdi() + '_' + y.adet + 'li' };
-      return;
+      return { pdf: await canvasPdf(y.sayfa, 210 / 25.4 * 72, 297 / 25.4 * 72), jpg: await new Promise(r => tek.toBlob(r, 'image/jpeg', 0.92)), ad: dosyaAdi() + '_' + y.adet + 'li' };
     }
     let sayfa = tek, wPt = o.mmW / 25.4 * 72, hPt = o.mmH / 25.4 * 72;
     if (a.baski === 'coklu' && (a.boyut === 'A5' || a.boyut === 'A6')) {
@@ -763,35 +772,35 @@ function editor(a, ek) {
     }
     const pdf = await canvasPdf(sayfa, wPt, hPt);
     const jpg = await new Promise(r => tek.toBlob(r, 'image/jpeg', 0.92));
-    hazir = { pdf, jpg, ad: dosyaAdi() };
-    if (a.tur === 'qr') hazir.qr = await qrPng(a);
+    return { pdf, jpg, ad: dosyaAdi(), ...(a.tur === 'qr' ? { qr: await qrPng(a) } : {}) };
   }
   async function al(tur) {
-    if (!hazir) { bildir('Hazırlanıyor…'); await hazirla(); }
-    if (tur === 'pdf') return dosyaPaylas(hazir.pdf, hazir.ad + '.pdf', a.urun);
-    if (tur === 'jpg') return dosyaPaylas(hazir.jpg, hazir.ad + '.jpg', a.urun);
-    if (tur === 'qr') return dosyaPaylas(hazir.qr || await qrPng(a), hazir.ad + '-qr.png', 'QR kod');
+    if (!hazir) bildir('Hazırlanıyor…');
+    const h = hazir || await hazirla();
+    if (tur === 'pdf') return dosyaPaylas(h.pdf, h.ad + '.pdf', a.urun);
+    if (tur === 'jpg') return dosyaPaylas(h.jpg, h.ad + '.jpg', a.urun);
+    if (tur === 'qr') return dosyaPaylas(h.qr || await qrPng(a), h.ad + '-qr.png', 'QR kod');
     if (tur === 'ppt' && a.tur === 'poset') { bildir('Poşet kartı PDF ya da JPG olarak alınır'); return; }
     if (tur === 'ppt') {
       // İlk dokunuşta hazırlanır; iPhone paylaşımı beklemeden sonra açılmazsa ikinci dokunuşta hemen paylaşılır
-      if (!hazir.pptx) {
+      if (!h.pptx) {
         bildir('PowerPoint hazırlanıyor…');
-        try { hazir.pptx = await afisPptx(a, a.urun || 'Afiş'); } catch (e) { bildir(e.message); return; }
+        try { h.pptx = await afisPptx(a, a.urun || 'Afiş'); } catch (e) { bildir(e.message); return; }
       }
-      return dosyaPaylas(hazir.pptx, hazir.ad + '.pptx', a.urun);
+      return dosyaPaylas(h.pptx, h.ad + '.pptx', a.urun);
     }
     // Paylaş: PDF + JPG birlikte (WhatsApp, Outlook, Mail, AirDrop…)
-    const dosyalar = [new File([hazir.pdf], hazir.ad + '.pdf', { type: 'application/pdf' }), new File([hazir.jpg], hazir.ad + '.jpg', { type: 'image/jpeg' })];
+    const dosyalar = [new File([h.pdf], h.ad + '.pdf', { type: 'application/pdf' }), new File([h.jpg], h.ad + '.jpg', { type: 'image/jpeg' })];
     const tekPdf = [dosyalar[0]];
     try {
       if (navigator.canShare?.({ files: dosyalar })) return await navigator.share({ files: dosyalar, title: a.urun || 'Afiş' });
       if (navigator.canShare?.({ files: tekPdf })) return await navigator.share({ files: tekPdf, title: a.urun || 'Afiş' });
     } catch (e) { if (e.name === 'AbortError') return; }
     bildir('Bu cihaz paylaşımı desteklemiyor; PDF indiriliyor');
-    dosyaPaylas(hazir.pdf, hazir.ad + '.pdf');
+    dosyaPaylas(h.pdf, h.ad + '.pdf');
   }
 
-  formCiz(); konseptCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(hazirla, 600);
+  formCiz(); konseptCiz(); oku(); ciz(a, cv, 0.45); tamBekle = setTimeout(() => hazirla().catch(() => {}), 600);
   if (a.foto) fotoResim(a.foto).then(r => { if (!r) bildir('Fotoğraf bu telefonda açılamadı · "Fotoğrafı değiştir" ile yeniden seçin'); });
   const pptGoster = () => { $('#af-ppt').hidden = a.tur === 'poset'; }; pptGoster(); $('#af-form').addEventListener('click', () => setTimeout(pptGoster, 50));
   $('#af-ppt').onclick = () => { oku(); kaydetA(); al('ppt'); };
@@ -805,10 +814,11 @@ function editor(a, ek) {
   });
   $('#af-sil')?.addEventListener('click', () => {
     if (!onay('Afiş silinsin mi?')) return;
+    silindi = true;
     const d = db(); d.afisler = d.afisler.filter(x => x.id !== a.id); kaydet(); altKapat(); bildir('Afiş silindi');
     if (a.foto && !d.afisler.some(x => x.foto === a.foto)) fotoSil(a.foto).catch(() => {});
   });
   const sayfa = $('#sayfa-alt');
-  const gozle = new MutationObserver(() => { if (!sayfa.classList.contains('acik')) { gozle.disconnect(); setTimeout(() => window.MB.git('afis'), 300); } });
+  const gozle = new MutationObserver(() => { if (!sayfa.classList.contains('acik')) { gozle.disconnect(); setTimeout(() => window.MB.yenile('afis'), 300); } });
   gozle.observe(sayfa, { attributes: true, attributeFilter: ['class'] });
 }

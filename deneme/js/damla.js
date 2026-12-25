@@ -119,7 +119,7 @@ function heroCiz(kok, W, H, dpr, sy) {
  * @param {HTMLElement} hero  [data-ciz] yazılarını taşıyan bölüm (belgenin en üstünde)
  * @param {object} o {kelimeler, font, giris:boolean}
  */
-export function damlaSahne(hero, { kelimeler, font, giris = false, kap = document.body, kaydirma = () => scrollY } = {}) {
+export function damlaSahne(hero, { kelimeler, font, giris = false, kap = document.body, kaydirma = () => scrollY, kayip = null } = {}) {
   const tuval = document.createElement('canvas');
   tuval.className = 'damla-sahne'; tuval.setAttribute('aria-hidden', 'true');
   const gl = tuval.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -220,6 +220,8 @@ export function damlaSahne(hero, { kelimeler, font, giris = false, kap = documen
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     tuval.remove();
   }
+  // Telefon grafik belleğini geri aldıysa sahne kapanır, yazıların kendisi görünür
+  tuval.addEventListener('webglcontextlost', () => { if (bitti) return; yokEt(); kayip?.(); });
   dur();
   return {
     yokEt,

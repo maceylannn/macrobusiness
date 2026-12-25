@@ -15,7 +15,7 @@ const T = [
   ['2026-12-02', kasim, '2026-12-02'], ['2026/12/02', kasim, '2026-12-02'], ['02.12.26-05.01.27', kasim, '2026-12-02 2027-01-05'], ['2 aralk', kasim, '2026-12-02'], ['2 arlık', kasim, '2026-12-02'], ['15 şubt', aralik, '2027-02-15'], ['5 ocka', aralik, '2027-01-05'], ['2 aralığa', kasim, '2026-12-02'], ['SKT 02 12 26', kasim, '2026-12-02'], ['stt 05.01.2027', kasim, '2027-01-05'], ['2 aralikta', kasim, '2026-12-02'], ['ocak ayının 5i', aralik, '2027-01-05'], ['5.ocak', aralik, '2027-01-05'],
 ];
 const eylul = +new Date(2026, 8, 15, 10);
-// v51: ay numarası, tek başına ay, yıl akla yatkınlığı
+// v54: ay numarası, tek başına ay, yıl akla yatkınlığı
 T.push(
   ...['10. ay', '10.ay', '10 ay', '10ay', '10.Ay', '10. AY', "10'uncu ay", '10uncu ay', '10.uncu ay', '10 uncu ay', '10. ayda', "10. ay'da", '10. ayın sonu', '10. ay sonu', 'onuncu ay', 'Onuncu Ay', 'on ay', 'skt 10. ay', 'SKT: 10', 'skt 10', 'son kullanma 10. ay', '10. ay 3 adet', '3 adet 10. ay', 'Süt 10.ay', '10', 'ayı 10', 'ay: 10', '10. ay 2026', '10. ay 26', '10 / 2026', 'EKİM', 'oct 2026', '1o. ay'].map(y => [y, eylul, '2026-10']),
   ...['01', '01.', ' 01 ', 'O1', '0️⃣1️⃣', '1. ay', '1.ay', '01 ay', '01. ay', 'birinci ay', '1. aya', 'skt 01', 'SKT 1', 's.k.t 01', 'STT: 01', 'son tüketim tarihi 01', 'süt 01', 'Peynir 01', '01 27', '0127', '01/27', '01.2027', '01 2027', '012027', '2027/01', '2027-01', 'ocak ayı', 'ocka', 'Oca', 'jan 27', 'gelecek ay', 'gelecek ay bitiyor', 'önümüzdeki ay skt'].map(y => [y, aralik, '2027-01']),

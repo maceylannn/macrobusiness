@@ -1,6 +1,6 @@
 // MacroBusiness — uygulama kabuğu: sekmeler, yönlendirme, geçişler
 import { yukle } from './store.js';
-import { $, $$, eylemTasi, sayiBicimle } from './util.js';
+import { $, $$, eylemTasi, sayiBicimle, bugun } from './util.js';
 import * as ciro from './ciro.js';
 import * as kampanya from './kampanya.js';
 import * as hatirlat from './hatirlat.js';
@@ -52,10 +52,12 @@ export function git(yol, param, koken, { anlik = false } = {}) {
   const ayni = !ilk && yol === onceki;     // aynı sekmede yenileme (afiş kapanınca vb.): efekt yok, kaydırma yerinde
   const gecisli = !ilk && !anlik && !ayni;
   const ciz = () => {
-    const g = $('#gorunum'), sy = scrollY;
-    g.className = ayni ? 'gorunum sessiz' : 'gorunum';
+    // Her çizim boş bir <main> ile başlar: önceki sekmenin dokunma dinleyicileri taşınmaz
+    const g = document.createElement('main'), sy = scrollY;
+    if (yol !== 'ana') ana.birak();
+    g.id = 'gorunum'; g.className = ayni ? 'gorunum sessiz' : 'gorunum';
+    $('#gorunum').replaceWith(g);
     $('#ust-sag').innerHTML = '';
-    g.innerHTML = '';
     $$('body > .eylem-bar').forEach(e => e.remove());
     if (!rol()) { if (!$('#giris-ekran')) girisEkrani(); } // girişsiz açılmaz (bir kez giriş yeterli)
     else if (yol !== 'ana' && yol !== 'rehber' && !yetkili(USTU[yol] || yol)) kilitEkrani(g, USTU[yol] || yol); // kişi bazlı yetki (admin panelinden)
@@ -85,11 +87,42 @@ export function rozetGuncelle() {
 $$('#sekmeler button').forEach(b => b.addEventListener('click', e => { if (b.dataset.yol !== aktif) git(b.dataset.yol, null, e.clientX ? { x: e.clientX, y: e.clientY } : null); }));
 // klavye açıkken alt barları gizle (iOS)
 if (window.visualViewport) {
-  const vv = window.visualViewport;
-  vv.addEventListener('resize', () => document.body.classList.toggle('klavye', vv.height < window.innerHeight * 0.75));
+  const vv = window.visualViewport, kok = document.documentElement;
+  const yaziyor = () => { const e = document.activeElement; return !!e && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color|date|time|month|datetime-local)$/.test(e.type))); };
+  // Yalnız yazı kutusundayken ve ekran küçülmüşken klavye açık sayılır; yakınlaştırma ya da kaçan bir olay sekmeleri gizli bırakmasın
+  let nobet = 0;
+  const bak = () => {
+    clearTimeout(nobet);
+    const acik = vv.scale < 1.05 && yaziyor() && vv.height < window.innerHeight * 0.75;
+    document.body.classList.toggle('klavye', acik);
+    if (acik) nobet = setTimeout(bak, 800); // kapanış olayı hiç gelmese bile sekmeler geri döner
+    // alt sayfa klavyenin üstünde durur: başlığı ve düğmeleri hep görünür
+    kok.style.setProperty('--kb', acik ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px' : '0px');
+    kok.style.setProperty('--gorunen', acik ? Math.round(vv.height) + 'px' : '100%');
+  };
+  const sonraBak = () => { bak(); setTimeout(bak, 120); setTimeout(bak, 450); };
+  vv.addEventListener('resize', bak); vv.addEventListener('scroll', bak);
+  document.addEventListener('focusin', sonraBak); document.addEventListener('focusout', sonraBak);
+  addEventListener('pageshow', sonraBak); addEventListener('orientationchange', sonraBak);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sonraBak(); });
 }
 document.addEventListener('focusout', sayiBicimle);
-window.MB = { git, rozet: () => rozetGuncelle() };
+window.MB = {
+  git, rozet: () => rozetGuncelle(),
+  /** Gecikmeli yenileme: kullanıcı bu arada başka sekmeye geçtiyse geri çekilmez */
+  yenile: yol => { if (aktif === yol) git(yol); },
+  /** Sekme kendini yeniden çizdiğinde başlıktaki "?" düğmesi yerine gelir */
+  bilgi: () => bilgiDugmesi($('#gorunum'), aktif),
+};
+// Uygulama ertesi güne açık kaldıysa (iPhone arkada tutar) dönünce ekran yeni günle açılır: dünkü rapora yazılmaz
+let gun = bugun();
+const gunBak = () => {
+  if (document.hidden || gun === bugun() || !rol()) return;
+  if ($('#sayfa-alt').classList.contains('acik')) return; // açık form bozulmaz; kapanınca yeniden bakılır
+  gun = bugun(); if (['ana', 'ciro', 'kampanya', 'hatirlat'].includes(aktif)) git(aktif);
+};
+document.addEventListener('visibilitychange', gunBak); addEventListener('pageshow', gunBak);
+document.addEventListener('mb-sayfa', () => setTimeout(gunBak, 600)); setInterval(gunBak, 60000);
 logoKur();
 camKur(git);
 $('#ust-logo').addEventListener('click', () => { if (rol()) aktif === 'ana' ? window.scrollTo({ top: 0, behavior: 'smooth' }) : git('ana'); });

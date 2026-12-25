@@ -278,6 +278,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
       sahne = damlaSahne($('.ge-ic', el), {
         kap: el, kaydirma: () => el.scrollTop, giris: true, font: getComputedStyle($('.ge-baslik', el)).fontFamily,
         kelimeler: [['HOŞ GELDİNİZ'], ['MACROBUSINESS'], ['İYİ ÇALIŞMALAR'], [magazaAdi().toLocaleUpperCase('tr-TR')]],
+        kayip: () => { sahne = null; el.classList.remove('gl-aktif'); },
       });
       if (sahne) el.classList.add('gl-aktif');
     } catch (e) { console.warn(e); }

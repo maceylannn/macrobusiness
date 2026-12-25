@@ -61,7 +61,7 @@ function musteriDuzenle(m, yenile) {
   const yeni = !m;
   m = m ? { ...m } : { id: id(), ad: '', tel: '', urun: '', konu: 'Ürün geldi', hedef: '', not: '', eklenme: Date.now(), tamam: false };
   altSayfa({
-    baslik: yeni ? 'Müşteri ekle' : 'Müşteri',
+    baslik: yeni ? 'Müşteri ekle' : 'Müşteri', koru: true,
     govde: `<form id="mf" autocomplete="off">
       <div class="cip-serit sar" id="mf-konu">${KONU.map(k => `<button type="button" data-k="${k}" class="${k === m.konu ? 'secili' : ''}">${k}</button>`).join('')}</div>
       <label class="alan" style="margin-top:12px"><span>Ad soyad</span><input name="ad" value="${esc(m.ad)}" placeholder="ör. Ayşe Yılmaz" autocapitalize="words"></label>

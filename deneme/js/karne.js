@@ -166,8 +166,10 @@ export async function karneAc(c) {
     alt: `<button class="btn ikincil" id="karne-kaydet">${IKON.pdf} Kaydet</button><button class="btn" id="karne-paylas">${IKON.paylas} Paylaş</button>`,
   });
   const cv = await karneCiz(v);
+  if (!$('#karne-img')) return; // bu arada başka pencere açıldı
   $('#karne-img').src = cv.toDataURL('image/png');
   const blob = await grafikBlob(cv);
+  if (!$('#karne-kaydet')) return;
   const ad = `Karne_${(c.ad || 'kampanya').replace(/[^\p{L}\p{N}]+/gu, '_')}.png`;
   $('#karne-kaydet').onclick = () => dosyaPaylas(blob, ad);
   $('#karne-paylas').onclick = () => blob ? dosyaPaylas(blob, ad, c.ad) : bildir('Hazırlanıyor…');

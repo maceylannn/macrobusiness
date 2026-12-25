@@ -9,7 +9,7 @@ export function sablonAyarlari(bitince) {
   const w = structuredClone(db().sablon);
   w.gizli ??= [];
   altSayfa({
-    baslik: 'Ciro Şablonu',
+    baslik: 'Ciro Şablonu', koru: true,
     govde: `<div id="ay-govde"></div>`,
     alt: `<button class="btn blok" id="ay-kaydet">Kaydet</button>`,
   });

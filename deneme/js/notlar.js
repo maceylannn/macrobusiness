@@ -95,7 +95,7 @@ function ciz() {
   $('#n-sec').classList.toggle('aktif', !!secim);
 }
 
-function yenile() { window.MB.git('notlar'); }
+function yenile() { window.MB.yenile('notlar'); }
 
 function kartIcerik(n) {
   if (n.tur !== 'liste') return `<p>${esc(n.metin)}</p>`;
@@ -263,6 +263,7 @@ function duzenle(n, sesli = false, hazir = null) {
     if (e.target.closest('#nl-sifirla')) { n.maddeler.forEach(m => { m.ok = false; }); yaz(); icerikCiz(); bildir('Tikler sıfırlandı · liste yeniden kullanılabilir'); }
   });
   $('#nf-tur').onclick = () => {
+    durdur?.();
     if (n.tur === 'liste') { n.metin = n.maddeler.filter(m => m.t.trim()).map(m => m.t).join('\n'); n.tur = ''; delete n.maddeler; }
     else { n.maddeler = (($('#nf-metin')?.value) || '').split('\n').map(t => t.replace(/^[\s•·\-–*✓☐☑]+/, '').trim()).filter(Boolean).map(t => ({ id: id(), t, ok: false })); if (!n.maddeler.length) n.maddeler.push({ id: id(), t: '', ok: false }); n.tur = 'liste'; }
     icerikCiz(); yaz();
@@ -297,9 +298,12 @@ function duzenle(n, sesli = false, hazir = null) {
   };
   const dikte = () => {
     if (durdur) { durdur(); return; }
+    const etkin = document.activeElement; etkin?.blur?.(); // klavye durdurma düğmesini örtmesin
     let hedef = $('#nf-metin');
-    if (n.tur === 'liste') { const odak = document.activeElement?.closest?.('.nl-madde') ? document.activeElement : null; hedef = odak || (n.maddeler.at(-1)?.t ? $(`.nl-madde[data-id="${maddeEkle().id}"] input`) : $$('.nl-madde input').at(-1)); }
-    durdur = dikteBaslat(hedef, { durum, yazildi: () => { hedef.dispatchEvent(new Event('input', { bubbles: true })); if (n.tur !== 'liste') yaz(); }, hata: h => bildir(dikteHataMetni(h)) });
+    if (n.tur === 'liste') { const odak = etkin?.closest?.('.nl-madde') && etkin.tagName === 'INPUT' ? etkin : null; hedef = odak || (n.maddeler.at(-1)?.t ? $(`.nl-madde[data-id="${maddeEkle().id}"] input`) : $$('.nl-madde input').at(-1)); }
+    const mid = n.tur === 'liste' ? hedef?.closest('.nl-madde')?.dataset.id : null;
+    const kutu = () => mid ? $(`.nl-madde[data-id="${mid}"] input`) : $('#nf-metin');
+    durdur = dikteBaslat(kutu, { durum, yazildi: hedef => { hedef.dispatchEvent(new Event('input', { bubbles: true })); if (n.tur !== 'liste') yaz(); }, hata: h => bildir(dikteHataMetni(h)) });
   };
   db2.onclick = dikte;
   if (sesli) dikte();
@@ -327,7 +331,7 @@ function duzenle(n, sesli = false, hazir = null) {
     if (!onay('Not silinsin mi?')) return;
     const d = db(); d.notlar = d.notlar.filter(x => x.id !== n.id); (n.fotolar || []).forEach(k => fotoSil(k).catch(() => {})); n.fotolar = []; kaydet(); n.baslik = n.metin = ''; altKapat(); bildir('Not silindi');
   });
-  if (yeni) setTimeout(() => $('#nf-baslik')?.focus(), 450);
+  if (yeni && !sesli) setTimeout(() => $('#nf-baslik')?.focus(), 450); // sesli notta klavye açılmaz
 }
 
 function fotoBuyut(src) {

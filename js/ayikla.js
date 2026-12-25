@@ -101,6 +101,7 @@ export function ayikla(metin) {
   }
   // fiyatın yanında mekanik yoksa tür fiyattan çıkar
   for (const m of maddeler) {
+    if (m.tur === 'hediye' && m.fiyat !== '') m.tur = 'hediye_fiyat';
     if (!m.tur) m.tur = m.eskiFiyat ? 'carpili' : m.fiyat !== '' ? 'fiyat' : '';
     if (m.tur === 'carpili' && !m.yuzde && m.fiyat && m.eskiFiyat) m.indirim = Math.round((1 - m.fiyat / m.eskiFiyat) * 100);
   }
@@ -111,7 +112,7 @@ const fy = n => new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maxim
 /** Maddenin kısa açıklaması: "129,95₺ (eski 159,95₺)", "%25 indirim", "2 al 1 öde" */
 export function maddeOzet(m) {
   const p = [];
-  if (m.tur === 'hediye') p.push(`${m.x}+${m.y} hediye`);
+  if (m.tur === 'hediye' || m.tur === 'hediye_fiyat') p.push(`${m.x}+${m.y} hediye`);
   if (m.tur === 'al_ode') p.push(`${m.x} al ${m.y} öde`);
   if (m.tur === 'al_iade') p.push(`${m.x} al ${m.y} iade`);
   if (m.tur === 'ikinci') p.push(`2. üründe %${m.yuzde}`);

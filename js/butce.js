@@ -119,7 +119,7 @@ export function ayEkrani(y, a, bitince) {
   const k = ayAnahtar(y, a), N = gunSayisi(y, a), kayitli = butceler()[k];
   let gun = kayitli ? [...kayitli.gun] : Array(N).fill(null), toplamTablo = kayitli?.toplamTablo ?? null;
   altSayfa({
-    baslik: `${AY[a - 1]} ${y} bütçe`,
+    baslik: `${AY[a - 1]} ${y} bütçe`, koru: true,
     govde: `
       <details class="bt-yukle" ${kayitli ? '' : 'open'}><summary>${TARA_IKON}<span>${kayitli ? 'Yeniden yükle (metinden)' : 'Bütçe tablosunu okut'}</span></summary>
         <div class="tara-rehber" style="margin-top:10px"><div class="tara-simge">${TARA_IKON}</div>

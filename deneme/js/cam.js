@@ -81,6 +81,17 @@ function kur() {
   tuval.className = 'cam-katman'; tuval.setAttribute('aria-hidden', 'true');
   gl = tuval.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
   if (!gl) return false;
+  if (!hazirla()) { gl = null; return false; }
+  // iPhone arkadayken grafik belleğini boşaltabilir: sekmeler o sırada sade ikonlarla görünür, bellek dönünce cam yeniden kurulur
+  tuval.addEventListener('webglcontextlost', e => { e.preventDefault(); sade(); });
+  tuval.addEventListener('webglcontextrestored', () => { if (hazirla()) boyutla(); });
+  document.body.append(tuval);
+  return true;
+}
+/** Cam çizilemiyor: sekmelerin kendi ikon ve yazıları görünür */
+function sade() { document.body.classList.remove('cam-aktif'); if (kare) cancelAnimationFrame(kare); kare = 0; }
+const kayip = () => !gl || gl.isContextLost();
+function hazirla() {
   const derle = (t, k) => { const s = gl.createShader(t); gl.shaderSource(s, k); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   try {
     const pr = gl.createProgram(); gl.attachShader(pr, derle(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, derle(gl.FRAGMENT_SHADER, FS));
@@ -97,14 +108,14 @@ function kur() {
     gl.uniform1i(u[ad], i);
   }
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  document.body.append(tuval);
   return true;
 }
 
+let cizSira = 0;
 // Alt çubuğun ikon ve yazıları iki renkte tuvale çizilir (gri: çubuk, siyah: merceğin içi)
 async function cubukCiz() {
-  const nav = document.getElementById('sekmeler'); if (!nav) return;
-  const r = nav.getBoundingClientRect(); bar = { ust: r.top, boy: r.height };
+  const nav = document.getElementById('sekmeler'); if (!nav || kayip()) return;
+  const sira = ++cizSira, r = nav.getBoundingClientRect(), nust = r.top; bar = { ust: nav.offsetTop, boy: r.height }; // offsetTop: klavye kapanırken süren kaymadan etkilenmez
   const ciz = async renk => {
     const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(bar.boy * dpr);
     const x = c.getContext('2d'); x.scale(dpr, dpr);
@@ -117,26 +128,37 @@ async function cubukCiz() {
         const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(kl.outerHTML);
         await img.decode().catch(() => {});
         // ikonların küçük "aktif" büyümesi DOM'da kapalı; burada doğal boyutunda çizilir
-        x.drawImage(img, sr.left, sr.top - bar.ust, sr.width, sr.height);
+        x.drawImage(img, sr.left, sr.top - nust, sr.width, sr.height);
       }
       if (sp) {
         const st = getComputedStyle(sp), sr = sp.getBoundingClientRect();
         x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; if ('letterSpacing' in x) x.letterSpacing = st.letterSpacing;
         x.fillStyle = renk; x.textBaseline = 'middle'; x.textAlign = 'center';
-        x.fillText(sp.textContent.toLocaleUpperCase('tr-TR'), sr.left + sr.width / 2, sr.top - bar.ust + sr.height / 2 + .5);
+        x.fillText(sp.textContent.toLocaleUpperCase('tr-TR'), sr.left + sr.width / 2, sr.top - nust + sr.height / 2 + .5);
       }
     }
     return c;
   };
-  const [gri, siyah] = await Promise.all([ciz('#9A9BA0'), ciz('#0F0F0F')]);
+  let gri, siyah;
+  try { [gri, siyah] = await Promise.all([ciz('#9A9BA0'), ciz('#0F0F0F')]); } catch { sade(); return; }
+  if (sira !== cizSira) return; // bu arada yeniden çizim başladı
+  if (kayip()) { sade(); return; }
   gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, gri);
   gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, siyah);
   document.body.classList.add('cam-aktif');
   hedefle(true); uyandir();
 }
 
+/** Tuval ekranla ya da çubukla aynı ölçüde değilse yeniden kurulur */
+function denetle() {
+  if (document.hidden || kayip()) return;
+  const nav = document.getElementById('sekmeler'); if (!nav) return;
+  if (W !== innerWidth || H !== innerHeight || Math.abs(bar.ust - nav.offsetTop) > .5 || Math.abs(bar.boy - nav.offsetHeight) > 1.5) boyutla();
+}
 function boyutla() {
+  if (kayip()) { sade(); return; }
   dpr = Math.min(devicePixelRatio || 1, 2.5); W = innerWidth; H = innerHeight;
+  tuval.style.width = W + 'px'; tuval.style.height = H + 'px'; // tarayıcı çubuğu 100vh'yi uzatınca kaymasın
   tuval.width = Math.round(W * dpr); tuval.height = Math.round(H * dpr);
   gl.viewport(0, 0, tuval.width, tuval.height);
   cubukCiz();
@@ -146,9 +168,10 @@ let aktifYol = null;
 function hedefle(anlik) {
   const b = aktifYol && document.querySelector(`#sekmeler button[data-yol="${aktifYol}"]`);
   if (b) {
+    const kay = b.parentElement.getBoundingClientRect().top - b.parentElement.offsetTop;
     const r = b.getBoundingClientRect();
     const ik = b.querySelector('svg')?.getBoundingClientRect(), ya = b.querySelector('span')?.getBoundingClientRect();
-    mercek.tx = r.left + r.width / 2; mercek.y = ik && ya ? (ik.top + ya.bottom) / 2 : r.top + r.height / 2;
+    mercek.tx = r.left + r.width / 2; mercek.y = ik && ya ? (ik.top + ya.bottom) / 2 - kay : r.top + r.height / 2 - kay;
     mercek.w = Math.min(r.width * 1.1, 108); mercek.h = Math.min(r.height - 6, 58);
     mercek.ta = 1;
   } else mercek.ta = 0;
@@ -166,6 +189,7 @@ function ciz() {
 }
 
 function adim(t) {
+  if (kayip()) { sade(); return; }
   const dt = Math.min(.033, (t - son) / 1000 || .016); son = t;
   const k = mercek.surukle ? 420 : 190, sn = 2 * Math.sqrt(k) * .62;
   mercek.v += ((mercek.tx - mercek.x) * k - mercek.v * sn) * dt; mercek.x += mercek.v * dt;
@@ -182,13 +206,19 @@ function adim(t) {
   if (durgun) { mercek.x = mercek.tx; mercek.a = mercek.ta; ciz(); kare = 0; return; }
   kare = requestAnimationFrame(adim);
 }
-function uyandir() { if (!gl || kare) return; son = performance.now(); kare = requestAnimationFrame(adim); }
+function uyandir() { if (kayip() || kare) return; son = performance.now(); kare = requestAnimationFrame(adim); }
 
 /** Cam katmanını kurar; git(yol) çağrısını alır (çubukta sürükleyip bırakınca) */
 export function camKur(git) {
   try { if (!kur()) return; } catch { return; }
   boyutla();
   addEventListener('resize', () => { boyutla(); });
+  // Telefon ekran boyunu bazen olay göndermeden ya da olaydan sonra değiştirir; simgeler ekran dışına çizilmesin diye ölçü denetlenir
+  window.visualViewport?.addEventListener('resize', denetle);
+  setInterval(denetle, 600);
+  // arkadan dönünce ekran tazelenir (iPhone çizimi silmiş olabilir)
+  const don = () => { if (!document.hidden) boyutla(); };
+  document.addEventListener('visibilitychange', don); addEventListener('pageshow', e => { if (e.persisted) don(); });
   document.fonts?.ready.then(() => cubukCiz());
   new MutationObserver(() => uyandir()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // Çubuk boyunca sürükle: mercek parmağı izler, bırakınca en yakın sekmeye gider
@@ -212,7 +242,7 @@ export function camKur(git) {
 }
 
 /** Seçili sekme değişti (ana sayfada mercek kaybolur) */
-export function camSekme(yol, anlik = false) { aktifYol = yol; if (!gl) return; hedefle(anlik); uyandir(); }
+export function camSekme(yol, anlik = false) { aktifYol = yol; if (!gl) return; denetle(); hedefle(anlik); uyandir(); }
 
 /** Sayfa geçişi. yon: 1 sağdaki sekmeye, -1 soldakine, 0 dokunulan noktadan (x, y) büyüyerek.
  *  Yalnızca transform + opacity: telefonda ana iş parçacığını yormaz. */
