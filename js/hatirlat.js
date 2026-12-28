@@ -90,7 +90,7 @@ export function goster(g) {
     const gr = grupAdi(t), bas = gr !== son ? `<div class="etiket" style="margin:18px 0 2px">${gr}</div>` : '';
     son = gr;
     return bas + `<div class="kart">
-      <button class="ikon-btn" data-tamam="${h.id}" aria-label="Tamamlandı" style="border:1.5px solid ${h.tamam ? 'var(--siyah)' : 'var(--acik)'};width:28px;height:28px;flex:none;background:${h.tamam ? 'var(--siyah)' : 'none'};color:#fff">${h.tamam ? '<svg viewBox="0 0 24 24" style="width:16px"><path d="m5 12 5 5 9-10"/></svg>' : ''}</button>
+      <button class="ikon-btn" data-tamam="${h.id}" aria-label="Tamamlandı" style="border:1.5px solid ${h.tamam ? 'var(--siyah)' : 'var(--acik)'};width:28px;height:28px;flex:none;background:${h.tamam ? 'var(--siyah)' : 'none'};color:var(--beyaz)">${h.tamam ? '<svg viewBox="0 0 24 24" style="width:16px"><path d="m5 12 5 5 9-10"/></svg>' : ''}</button>
       <button class="govde" data-ac="${h.id}" style="text-align:left"><div class="bas" style="${h.tamam ? 'text-decoration:line-through;color:var(--gri)' : ''}">${esc(h.baslik)}</div>
         <div class="alt">${TEKRAR[h.tekrar]}${h.not ? ' · ' + esc(h.not) : ''}</div></button>
       <div class="sag"><b style="font-size:17px;color:var(--siyah)">${saatYazi(tarihStr(t) + 'T' + t.toTimeString().slice(0, 5))}</b>${gecikti(h) ? '<br><span class="durum gecikti">Gecikti</span>' : ''}</div></div>`;
@@ -100,7 +100,7 @@ export function goster(g) {
   const kurulu = kestirmeKurulu();
   g.innerHTML = `
     <div class="sayfa-baslik"><div><div class="etiket">Alarm & hatırlatıcı</div><h1>Hatırlat</h1></div></div>
-    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--siyah);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone bildirimlerini bağlayın</div><div class="alt" style="color:#BDBEC2">Hazır kestirmeyi tek dokunuşla yükleyin (yaklaşık 1 dakika). Sonrasında her hatırlatıcı zamanında bildirim olarak gelir.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
+    ${kurulu ? '' : `<button class="kart" id="h-kur" style="background:var(--panel);color:#fff;padding:14px;margin-bottom:14px;border:0"><div class="govde"><div class="bas">iPhone bildirimlerini bağlayın</div><div class="alt" style="color:#BDBEC2">Hazır kestirmeyi tek dokunuşla yükleyin (yaklaşık 1 dakika). Sonrasında her hatırlatıcı zamanında bildirim olarak gelir.</div></div>${IKON.ok.replace('<svg', '<svg class="ok" style="color:#fff"')}</button>`}
     ${sekme === 'yaklasan' ? bugunKarti(tum) + '<button class="kart" data-git="skt"><div class="govde"><div class="bas">SKT takibi</div><div class="alt">WhatsApp grubundan ay ay kontrol listesi</div></div>' + IKON.ok.replace('<svg', '<svg class="ok"') + '</button><div style="height:14px"></div>' : ''}
     <div class="segment">${[['yaklasan', 'Yaklaşan'], ['musteri', 'Müşteri', bekleyenMusteri().length], ['belge', 'Belgeler', uyarilanBelgeler().length], ['tamam', 'Biten']].map(([k, t, n]) => `<button data-s="${k}" class="${sekme === k ? 'secili' : ''}">${t}${n ? ` · ${n}` : ''}</button>`).join('')}</div>
     ${sekme === 'musteri' ? musteriHtml() : sekme === 'belge' ? belgeHtml() : `

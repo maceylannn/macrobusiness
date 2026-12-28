@@ -198,7 +198,7 @@ function duzenle(n, sesli = false, hazir = null) {
   const klasorEt = () => `${KLASOR_IKON}<span>${esc(klasorAdi(n.klasor) || 'Klasöre ekle')}</span>`;
   altSayfa({
     baslik: yeni ? 'Yeni Not' : 'Not',
-    sagUst: `<button class="ikon-btn" id="nf-pin" aria-label="Sabitle" style="${n.sabit ? 'background:var(--siyah);color:#fff' : ''}">${IKON.pin}</button>
+    sagUst: `<button class="ikon-btn" id="nf-pin" aria-label="Sabitle" style="${n.sabit ? 'background:var(--siyah);color:var(--beyaz)' : ''}">${IKON.pin}</button>
       <button class="ikon-btn" id="nf-kopya" aria-label="Kopyala">${IKON.kopya}</button>`,
     govde: `<button class="not-klasor-sec ${n.klasor ? 'dolu' : ''}" id="nf-klasor">${klasorEt()}</button>
       <input id="nf-baslik" value="${esc(n.baslik)}" placeholder="Başlık" style="width:100%;border:0;outline:none;font-family:var(--baslik);font-stretch:condensed;font-weight:700;font-size:26px;text-transform:uppercase;padding:4px 0 10px">
@@ -307,7 +307,7 @@ function duzenle(n, sesli = false, hazir = null) {
   };
   db2.onclick = dikte;
   if (sesli) dikte();
-  $('#nf-pin').onclick = e => { n.sabit = !n.sabit; yaz(); e.currentTarget.style.cssText = n.sabit ? 'background:var(--siyah);color:#fff' : ''; bildir(n.sabit ? 'Sabitlendi' : 'Sabitleme kaldırıldı'); };
+  $('#nf-pin').onclick = e => { n.sabit = !n.sabit; yaz(); e.currentTarget.style.cssText = n.sabit ? 'background:var(--siyah);color:var(--beyaz)' : ''; bildir(n.sabit ? 'Sabitlendi' : 'Sabitleme kaldırıldı'); };
   $('#nf-kopya').onclick = () => kopyala((n.baslik ? n.baslik + '\n' : '') + (n.tur === 'liste' ? listeMetin(n) : n.metin));
   // Klasör seçimi notun içinde: küçük bir şerit açılır, not ekranı kapanmaz
   $('#nf-klasor').onclick = () => {

@@ -1,5 +1,6 @@
 // MacroBusiness — uygulama kabuğu: sekmeler, yönlendirme, geçişler
 import { yukle } from './store.js';
+import { temaKur } from './tema.js';
 import { $, $$, eylemTasi, sayiBicimle, bugun } from './util.js';
 import * as ciro from './ciro.js';
 import * as kampanya from './kampanya.js';
@@ -19,6 +20,7 @@ import { camKur, camSekme, camGecis } from './cam.js';
 import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from './yetki.js';
 
 yukle();
+temaKur();
 
 const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber, vitrin, skt, tara };
 const USTU = { vitrin: 'afis', skt: 'hatirlat', tara: 'kampanya' }; // alt bölümler hangi sekmenin yetkisiyle açılır
@@ -137,5 +139,23 @@ if (location.hash.startsWith('#kayit=')) {
 git(rol() ? 'ana' : (location.hash.slice(1) || ilkSekme()));
 logoGiris();
 setInterval(rozetGuncelle, 60000);
+
+// Açık kalan uygulama yeni sürümü kendiliğinden almaz: arkadan dönünce ve 10 dakikada bir sw.js'teki sürüm sorulur.
+// Kendiliğinden yenilenmez (yarım kalan iş gitmesin), üstte "Yenile" çıkar.
+let surum = window.MB_SURUM || null, sonSoru = 0;
+const surumBak = async () => {
+  if (document.hidden || Date.now() - sonSoru < 15000 || $('#yeni-surum')) return;
+  sonSoru = Date.now();
+  try {
+    const r = await fetch('sw.js', { cache: 'no-store' }); if (!r.ok) return;
+    const s = (await r.text()).match(/macrobusiness-[\w-]*v\d+/)?.[0]; if (!s) return;
+    if (!surum) { surum = s; return; }
+    if (s === surum) return;
+    const b = document.createElement('div'); b.id = 'yeni-surum'; b.className = 'yeni-surum'; b.setAttribute('role', 'status');
+    b.innerHTML = '<span>Yeni sürüm hazır</span><button type="button">Yenile</button>';
+    b.lastChild.onclick = () => location.reload(); document.body.append(b);
+  } catch {}
+};
+surumBak(); document.addEventListener('visibilitychange', surumBak); addEventListener('pageshow', surumBak); setInterval(surumBak, 600000);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

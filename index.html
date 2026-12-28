@@ -8,13 +8,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MacroBusiness">
 <meta name="theme-color" content="#ffffff">
+<script>try{var t=localStorage.getItem("macrobusiness.tema");document.documentElement.dataset.tema=t==="koyu"||t!=="acik"&&matchMedia("(prefers-color-scheme: dark)").matches?"koyu":"acik";if(document.documentElement.dataset.tema==="koyu")document.querySelector("meta[name=theme-color]").content="#121214"}catch(e){}</script>
 <meta name="format-detection" content="telephone=no">
 <meta name="author" content="Muhammet Ali Ceylan">
 <title>MacroBusiness</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="icon" href="img/icon-192.png">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=59">
 </head>
 <body>
 <header class="ust">
@@ -37,6 +38,20 @@
 <section class="sayfa-alt" id="sayfa-alt" role="dialog" aria-modal="true"></section>
 <div class="bildirim" id="bildirim"></div>
 
-<script type="module" src="js/app.js"></script>
+<script type="module">
+// Tarayıcı kod dosyalarını 10 dk belleğinde tutuyor: yeni sayfa eski kodla açılmasın.
+// Bu sürüm bu cihazda ilk kez açılıyorsa sw.js'teki kod listesi sunucudan tazelenir, sonra uygulama başlar.
+const V = window.MB_SURUM = 'macrobusiness-v59', A = 'macrobusiness.kod';
+let son = null; try { son = localStorage.getItem(A); } catch {}
+if (son !== V) {
+  const tazele = async () => {
+    const t = await (await fetch('sw.js', { cache: 'no-store' })).text();
+    const r = await Promise.all([...new Set(t.match(/js\/[\w-]+\.js/g))].map(d => fetch(d, { cache: 'reload' }).then(async y => { await y.arrayBuffer(); return y.ok; })));
+    if (r.every(Boolean) && t.includes(`'${V}'`)) localStorage.setItem(A, V);
+  };
+  await Promise.race([tazele().catch(() => {}), new Promise(r => setTimeout(r, 8000))]);
+}
+import('./js/app.js');
+</script>
 </body>
 </html>
