@@ -1334,5 +1334,11 @@ html[data-tema=koyu] .kv-cizim .k{stroke:#E5333C}
 /* Yan yana kutular aynı hizada başlar (Ürünlü afişin alt alta boşluğu Ciro'nun ikili satırlarına da sızıyordu) */
 #gorunum .bolum .izgara > .alan.alan,#gorunum .bolum .vt-satir2 > .alan.alan{margin-top:0}
 /* Uzun kutu adı sütunu genişletip küçük ekranda sayfayı sağa itmesin */
-.izgara > *{min-width:0}
+@media (max-width:374px){.izgara > *{min-width:0}#gorunum .alan > span{letter-spacing:.2px;font-size:9.5px}}
 .bolum-baslik{gap:10px}.bb-sag{min-width:0}.bb-sag .etiket{min-width:0;text-align:right}.temizle-btn{flex:none}
+
+/* v57 · Üst çubukta güneş/ay düğmesi: beş simge logoyla birlikte sığsın */
+.ust-sag,.ust-sag-kap{gap:0}.ust-sag-kap .ikon-btn{width:35px}
+#tema-btn svg{animation:temaDon .45s var(--egri)}
+@keyframes temaDon{from{transform:rotate(-70deg) scale(.6);opacity:0}}
+@media (max-width:359px){.ust-logo-btn .lg{height:12px}.ust-sag-kap .ikon-btn{width:33px}}
