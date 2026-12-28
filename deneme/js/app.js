@@ -142,7 +142,7 @@ setInterval(rozetGuncelle, 60000);
 
 // Açık kalan uygulama yeni sürümü kendiliğinden almaz: arkadan dönünce ve 10 dakikada bir sw.js'teki sürüm sorulur.
 // Kendiliğinden yenilenmez (yarım kalan iş gitmesin), üstte "Yenile" çıkar.
-let surum = null, sonSoru = 0;
+let surum = window.MB_SURUM || null, sonSoru = 0;
 const surumBak = async () => {
   if (document.hidden || Date.now() - sonSoru < 15000 || $('#yeni-surum')) return;
   sonSoru = Date.now();
