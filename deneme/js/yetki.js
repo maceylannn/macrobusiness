@@ -7,6 +7,7 @@
 // kişi kendi telefonunda kodu bir kez yapıştırır. Şifreler yalnızca tuzlu PBKDF2 özeti olarak durur.
 import { $, $$, esc, altSayfa, altKapat, bildir, onay, kopyala } from './util.js';
 import { db } from './store.js';
+import { temaSecici } from './tema.js';
 import { kayitMesaji, whatsappGonder, profilYaz, profil, kullanicilarPanel, users, magazaYaz, adYaz } from './kullanicilar.js';
 
 // Mağaza künyesi (giriş ekranı). Yeni mağaza eklenirse adresi buraya yazılır (al/index.html ile aynı).
@@ -425,6 +426,7 @@ export function panel() {
   altSayfa({
     baslik: admin ? 'Admin Paneli' : ROL_AD[o.rol],
     govde: `<div class="panel-oturum"><div><div class="etiket">Oturum</div><b>${esc(o.sicil)}</b> · ${ROL_AD[o.rol]}</div><span class="rol-rozet buyuk ${o.rol}">${ROL_KISA[o.rol]}</span></div>
+      ${temaSecici('panel-tema')}
       ${admin ? `
       <button type="button" class="kl-giris" id="pn-users"><span class="kl-giris-ikon">${USERS_IKON}</span><span><b>Users · Kullanıcılar</b><small>${(() => { const u = Object.values(users()); const m = new Set(u.map(x => (x.magaza || '').toLocaleLowerCase('tr-TR')).filter(Boolean)); return `${u.length} kayıt · ${m.size} mağaza klasörü · kayıt bağlantıları`; })()}</small></span><i>›</i></button>
       <div class="bolum"><div class="bolum-baslik"><h2>Kişiler</h2><span class="etiket">sicil bazlı</span></div>

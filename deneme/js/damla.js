@@ -2,13 +2,15 @@
 // parmağı izler, kaydırınca geride kalıp uzar; altındaki yazıyı ve noktaları büker.
 // Kendi motorumuz (kütüphane yok). WebGL2 yoksa null döner, sayfa sade hâliyle kalır.
 
+import { koyuMu, ekranRengi } from './tema.js';
+
 const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uHero, uSerit;
-uniform vec2 uRes; uniform float uDpr, uScroll, uHeroH, uT, uSoluk;
+uniform vec2 uRes; uniform float uDpr, uScroll, uHeroH, uT, uSoluk, uKoyu;
 uniform vec4 uD[7]; uniform vec4 uV[7]; uniform int uN;
 out vec4 o;
 float alan(vec2 p){
@@ -22,9 +24,9 @@ float alan(vec2 p){
 }
 vec3 zemin(vec2 p){
   float W = uRes.x / uDpr, y = p.y + uScroll;
-  vec3 c = vec3(1.);
+  vec3 c = mix(vec3(1.), vec3(.0706, .0706, .0784), uKoyu);
   vec2 q = mod(vec2(p.x, y), 22.) - 11.;
-  c = mix(c, vec3(.78), (1. - smoothstep(.6, 1.3, length(q))) * .85);
+  c = mix(c, vec3(mix(.78, .26, uKoyu)), (1. - smoothstep(.6, 1.3, length(q))) * .85);
   if (y < uHeroH) { vec4 h = texture(uHero, vec2(p.x / W, y / uHeroH)); c = mix(c, h.rgb, h.a); }
   else {
     float rh = W * .34, yy = y - uHeroH, row = floor(yy / rh), fy = fract(yy / rh);
@@ -43,21 +45,23 @@ void main(){
   vec2 n = -g / gl;                                           // dışa bakan normal
   float ic = clamp(sd / 1.2 + .5, 0., 1.);
   vec3 c = zemin(p);
-  float golge = smoothstep(.35, .98, f) * (1. - ic) * .09;
+  float golge = smoothstep(.35, .98, f) * (1. - ic) * mix(.09, .45, uKoyu);
   c *= 1. - golge;
   if (ic > 0.) {
     float kal = clamp(sd / 30., 0., 1.), buk = (1. - kal) * (1. - kal);
     // mercek: yükseklik h = 1 - 1/f; örnek noktası h'nin eğimi kadar merkeze kayar (içerik büyür, kenarda bükülür)
     vec2 off = g / (f * f) * 560.;
     float ol = length(off); if (ol > 46.) off *= 46. / ol;
-    vec3 m = vec3(zemin(p + off * 1.07).r, zemin(p + off).g, zemin(p + off * .93).b);
+    float sac = mix(.07, .02, uKoyu);                            // renk saçağı koyuda parlak görünür, kısılır
+    vec3 m = vec3(zemin(p + off * (1. + sac)).r, zemin(p + off).g, zemin(p + off * (1. - sac)).b);
     m = m * .985 + .015;
-    m -= (1. - smoothstep(0., 1.6, sd)) * .22;                  // ince kontur
+    float kf = mix(1., 1. - smoothstep(1.5, 3.2, f), uKoyu);    // koyuda ışık yalnız kenarda: beyazda görünmeyen orta nokta orada çukur gibi duruyordu
+    m -= (1. - smoothstep(0., 1.6, sd)) * mix(.22, -.2, uKoyu) * kf;                  // ince kontur
     vec2 L = normalize(vec2(-.55, -.85));
     float kenar = smoothstep(0., 2.5, sd) * (1. - smoothstep(2.5, 11., sd));
-    m += pow(max(dot(n, L), 0.), 2.) * kenar * .85;
-    m -= pow(max(dot(n, -L), 0.), 2.) * kenar * .10;
-    m += (1. - smoothstep(0., 18., sd)) * .05;
+    m += pow(max(dot(n, L), 0.), 2.) * kenar * mix(.85, .4, uKoyu) * kf;
+    m -= pow(max(dot(n, -L), 0.), 2.) * kenar * .10 * kf;
+    m += (1. - smoothstep(0., 18., sd)) * .05 * kf + uKoyu * .03;
     c = mix(c, m, ic);
   }
   o = vec4(c, 1.);
@@ -87,8 +91,8 @@ function seritCiz(kelimeler, font) {
     for (let k = 0; k < n; k++) {
       let px = k * w;
       for (const [j, kel] of satir.entries()) {
-        x.fillStyle = '#0F0F0F'; x.fillText(kel, px, i * 256 + 132); px += x.measureText(kel + '   ').width;
-        x.fillStyle = '#B5121B'; x.fillText('▲', px, i * 256 + 132); px += x.measureText('▲   ').width;
+        x.fillStyle = ekranRengi('#0F0F0F'); x.fillText(kel, px, i * 256 + 132); px += x.measureText(kel + '   ').width;
+        x.fillStyle = ekranRengi('#B5121B'); x.fillText('▲', px, i * 256 + 132); px += x.measureText('▲   ').width;
       }
     }
     x.restore();
@@ -103,13 +107,14 @@ function heroCiz(kok, W, H, dpr, sy) {
   for (const el of kok.querySelectorAll('[data-ciz]')) {
     const r = el.getBoundingClientRect(), st = getComputedStyle(el);
     const top = r.top + sy;
-    if (el.dataset.zemin) { x.fillStyle = el.dataset.zemin; x.fillRect(r.left, top, r.width, r.height); }
+    if (el.dataset.zemin) { x.fillStyle = ekranRengi(el.dataset.zemin); x.fillRect(r.left, top, r.width, r.height); }
     let t = el.textContent; if (st.textTransform === 'uppercase') t = t.toLocaleUpperCase('tr-TR');
     x.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
     if ('letterSpacing' in x) x.letterSpacing = st.letterSpacing === 'normal' ? '0px' : st.letterSpacing;
-    x.fillStyle = el.dataset.renk || '#0F0F0F';
+    x.fillStyle = ekranRengi(el.dataset.renk || '#0F0F0F');
     x.textBaseline = 'middle';
     const pl = parseFloat(st.paddingLeft) || 0;
+    if (st.textOverflow === 'ellipsis') { const en = r.width - 2 * pl; if (x.measureText(t).width > en + 1) { while (t.length > 1 && x.measureText(t + '…').width > en) t = t.slice(0, -1).trimEnd(); t += '…'; } }
     x.fillText(t, r.left + pl, top + r.height / 2 + parseFloat(st.fontSize) * .04);
   }
   return c;
@@ -136,11 +141,12 @@ export function damlaSahne(hero, { kelimeler, font, giris = false, kap = documen
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const la = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
   const U = n => gl.getUniformLocation(pr, n);
-  const u = { hero: U('uHero'), serit: U('uSerit'), res: U('uRes'), dpr: U('uDpr'), scroll: U('uScroll'), heroH: U('uHeroH'), t: U('uT'), soluk: U('uSoluk'), d: U('uD'), v: U('uV'), n: U('uN') };
+  const u = { hero: U('uHero'), serit: U('uSerit'), res: U('uRes'), dpr: U('uDpr'), scroll: U('uScroll'), heroH: U('uHeroH'), t: U('uT'), soluk: U('uSoluk'), koyu: U('uKoyu'), d: U('uD'), v: U('uV'), n: U('uN') };
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const tHero = doku(gl, 0), tSerit = doku(gl, 1);
   gl.uniform1i(u.hero, 0); gl.uniform1i(u.serit, 1);
-  gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, seritCiz(kelimeler, font));
+  const serit = () => { gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, seritCiz(kelimeler, font)); };
+  serit();
 
   let W = 0, H = 0, dpr = 1, heroH = 0;
   const boyutla = () => {
@@ -152,6 +158,8 @@ export function damlaSahne(hero, { kelimeler, font, giris = false, kap = documen
   };
   boyutla();
   addEventListener('resize', boyutla);
+  const temaDegisti = () => { serit(); boyutla(); if (az) ciz(); };
+  document.addEventListener('mb-tema', temaDegisti);
 
   // Damlalar (css px, ekran koordinatı)
   const az = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -169,7 +177,7 @@ export function damlaSahne(hero, { kelimeler, font, giris = false, kap = documen
     liste.forEach((k, i) => { d.set([k.x, k.y, k.r, 0], i * 4); v.set([k.vx, k.vy, 0, 0], i * 4); });
     gl.uniform2f(u.res, tuval.width, tuval.height); gl.uniform1f(u.dpr, dpr);
     gl.uniform1f(u.scroll, kaydirma()); gl.uniform1f(u.heroH, heroH);
-    gl.uniform1f(u.t, (son - t0) / 1000); gl.uniform1f(u.soluk, .12);
+    gl.uniform1f(u.t, (son - t0) / 1000); gl.uniform1f(u.soluk, .12); gl.uniform1f(u.koyu, koyuMu() ? 1 : 0);
     gl.uniform4fv(u.d, d); gl.uniform4fv(u.v, v); gl.uniform1i(u.n, liste.length);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -214,6 +222,7 @@ export function damlaSahne(hero, { kelimeler, font, giris = false, kap = documen
 
   function yokEt() {
     if (bitti) return; bitti = true; cancelAnimationFrame(kare);
+    document.removeEventListener('mb-tema', temaDegisti);
     removeEventListener('resize', boyutla); removeEventListener('scroll', kaydir);
     removeEventListener('pointerdown', bas); removeEventListener('pointermove', hareket);
     removeEventListener('pointerup', birak); removeEventListener('pointercancel', birak);

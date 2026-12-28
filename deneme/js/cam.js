@@ -4,13 +4,15 @@
 //  · Sayfa geçişi: yalnız opaklık + kaydırma (GPU'da, ucuz). Sekmeler arası yöne göre kayar, ana sayfadan dokunulan noktadan açılır.
 // Dururken çizim yapılmaz. WebGL2 ya da View Transitions yoksa sade davranışa düşer.
 
+import { koyuMu } from './tema.js';
+
 const VS = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 const FS = `#version 300 es
 precision highp float;
 uniform sampler2D uGri, uSiyah;
 uniform vec2 uRes; uniform float uDpr, uBar, uBarH, uBarA;
-uniform vec4 uL; uniform float uLv, uLa;
+uniform vec4 uL; uniform float uLv, uLa, uKoyu;
 uniform vec4 uH;
 out vec4 o;
 float kapsul(vec2 p, vec2 c, vec2 b){ vec2 q = abs(p - c) - vec2(b.x - b.y, 0.); return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - b.y; }
@@ -35,14 +37,14 @@ void main(){
         float t = clamp(-sd / max(b.y, 1.), 0., 1.), buk = (1. - t) * (1. - t);
         vec2 q = uL.xy + (p - uL.xy) / vec2(1.1, 1.04) - n * buk * 6.;           // büyüt + kenarda bük
         vec2 qa = vec2(q.x / W, (q.y - uBar) / uBarH);
-        vec2 kr = n * buk * 1.4 / vec2(W, uBarH);
+        vec2 kr = n * buk * mix(1.4, .4, uKoyu) / vec2(W, uBarH);
         vec4 k = vec4(texture(uSiyah, qa + kr).r, texture(uSiyah, qa).g, texture(uSiyah, qa - kr).b, texture(uSiyah, qa).a);
-        vec3 m = mix(vec3(.962, .962, .968), k.rgb, k.a);
+        vec3 m = mix(mix(vec3(.962, .962, .968), vec3(.205, .205, .22), uKoyu), k.rgb, k.a);
         vec2 L = normalize(vec2(-.5, -.86));
         float kenar = 1. - smoothstep(0., 3.2, -sd);
-        m += max(dot(n, L), 0.) * kenar * .9 + (1. - smoothstep(0., 9., -sd)) * .035;
+        m += max(dot(n, L), 0.) * kenar * mix(.9, .32, uKoyu) + (1. - smoothstep(0., 9., -sd)) * .035;
         m -= max(dot(n, -L), 0.) * kenar * .16;
-        m -= (1. - smoothstep(0., 1.2, -sd)) * .1;
+        m -= (1. - smoothstep(0., 1.2, -sd)) * mix(.1, -.1, uKoyu);
         c = ust(c, vec4(m, 1.) * ic * uBarA);
       }
     }
@@ -99,7 +101,7 @@ function hazirla() {
     gl.useProgram(pr);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const la = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
-    u = Object.fromEntries(['uGri', 'uSiyah', 'uRes', 'uDpr', 'uBar', 'uBarH', 'uBarA', 'uL', 'uLv', 'uLa', 'uH'].map(n => [n, gl.getUniformLocation(pr, n)]));
+    u = Object.fromEntries(['uGri', 'uSiyah', 'uRes', 'uDpr', 'uBar', 'uBarH', 'uBarA', 'uL', 'uLv', 'uLa', 'uKoyu', 'uH'].map(n => [n, gl.getUniformLocation(pr, n)]));
   } catch (e) { console.warn('cam', e); return false; }
   for (const [i, ad] of [[0, 'uGri'], [1, 'uSiyah']]) {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
@@ -140,7 +142,7 @@ async function cubukCiz() {
     return c;
   };
   let gri, siyah;
-  try { [gri, siyah] = await Promise.all([ciz('#9A9BA0'), ciz('#0F0F0F')]); } catch { sade(); return; }
+  try { [gri, siyah] = await Promise.all([ciz('#9A9BA0'), ciz(koyuMu() ? '#F3F3F4' : '#0F0F0F')]); } catch { sade(); return; }
   if (sira !== cizSira) return; // bu arada yeniden çizim başladı
   if (kayip()) { sade(); return; }
   gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, gri);
@@ -183,7 +185,7 @@ function ciz() {
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform2f(u.uRes, tuval.width, tuval.height); gl.uniform1f(u.uDpr, dpr);
   gl.uniform1f(u.uBar, bar.ust); gl.uniform1f(u.uBarH, bar.boy); gl.uniform1f(u.uBarA, gizli);
-  gl.uniform4f(u.uL, mercek.x, mercek.y, mercek.w * mercek.sis, mercek.h * mercek.sis); gl.uniform1f(u.uLv, mercek.v); gl.uniform1f(u.uLa, Math.max(0, mercek.a));
+  gl.uniform4f(u.uL, mercek.x, mercek.y, mercek.w * mercek.sis, mercek.h * mercek.sis); gl.uniform1f(u.uLv, mercek.v); gl.uniform1f(u.uKoyu, koyuMu() ? 1 : 0); gl.uniform1f(u.uLa, Math.max(0, mercek.a));
   gl.uniform4f(u.uH, halka?.x || 0, halka?.y || 0, halka?.r || 0, halka?.a || 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
@@ -220,6 +222,7 @@ export function camKur(git) {
   const don = () => { if (!document.hidden) boyutla(); };
   document.addEventListener('visibilitychange', don); addEventListener('pageshow', e => { if (e.persisted) don(); });
   document.fonts?.ready.then(() => cubukCiz());
+  document.addEventListener('mb-tema', () => cubukCiz());
   new MutationObserver(() => uyandir()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // Çubuk boyunca sürükle: mercek parmağı izler, bırakınca en yakın sekmeye gider
   const nav = document.getElementById('sekmeler'); let bas = null;

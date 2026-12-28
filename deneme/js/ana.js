@@ -1,5 +1,6 @@
 // Ana sayfa / karşılama (açılışta ve logoya dokununca): arkada sürekli akan cam damla sahnesi;
 // üstünde selam, günün özeti, bölüm menüsü ve kılavuz cam paneller olarak kayar.
+import { temaSecici } from './tema.js';
 import { db } from './store.js';
 import { $, $$, esc, sayi, para, bugun } from './util.js';
 import { yetkili, rol, ROL_AD, oturum, adminMi } from './yetki.js';
@@ -93,6 +94,7 @@ export function goster(g) {
       <div class="a2-satirlar">${MENU.map(([k, ad, alt], i) => {
         const kilitli = ['ciro', 'kampanya', 'hatirlat', 'notlar', 'afis'].includes(k) && !yetkili(k);
         return `<button class="a2-cam a2-satir ${kilitli ? 'kilitli' : ''}" data-menu="${k}" style="--i:${i}"><span class="a2-satir-ikon">${ik(kilitli ? 'kilit' : k)}</span><span class="a2-satir-ad"><b>${ad}</b><small>${kilitli ? 'Yetkiniz yok' : alt}</small></span><i>${String(i + 1).padStart(2, '0')}</i></button>`; }).join('')}</div>
+      ${temaSecici('a2-cam a2-tema')}
     </section>
     <section class="a2-bolum a2-kilavuz" id="an-kilavuz">
       <div class="a2-bas"><div class="etiket">Nasıl kullanılır</div><h2>Kullanım<br>kılavuzu</h2><p>Her bölüm ayrı anlatıldı. Kartı açın; sayfaların başlığındaki <span class="bilgi-btn ornek">?</span> da aynı anlatımı açar.</p></div>

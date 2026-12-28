@@ -1,5 +1,6 @@
 // MacroBusiness — uygulama kabuğu: sekmeler, yönlendirme, geçişler
 import { yukle } from './store.js';
+import { temaKur } from './tema.js';
 import { $, $$, eylemTasi, sayiBicimle, bugun } from './util.js';
 import * as ciro from './ciro.js';
 import * as kampanya from './kampanya.js';
@@ -19,6 +20,7 @@ import { camKur, camSekme, camGecis } from './cam.js';
 import { yetkili, ilkSekme, kilitEkrani, oturumDugmesi, rol, girisEkrani } from './yetki.js';
 
 yukle();
+temaKur();
 
 const GORUNUMLER = { ciro, kampanya, hatirlat, notlar, afis, ana, rehber, vitrin, skt, tara };
 const USTU = { vitrin: 'afis', skt: 'hatirlat', tara: 'kampanya' }; // alt bölümler hangi sekmenin yetkisiyle açılır
