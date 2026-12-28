@@ -1339,6 +1339,12 @@ html[data-tema=koyu] .kv-cizim .k{stroke:#E5333C}
 
 /* v57 · Üst çubukta güneş/ay düğmesi: beş simge logoyla birlikte sığsın */
 .ust-sag,.ust-sag-kap{gap:0}.ust-sag-kap .ikon-btn{width:35px}
-#tema-btn svg{animation:temaDon .45s var(--egri)}
+.tema-btn svg{animation:temaDon .45s var(--egri)}
 @keyframes temaDon{from{transform:rotate(-70deg) scale(.6);opacity:0}}
 @media (max-width:359px){.ust-logo-btn .lg{height:12px}.ust-sag-kap .ikon-btn{width:33px}}
+@media (max-width:319px){.ust-logo-btn .lg{height:9px}.ust-sag-kap .ikon-btn{width:31px}}
+/* v58 · Giriş ekranında güneş/ay; yeni sürüm uyarısı */
+.ge-tema{position:absolute;top:calc(env(safe-area-inset-top) + 44px);right:18px;z-index:2}
+.ge-tema svg{width:24px;height:24px}
+.yeni-surum{position:fixed;left:0;right:0;width:max-content;margin:0 auto;top:calc(var(--ust) + 14px);z-index:70;display:flex;align-items:center;gap:14px;background:var(--siyah);color:var(--beyaz);padding:8px 8px 8px 16px;font-size:14px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:giris .4s var(--egri) backwards}
+.yeni-surum button{background:var(--beyaz);color:var(--siyah);height:36px;padding:0 14px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}

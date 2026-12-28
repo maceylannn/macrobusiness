@@ -7,7 +7,7 @@
 // kişi kendi telefonunda kodu bir kez yapıştırır. Şifreler yalnızca tuzlu PBKDF2 özeti olarak durur.
 import { $, $$, esc, altSayfa, altKapat, bildir, onay, kopyala } from './util.js';
 import { db } from './store.js';
-import { temaSecici } from './tema.js';
+import { temaSecici, temaDugmesi } from './tema.js';
 import { kayitMesaji, whatsappGonder, profilYaz, profil, kullanicilarPanel, users, magazaYaz, adYaz } from './kullanicilar.js';
 
 // Mağaza künyesi (giriş ekranı). Yeni mağaza eklenirse adresi buraya yazılır (al/index.html ile aynı).
@@ -259,6 +259,7 @@ export function girisEkrani({ rol: bas = 'kullanici', kapatilabilir = false, son
         <div class="ge-acilir" id="ge-yasal-kap"><div><p class="ge-yasal">Bu uygulama, mağaza ekibinin günlük işlerini kolaylaştırmak için bağımsız olarak hazırlanmış gönüllü bir çalışma aracıdır. Macrocenter'ın veya Migros Ticaret A.Ş.'nin resmî ürünü değildir; şirket tarafından geliştirilmemiş, onaylanmamış ya da desteklenmemektedir ve ticari bir amaç taşımaz. Macrocenter, Migros ve ilgili logo ve markalar sahiplerine aittir; burada yalnızca mağazayı tanımlamak için kullanılır. Girilen tüm veriler yalnızca bu cihazda saklanır ve hiçbir sunucuya gönderilmez. Geri dönüş için yazılan müşteri adı ve telefonu yalnızca o müşteriye haber vermek amacıyla tutulur; iş bitince silinmelidir. Tutanak ve fotoğraflar da yalnızca bu cihazdadır. Kurumsal duyuru, fiyat ve kampanya koşullarında şirketin resmî kanalları esastır.</p></div></div>
       </footer>
     </div>`;
+  el.append(temaDugmesi('ge-tema'));
   document.body.append(el);
   document.body.classList.add('giris-acik');
   requestAnimationFrame(() => el.classList.add('acik'));
